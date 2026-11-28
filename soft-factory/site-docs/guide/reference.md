@@ -10,12 +10,14 @@ Run workflow commands from your project directory.
 | `software-factory doctor` | Check `agent-sandbox`, `git`, and `docker` on `PATH`; no configuration required. |
 | `software-factory update` | Install the latest release using the bundled installer. |
 | `software-factory scheduled-task` | Create, edit, delete, or list [scheduled workflows](#scheduled-tasks). |
+| `software-factory ps` | List your active workflows and their latest stage status. |
 
 | Flag | Purpose |
 | --- | --- |
 | `--jira URL` | Use a Jira Cloud issue instead of the local task; available for workflow commands. |
 | `--file PATH` | Run the default workflow with one local prompt file and a new branch. |
 | `--image PATH` | Append an image for implementation only; repeat for the default workflow or `continue`. |
+| `--detach` | Start the default workflow, `continue`, or `resume` in the background on Linux or macOS. |
 | `-c`, `--config PATH` | Read this configuration file instead of `software-factory.json`; available for the default workflow, `continue`, `resume`, and `audit`. |
 | `-v`, `--version` | Print the release tag, or `dev` for a local build. |
 | `-h`, `--help` | Show command help. |
@@ -44,6 +46,17 @@ travel through flags. Use host authentication.
 
 See [configuration](configuration.md) for JSON properties and
 [reports](reports.md) for output locations and review statuses.
+
+## Run a workflow in the background {#background-workflows}
+
+Run `software-factory --detach --file task.txt` from your project directory.
+The launcher prints the child PID and returns the terminal prompt. Check the
+[execution logs](reports.md#execution-logs) for stage output. Install
+`agent-sandbox` before starting a detached run.
+
+Run `software-factory ps` from any directory to see your active projects and
+their latest recorded stage status. The list includes foreground and detached
+workflows started by the updated CLI. Exited workflows drop out of the list.
 
 ## Schedule a workflow {#scheduled-tasks}
 

@@ -22,10 +22,11 @@ func newContinueCmd(run func(workflowOptions) error) *cobra.Command {
 			}
 			opts.Continue = true
 			opts.Images = images
-			return run(opts)
+			return dispatchWorkflow(cmd, opts, run)
 		},
 	}
 	addConfigFlag(cmd)
+	addDetachFlag(cmd)
 	addImageFlag(cmd, &images)
 	return cmd
 }

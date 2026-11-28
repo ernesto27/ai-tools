@@ -32,7 +32,15 @@ var version = "dev"
 const factoryConfigFile = "software-factory.json"
 
 func main() {
-	if err := newRootCmd(runWorkflow).Execute(); err != nil {
+	report := startupReporter()
+	err := newRootCmd(func(opts workflowOptions) error {
+		opts.reportStartup = report
+		return runWorkflow(opts)
+	}).Execute()
+	if err != nil {
+		if report != nil {
+			report(err)
+		}
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
@@ -48,6 +56,8 @@ type workflowOptions struct {
 	ResumePath string
 	StartStage config.Stage
 	Branch     string
+
+	reportStartup func(error)
 }
 
 func runWorkflow(opts workflowOptions) error {
@@ -118,6 +128,9 @@ func runWorkflow(opts workflowOptions) error {
 		)
 		branchSet = true
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	var runLog *executionlog.Run
 	command := executionlog.CommandRun
 	if opts.Continue {
@@ -133,13 +146,23 @@ func runWorkflow(opts workflowOptions) error {
 		if opts.ResumePath != "" {
 			return fmt.Errorf("open recovery logs: %w", err)
 		}
+		if opts.reportStartup != nil {
+			return fmt.Errorf("open execution logs: %w", err)
+		}
 		fmt.Fprintf(os.Stderr, "Warning: execution logging unavailable: %v; continuing execution.\n", err)
 	} else {
 		fmt.Printf("Execution logs: %s\n", runLog.Path())
+		active, err := executionlog.TrackActive(runLog.Path(), branch)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: track active workflow: %v\n", err)
+		} else {
+			defer active.Close()
+		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	if opts.reportStartup != nil {
+		opts.reportStartup(nil)
+	}
 
 	workflowErr := func() error {
 		var taskOverride string

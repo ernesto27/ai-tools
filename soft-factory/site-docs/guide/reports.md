@@ -30,15 +30,16 @@ Each run creates a subfolder with its date and time:
 | `03-securityReview.log` | Security review and findings. |
 | `04-riskClassification.log` | Risk classification. |
 | `05-reviewChanges.md` | File-by-file explanations, changed lines, and diagrams. |
-| `stage_status.txt` | Saved progress for recovery with `resume`. |
+| `stage_status.txt` | Stage progress for `software-factory ps` and recovery with `resume`. |
 
 Skipped stages create no files. The final walkthrough is saved when it
 completes successfully; its `.log` file contains execution details.
 
 ## How to read the result
 
-The execution status tells you whether a stage completed:
+The execution status shows the latest recorded state of a stage.
 
+- `RUNNING` means the stage has started.
 - `SUCCEEDED`: completed successfully.
 - `FAILED`: failed.
 - `INTERRUPTED`: was interrupted.

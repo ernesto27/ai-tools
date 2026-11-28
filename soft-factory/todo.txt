@@ -1,28 +1,23 @@
-[x] - implementaion stage should accept custom skill
-[] - Support multiple files in agentSandbox.run.filePrompt: accept an array of paths
-[x] - add efffort setting in stage
-[] - add schedules task 
+[] - run software-factory as background process, view list of process and status with command
 [] - Fix first-time schedule creation on macOS. When the user has no crontab, `crontab -l` exits with status 1 and prints `crontab: no crontab for <user>`. `internal/schedule/crontab.go` currently recognizes only the unprefixed Linux message. Accept both forms as an empty crontab and add a regression test that still rejects permission errors.
 [] - event task agent
-[] - when reload i can not stop a stage task
-[x] - make resume of stages more easy to read 
-[] - add prop in json to set critical files or directores, this should be add in pull request or block in some way
 []- 3. Compare agents on the same task — run Codex and Claude in separate worktrees and compare their diffs, test results, duration, and token usage.
 [] - check The screenshot shows the command launches, but Software Factory ignores run.query when building the task prompt. It tries to read run.filePrompt, which is absent, and attempts to open "".
-I confirmed this in runner.go (/home/eponce/code/ai-enginering/ai-tools/soft-factory/internal/sandbox/runner.go:352).
-The fix belongs in Software Factory: use run.query when provided; otherwise read run.filePrompt. The desktop is correctly saving your task text.
+[] - when reload i can not stop a stage task
 [] - option for verbose output in terminal, default true
 [] - branch of task name should be set here
-[x] - custom skill should be add in stages prop
-[x] - show price of token usage, depend of model agent
-[] - review only analysize code changes, not readme or docs
-[] - config file should not be required, now return an error
-[x] - do not commit review-changes.md
 [] - think how to send more changes to current finish branch
 [] - integration with GitHub Issues to get task content from an issue URL
+[x] - implementaion stage should accept custom skill
+[x] - Support multiple files in agentSandbox.run.filePrompt: accept an array of paths
+[x] - add efffort setting in stage
+[x] - add schedules task 
+[x] - make resume of stages more easy to read 
+[x] - custom skill should be add in stages prop
+[x] - show price of token usage, depend of model agent
+[x] - do not commit review-changes.md
 [x] - in summary model appears empty, prbabli happens when use default value
 [x] - i want agent-sandbox.json props json added in software-factory.json
-[x] - posibil to use a folder as input promt
 [x] - suuport to PDF files in documents
 [x] - i want to be able to config specific model, agent in every stage
 [x] - in summary risk-classification show status

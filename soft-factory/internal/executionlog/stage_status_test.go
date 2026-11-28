@@ -25,11 +25,11 @@ func TestStageStatusAppendAndReopen(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, config.StageImplementation, stage)
 	require.Equal(t, StatusSucceeded, status)
-	require.NoError(t, saved.append(config.StageCodeReview, statusFailed))
+	require.NoError(t, saved.append(config.StageCodeReview, StatusFailed))
 	stage, status, err = saved.Last()
 	require.NoError(t, err)
 	require.Equal(t, config.StageCodeReview, stage)
-	require.Equal(t, statusFailed, status)
+	require.Equal(t, StatusFailed, status)
 	data, err := os.ReadFile(filepath.Join(path, StageStatusFilename))
 	require.NoError(t, err)
 	require.Equal(t, "implementation,SUCCEEDED\ncodeReview,FAILED\n", string(data))
@@ -44,8 +44,8 @@ func TestStageStatusLast(t *testing.T) {
 	}{
 		{name: "empty", empty: true},
 		{name: "blank", content: "\n \n", empty: true},
-		{name: "last entry", content: "implementation,SUCCEEDED\ncodeReview,FAILED\n", stage: config.StageCodeReview, status: statusFailed},
-		{name: "no trailing newline", content: "securityReview,INTERRUPTED", stage: config.StageSecurityReview, status: statusInterrupted},
+		{name: "last entry", content: "implementation,SUCCEEDED\ncodeReview,FAILED\n", stage: config.StageCodeReview, status: StatusFailed},
+		{name: "no trailing newline", content: "securityReview,INTERRUPTED", stage: config.StageSecurityReview, status: StatusInterrupted},
 		{name: "trailing blank lines", content: "codeReview,SUCCEEDED\n\n", stage: config.StageCodeReview, status: StatusSucceeded},
 		{name: "missing comma", content: "codeReview", invalid: true},
 		{name: "missing stage", content: ",FAILED", invalid: true},

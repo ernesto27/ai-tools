@@ -10,12 +10,14 @@ Ejecuta los comandos del flujo de trabajo desde la carpeta del proyecto.
 | `software-factory doctor` | Busca `agent-sandbox`, `git` y `docker` en `PATH`; no requiere configuración. |
 | `software-factory update` | Instala la última versión mediante el instalador incluido. |
 | `software-factory scheduled-task` | Crea, edita, elimina o lista [flujos programados](#scheduled-tasks). |
+| `software-factory ps` | Lista tus flujos activos y el último estado de sus etapas. |
 
 | Opción | Propósito |
 | --- | --- |
 | `--jira URL` | Usa una incidencia de Jira Cloud en lugar de la tarea local; disponible para los comandos del flujo de trabajo. |
 | `--file PATH` | Ejecuta el flujo predeterminado con un archivo de tarea local y una rama nueva. |
 | `--image PATH` | Añade una imagen solo para la implementación; se puede repetir en el flujo predeterminado o en `continue`. |
+| `--detach` | Inicia el flujo predeterminado, `continue` o `resume` en segundo plano en Linux o macOS. |
 | `-c`, `--config PATH` | Lee este archivo de configuración en lugar de `software-factory.json`; disponible para el flujo predeterminado, `continue`, `resume` y `audit`. |
 | `-v`, `--version` | Muestra la etiqueta de la versión o `dev` para una compilación local. |
 | `-h`, `--help` | Muestra la ayuda del comando. |
@@ -47,6 +49,19 @@ admitidos se pasan mediante opciones. Usa la autenticación del host.
 
 Consulta la [configuración](configuration.md) para las propiedades JSON y los
 [informes](reports.md) para las ubicaciones de salida y los estados de revisión.
+
+## Ejecutar un flujo de trabajo en segundo plano {#background-workflows}
+
+Ejecuta `software-factory --detach --file task.txt` desde la carpeta del
+proyecto. El comando muestra el PID del proceso y devuelve el control a la
+terminal. Consulta los [registros de ejecución](reports.md#execution-logs)
+para ver la salida de las etapas. Instala `agent-sandbox` antes de iniciar
+un flujo en segundo plano.
+
+Ejecuta `software-factory ps` desde cualquier carpeta para ver tus proyectos
+activos y el último estado registrado de sus etapas. La lista incluye los
+flujos en primer y segundo plano iniciados con la versión actualizada de la
+CLI. Cuando un proceso termina, desaparece de la lista.
 
 ## Programar un flujo de trabajo {#scheduled-tasks}
 

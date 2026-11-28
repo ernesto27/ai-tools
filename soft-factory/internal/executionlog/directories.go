@@ -17,8 +17,9 @@ func projectLogDirectory(workingDirectory string) (string, string, error) {
 }
 
 func projectLogPath(home, workingDirectory string) (string, string, error) {
-	if !filepath.IsAbs(home) {
-		return "", "", fmt.Errorf("home directory must be absolute")
+	root, err := logsRoot(home)
+	if err != nil {
+		return "", "", err
 	}
 	absolute, err := filepath.Abs(workingDirectory)
 	if err != nil {
@@ -31,7 +32,14 @@ func projectLogPath(home, workingDirectory string) (string, string, error) {
 	}
 	digest := sha256.Sum256([]byte(absolute))
 	project := fmt.Sprintf("%s-%x", base, digest[:6])
-	return filepath.Join(filepath.Clean(home), ".config", "software-factory", "logs"), project, nil
+	return root, project, nil
+}
+
+func logsRoot(home string) (string, error) {
+	if !filepath.IsAbs(home) {
+		return "", fmt.Errorf("home directory must be absolute")
+	}
+	return filepath.Join(home, ".config", "software-factory", "logs"), nil
 }
 
 func ensureLogDirectory(root *os.Root, name, label string) error {

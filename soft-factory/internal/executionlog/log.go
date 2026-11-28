@@ -32,8 +32,8 @@ const (
 	// CommandContinue identifies a continued workflow invocation.
 	CommandContinue = "continue"
 
-	statusInterrupted = "INTERRUPTED"
-	statusFailed      = "FAILED"
+	StatusInterrupted = "INTERRUPTED"
+	StatusFailed      = "FAILED"
 	StatusSucceeded   = "SUCCEEDED"
 
 	separator   = "=================================================="
@@ -709,10 +709,10 @@ func timestamp() string { return time.Now().UTC().Format(time.RFC3339Nano) }
 
 func outcome(err error) string {
 	if errors.Is(err, context.Canceled) {
-		return statusInterrupted
+		return StatusInterrupted
 	}
 	if err != nil {
-		return statusFailed
+		return StatusFailed
 	}
 	return StatusSucceeded
 }

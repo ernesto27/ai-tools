@@ -18,6 +18,7 @@ func TestResumeStartingStage(t *testing.T) {
 		want   config.Stage
 	}{
 		{"FAILED", config.StageCodeReview},
+		{"RUNNING", config.StageCodeReview},
 		{"SUCCEEDED", config.StageSecurityReview},
 	} {
 		t.Run(tc.status, func(t *testing.T) {

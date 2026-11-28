@@ -42,8 +42,17 @@ func (s *StageStatus) append(stage config.Stage, status string) error {
 }
 
 // Last returns the stage and status from the last entry, or io.EOF if empty.
-func (s *StageStatus) Last() (stage config.Stage, status string, err error) {
-	data, err := os.ReadFile(s.file.Name())
+func (s *StageStatus) Last() (config.Stage, string, error) {
+	return readStageStatus(s.file.Name())
+}
+
+// ReadStageStatus reads the last stage entry without opening the log for writing.
+func ReadStageStatus(dir string) (config.Stage, string, error) {
+	return readStageStatus(filepath.Join(dir, StageStatusFilename))
+}
+
+func readStageStatus(path string) (config.Stage, string, error) {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", "", fmt.Errorf("read stage status: %w", err)
 	}

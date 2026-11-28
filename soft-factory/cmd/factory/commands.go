@@ -38,7 +38,7 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 				opts.TaskFile = taskFile
 			}
 			opts.Images = images
-			return run(opts)
+			return dispatchWorkflow(cmd, opts, run)
 		},
 	}
 	root.SetVersionTemplate("{{.Version}}\n")
@@ -46,6 +46,7 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	root.Flags().StringVar(&taskFile, "file", "", "Task prompt file to use instead of agentSandbox.run.filePrompt")
 	root.PersistentFlags().String("jira", "", "Jira Cloud issue URL to use instead of agentSandbox.run.filePrompt")
 	addConfigFlag(root)
+	addDetachFlag(root)
 	addImageFlag(root, &images)
 
 	root.AddCommand(newDoctorCmd())
@@ -55,6 +56,8 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	root.AddCommand(newResumeCmd(run))
 	root.AddCommand(newAuditCmd())
 	root.AddCommand(newScheduledTaskCmd())
+	root.AddCommand(newProcessesCmd())
+	root.AddCommand(newStopCmd())
 	return root
 }
 

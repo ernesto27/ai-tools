@@ -48,9 +48,10 @@ func newResumeCmd(run func(workflowOptions) error) *cobra.Command {
 				break
 			}
 			opts.Continue, opts.ResumePath = true, path
-			return run(opts)
+			return dispatchWorkflow(cmd, opts, run)
 		},
 	}
 	addConfigFlag(cmd)
+	addDetachFlag(cmd)
 	return cmd
 }

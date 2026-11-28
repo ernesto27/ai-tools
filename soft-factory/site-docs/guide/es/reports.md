@@ -31,15 +31,16 @@ Cada ejecución crea una subcarpeta con fecha y hora:
 | `03-securityReview.log` | Revisión de seguridad y sus hallazgos. |
 | `04-riskClassification.log` | Clasificación de riesgo. |
 | `05-reviewChanges.md` | Explicación por archivo, líneas modificadas y diagramas. |
-| `stage_status.txt` | Progreso guardado para recuperar la ejecución con `resume`. |
+| `stage_status.txt` | Progreso de las etapas para `software-factory ps` y recuperación con `resume`. |
 
 Las etapas omitidas no generan archivos. La explicación final se guarda cuando
 se completa correctamente; su registro `.log` contiene los detalles de ejecución.
 
 ## Cómo leer el resultado
 
-El estado de ejecución indica si una etapa terminó:
+El estado de ejecución muestra el último estado registrado de una etapa.
 
+- `RUNNING` indica que la etapa comenzó.
 - `SUCCEEDED`: terminó correctamente.
 - `FAILED`: falló.
 - `INTERRUPTED`: fue interrumpida.

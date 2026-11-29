@@ -6,7 +6,7 @@ Soft Factory supports **Linux x86_64** and **macOS on Intel and Apple Silicon**.
 
 - Git installed and a project to work on.
 - [Agent Sandbox installed and configured](https://ernesto27.github.io/ai-tools/installation.html).
-- Docker running and your chosen coding agent signed in.
+- Docker running and [authentication configured for each agent you use](configuration.md#sandbox-settings-transport).
 
 ## Install Soft Factory
 
@@ -50,8 +50,8 @@ docker info
 software-factory doctor
 ```
 
-Install and sign in to your coding agent on the server as the same account.
-Then [configure your first task](first-run.md). Use
+Set up [agent authentication](configuration.md#sandbox-settings-transport)
+for the server account that runs Soft Factory. Then [configure your first task](first-run.md). Use
 [background workflows](reference.md#background-workflows) to keep a run going
 after you disconnect.
 

@@ -238,7 +238,12 @@ configuration file. Relative paths keep the project folder as their base.
 Factory's generated prompts and stage controls take priority over configured
 values.
 
-Factory ignores section `apiKey`. Use host authentication.
+Set `SOFT_FACTORY_CODEX_API_KEY` for Codex or `SOFT_FACTORY_CLAUDE_API_KEY` for
+Claude in the environment that starts Soft Factory. Set both if stages use both
+agents. Soft Factory reads credentials from the environment and ignores the
+section `apiKey` field. If the matching variable is unset or empty, Agent Sandbox
+uses its existing authentication behavior. A supplied key may be visible in
+Agent Sandbox's process arguments while the stage is running.
 
 ::: tip Migrating an older configuration
 Rename `config.json` to `software-factory.json`, or pass it with `--config`. Move top-level `customSkills` values into

@@ -45,7 +45,7 @@ software-factory --config configs/staging.json
 
 Relative paths inside that file stay relative to the project root, not to the
 file's folder. Scheduled tasks always use `software-factory.json`. No sandbox configuration file is generated; supported settings
-travel through flags. Use host authentication.
+travel through flags. See [authentication and transport details](configuration.md#sandbox-settings-transport).
 
 See [configuration](configuration.md) for JSON properties and
 [reports](reports.md) for output locations and review statuses.

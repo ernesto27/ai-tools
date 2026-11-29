@@ -48,7 +48,7 @@ software-factory --config configs/staging.json
 Las rutas relativas de ese archivo siguen siendo relativas a la raíz del
 proyecto, no a la carpeta del archivo. Las tareas programadas siempre usan
 `software-factory.json`. No genera un archivo de configuración del sandbox; los ajustes
-admitidos se pasan mediante opciones. Usa la autenticación del host.
+admitidos se pasan mediante opciones. Consulta los [detalles de autenticación y transporte](configuration.md#sandbox-settings-transport).
 
 Consulta la [configuración](configuration.md) para las propiedades JSON y los
 [informes](reports.md) para las ubicaciones de salida y los estados de revisión.

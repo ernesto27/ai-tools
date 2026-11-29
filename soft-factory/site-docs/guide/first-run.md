@@ -31,7 +31,7 @@ Create `software-factory.json`:
 ```
 
 Factory passes `agentSandbox` settings as CLI flags and creates no sandbox
-configuration JSON. Use host authentication. See [transport details](configuration.md#sandbox-settings-transport).
+configuration JSON. See [authentication and transport details](configuration.md#sandbox-settings-transport).
 
 The shared agent, branch, and publishing settings apply to both `run` and
 `resume`. Keep the local task paths in `run.filePrompt`. Choose a new branch

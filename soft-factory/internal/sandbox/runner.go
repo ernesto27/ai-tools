@@ -408,23 +408,48 @@ func appendStageArgs(args []string, settings config.StageConfig) []string {
 	return args
 }
 
+const (
+	codexAPIKeyEnv  = "SOFT_FACTORY_CODEX_API_KEY"
+	claudeAPIKeyEnv = "SOFT_FACTORY_CLAUDE_API_KEY"
+)
+
+func sandboxAPIKey(agent string) string {
+	switch agent {
+	case "codex":
+		return os.Getenv(codexAPIKeyEnv)
+	case "claude":
+		return os.Getenv(claudeAPIKeyEnv)
+	default:
+		return ""
+	}
+}
+
 func execute(options ExecuteOptions) (string, error) {
 	ctx := options.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	options.Args = sandboxArgs(options)
-	cmd := exec.CommandContext(ctx, "agent-sandbox", options.Args...)
+	args, effectiveAgent := sandboxArgs(options)
+	// Keep the credential out of the argument list used for execution logs.
+	childArgs := args
+	if key := sandboxAPIKey(effectiveAgent); key != "" {
+		childArgs = append(slices.Clone(args), "--apiKey="+key)
+	}
+	cmd := exec.CommandContext(ctx, "agent-sandbox", childArgs...)
+	cmd.Env = slices.DeleteFunc(cmd.Environ(), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return name == codexAPIKeyEnv || name == claudeAPIKeyEnv
+	})
 	// Let the sandbox stop its container on interruption before forcing exit.
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = 20 * time.Second
 	cmd.Stdin = os.Stdin
 
 	if options.Log != nil {
-		selection, agent, model, provider := selectionDetails(options.Config, options.Args[0], options.Stage, options.StageConfig)
+		selection, agent, model, provider := selectionDetails(options.Config, args[0], options.Stage, options.StageConfig)
 		options.Log.Selection(selection.Agent, selection.Model)
 		options.Log.Details(agent, model, provider)
-		options.Log.Command(cmd.Path, options.Args)
+		options.Log.Command(cmd.Path, args)
 		options.Log.Prompt(options.Prompt)
 	}
 

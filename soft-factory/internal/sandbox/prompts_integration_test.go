@@ -47,6 +47,9 @@ func TestPromptSandboxHelper(t *testing.T) {
 			capture.SecretInEnvironment = true
 		}
 	}
+	_, codexKeyInherited := os.LookupEnv(codexAPIKeyEnv)
+	_, claudeKeyInherited := os.LookupEnv(claudeAPIKeyEnv)
+	capture.SecretInEnvironment = capture.SecretInEnvironment || codexKeyInherited || claudeKeyInherited
 	var interrupted chan os.Signal
 	if os.Getenv("SOFT_FACTORY_PROMPT_WAIT") == "1" {
 		interrupted = make(chan os.Signal, 1)
@@ -86,6 +89,8 @@ func TestPromptSandboxHelper(t *testing.T) {
 
 func preparePromptSandbox(t *testing.T) string {
 	t.Helper()
+	t.Setenv(codexAPIKeyEnv, "")
+	t.Setenv(claudeAPIKeyEnv, "")
 	t.Setenv("HOME", t.TempDir())
 	root := t.TempDir()
 	t.Chdir(root)

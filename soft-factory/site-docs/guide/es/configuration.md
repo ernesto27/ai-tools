@@ -248,7 +248,13 @@ archivo de configuración del sandbox. Las rutas relativas conservan la carpeta
 del proyecto como base. Los prompts generados y los controles de etapa de Factory
 tienen prioridad sobre los valores configurados.
 
-Factory ignora `apiKey` en ambas secciones. Usa la autenticación del host.
+Define `SOFT_FACTORY_CODEX_API_KEY` para Codex o `SOFT_FACTORY_CLAUDE_API_KEY`
+para Claude en el entorno que inicia Soft Factory. Define ambas si el flujo usa
+los dos agentes. Soft Factory lee las credenciales del entorno e ignora el campo
+`apiKey` de cada sección. Si la variable correspondiente no está definida o está
+vacía, Agent Sandbox mantiene su comportamiento de autenticación habitual. La
+clave puede aparecer en los argumentos del proceso de Agent Sandbox mientras se
+ejecuta la etapa.
 
 ::: tip Migrar una configuración anterior
 Renombra `config.json` a `software-factory.json`, o pásalo con `--config`. Mueve los valores de `customSkills` del nivel superior a

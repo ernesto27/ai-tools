@@ -41,7 +41,8 @@ func TestSandboxReviewerArgs(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := decodeConfig(t, tt.settings)
-			require.Equal(t, tt.want, sandboxArgs(ExecuteOptions{Config: cfg, Args: tt.invocation}))
+			got, _ := sandboxArgs(ExecuteOptions{Config: cfg, Args: tt.invocation})
+			require.Equal(t, tt.want, got)
 		})
 	}
 }
@@ -268,7 +269,7 @@ func TestStageEffortArguments(t *testing.T) {
 		} {
 			t.Run(mode+"/"+tc.name, func(t *testing.T) {
 				args := appendStageArgs([]string{mode}, config.StageConfig{Effort: tc.effort})
-				got := sandboxArgs(ExecuteOptions{Config: decodeConfig(t, tc.settings), Args: args})
+				got, _ := sandboxArgs(ExecuteOptions{Config: decodeConfig(t, tc.settings), Args: args})
 				require.Equal(t, tc.want, got)
 			})
 		}
@@ -352,4 +353,120 @@ func TestStageEffortIntegration(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestSandboxEffectiveAgent(t *testing.T) {
+	for _, tt := range []struct {
+		name, settings, want string
+		args                 []string
+	}{
+		{"shared", `{"agent":"codex"}`, "codex", []string{"run"}},
+		{"run section", `{"agent":"codex","run":{"agent":"claude"}}`, "claude", []string{"run"}},
+		{"resume section", `{"agent":"codex","resume":{"agent":"claude"}}`, "claude", []string{"resume"}},
+		{"stage override", `{"resume":{"agent":"claude"}}`, "codex", []string{"resume", "-a", "codex"}},
+		{"inline override", `{"run":{"agent":"claude"}}`, "codex", []string{"run", "--agent=codex"}},
+		{"empty section", `{"agent":"codex","run":{"agent":""}}`, "", []string{"run"}},
+		{"empty invocation", `{"agent":"codex"}`, "", []string{"run", "--agent="}},
+		{"agent text in prompt", `{"agent":"codex"}`, "codex", []string{"run", "--query", "--agent=claude"}},
+		{"left to sandbox", `{}`, "", []string{"resume"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, agent := sandboxArgs(ExecuteOptions{Config: decodeConfig(t, tt.settings), Args: tt.args})
+			require.Equal(t, tt.want, agent)
+		})
+	}
+}
+
+func TestSandboxRoutesAPIKeysAcrossStages(t *testing.T) {
+	if testing.Short() {
+		t.Skip("uses a controlled sandbox subprocess")
+	}
+	capturePath := preparePromptSandbox(t)
+	const codexKey = "fixture-codex key=1"
+	const claudeKey = "fixture-claude key=2"
+	t.Setenv(codexAPIKeyEnv, codexKey)
+	t.Setenv(claudeAPIKeyEnv, claudeKey)
+
+	cfg := decodeConfig(t, `{"agent":"codex","run":{"filePrompt":["task.txt"]},"resume":{"agent":"codex"}}`)
+	cfg.Stages.CodeReview.Agent = "claude"
+	log, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { log.Finish(nil) })
+	input := TaskContext{Config: cfg, Branch: "main", Log: log}
+
+	assertCapture := func(mode, key, otherKey string) {
+		t.Helper()
+		got := readPromptCapture(t, capturePath)
+		require.Equal(t, mode, got.Args[0])
+		var keyArgs []string
+		for _, arg := range got.Args {
+			if strings.HasPrefix(arg, "--apiKey=") {
+				keyArgs = append(keyArgs, arg)
+			}
+			require.NotContains(t, arg, otherKey)
+		}
+		require.Equal(t, []string{"--apiKey=" + key}, keyArgs)
+		require.False(t, got.SecretInEnvironment)
+		require.NotContains(t, got.Prompt, key)
+	}
+
+	log.StartStage(config.StageImplementation)
+	err = Run(input)
+	log.FinishStage(err)
+	require.NoError(t, err)
+	assertCapture("run", codexKey, claudeKey)
+
+	log.StartStage(config.StageCodeReview)
+	_, err = Review(input)
+	log.FinishStage(err)
+	log.Finish(err)
+	require.NoError(t, err)
+	assertCapture("resume", claudeKey, codexKey)
+
+	paths, err := filepath.Glob(filepath.Join(log.Path(), "*.log"))
+	require.NoError(t, err)
+	var logs strings.Builder
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		logs.Write(data)
+	}
+	require.Contains(t, logs.String(), "Command:")
+	require.NotContains(t, logs.String(), "--apiKey")
+	require.NotContains(t, logs.String(), codexKey)
+	require.NotContains(t, logs.String(), claudeKey)
+	assertNoConfigArtifacts(t)
+}
+
+func TestSandboxAPIKeyFallback(t *testing.T) {
+	if testing.Short() {
+		t.Skip("uses a controlled sandbox subprocess")
+	}
+	capturePath := preparePromptSandbox(t)
+	t.Setenv("SOFT_FACTORY_ARGS_ONLY", "1")
+	t.Setenv(codexAPIKeyEnv, "")
+	t.Setenv(claudeAPIKeyEnv, "fixture-claude")
+	for _, settings := range []string{
+		`{"agent":"codex","run":{"apiKey":"secret-run"}}`,
+		`{"agent":"opencode"}`,
+		`{}`,
+	} {
+		_, err := execute(ExecuteOptions{Config: decodeConfig(t, settings), Args: []string{"run"}})
+		require.NoError(t, err)
+		got := readPromptCapture(t, capturePath)
+		for _, arg := range got.Args {
+			require.NotContains(t, arg, "--apiKey")
+			require.NotContains(t, arg, "secret-run")
+		}
+		require.False(t, got.SecretInEnvironment)
+	}
+
+	// t.Setenv above restores the original value after the test.
+	require.NoError(t, os.Unsetenv(codexAPIKeyEnv))
+	_, err := execute(ExecuteOptions{
+		Config: decodeConfig(t, `{"agent":"codex"}`),
+		Args:   []string{"resume"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, []string{"resume", "--agent", "codex"}, readPromptCapture(t, capturePath).Args)
 }

@@ -9,8 +9,8 @@ import (
 	"soft-factory/internal/config"
 )
 
-// sandboxArgs forwards configured settings unless Factory supplies an override.
-func sandboxArgs(options ExecuteOptions) []string {
+// sandboxArgs returns the merged arguments and the agent selected by Factory.
+func sandboxArgs(options ExecuteOptions) ([]string, string) {
 	shared := options.Config.AgentSandbox
 	section := shared.Run
 	if options.Args[0] == "resume" {
@@ -19,14 +19,24 @@ func sandboxArgs(options ExecuteOptions) []string {
 	if section == nil {
 		section = &sandboxconfig.Section{}
 	}
+	agent := shared.Agent
+	if section.Agent != nil {
+		agent = *section.Agent
+	}
 
 	overridden := make(map[string]bool)
 	aliases := map[string]string{"-a": "agent", "-m": "model", "-f": "filePrompt"}
 	for i := 1; i < len(options.Args); i++ {
-		flag, _, inline := strings.Cut(options.Args[i], "=")
+		flag, value, inline := strings.Cut(options.Args[i], "=")
 		name := strings.TrimPrefix(flag, "--")
 		if alias, ok := aliases[flag]; ok {
 			name = alias
+		}
+		if name == "agent" {
+			agent = value
+			if !inline && i+1 < len(options.Args) {
+				agent = options.Args[i+1]
+			}
 		}
 		overridden[name] = true
 		if !inline {
@@ -94,5 +104,5 @@ func sandboxArgs(options ExecuteOptions) []string {
 		// publishResult also skips publication. Override at the final boundary.
 		args = append(args, "--push=false", "--pr=false")
 	}
-	return args
+	return args, agent
 }

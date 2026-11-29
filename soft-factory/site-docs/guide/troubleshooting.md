@@ -14,8 +14,8 @@ Run from the project root containing `software-factory.json`. Use the
 
 The `agentSandbox` property is required; use `{}` when you need no sandbox
 settings. Settings travel through CLI flags; no sandbox configuration JSON is
-generated. Authenticate the agent on the host. Agent Sandbox reports validation
-failures. See [transport details](configuration.md#sandbox-settings-transport).
+generated. Agent Sandbox reports validation failures. See
+[authentication and transport details](configuration.md#sandbox-settings-transport).
 
 ## The sandbox branch cannot be found
 

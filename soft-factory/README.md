@@ -171,7 +171,12 @@ working directory, so relative task, image, and mounted-file paths resolve
 from the project root. `--filePrompt` selects a task prompt, not a
 configuration file; no `--config` flag is added.
 
-Soft Factory ignores section `apiKey`. Use Agent Sandbox's existing host authentication.
+Set `SOFT_FACTORY_CODEX_API_KEY` for Codex or `SOFT_FACTORY_CLAUDE_API_KEY` for
+Claude in the environment that starts Soft Factory. Set both if stages use both
+agents. Soft Factory reads credentials from the environment and ignores the
+section `apiKey` field. If the matching variable is unset or empty, Agent Sandbox
+uses its existing authentication behavior. A supplied key may be visible in
+Agent Sandbox's process arguments while the stage is running.
 
 `agentSandbox` is required. If it is `null` or `{}`, Factory supplies no sandbox
 settings and Agent Sandbox applies defaults and command requirements. A missing

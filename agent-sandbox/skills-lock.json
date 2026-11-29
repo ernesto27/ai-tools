@@ -2,11 +2,11 @@
   "version": 2,
   "skills": {
     "caveman": {
-      "source": "PigmalionSoftware/skill-library",
+      "source": "ernesto27/skills",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891",
       "sourceType": "github",
       "skillPath": "skills/caveman/SKILL.md",
-      "computedHash": "f3fa1416fca89f20c93d31b7a728ff752465a939ab9cb0a97d7ef7ca564b7f7b",
-      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
+      "computedHash": "f3fa1416fca89f20c93d31b7a728ff752465a939ab9cb0a97d7ef7ca564b7f7b"
     },
     "code-review-and-quality": {
       "source": "addyosmani/agent-skills",
@@ -23,18 +23,18 @@
       "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "commit-push": {
-      "source": "PigmalionSoftware/skill-library",
+      "source": "ernesto27/skills",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891",
       "sourceType": "github",
       "skillPath": "skills/commit-push/SKILL.md",
-      "computedHash": "08598ba5a5d52493e9a777feace711923ad18f4a497180ba7870b16d92c69508",
-      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
+      "computedHash": "21b42ca77c4bed5a02f5c0520d4eaef0dc5aef14270296239e144cf3edf7f261"
     },
     "deep-research": {
-      "source": "PigmalionSoftware/skill-library",
+      "source": "ernesto27/skills",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891",
       "sourceType": "github",
       "skillPath": "skills/deep-research/SKILL.md",
-      "computedHash": "abdf2b61b32df7ccd8c255efd54781e1bb33a439f596dbb3df16558801320c20",
-      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
+      "computedHash": "abdf2b61b32df7ccd8c255efd54781e1bb33a439f596dbb3df16558801320c20"
     },
     "diagnosing-bugs": {
       "source": "mattpocock/skills",
@@ -51,11 +51,11 @@
       "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "explain-changes": {
-      "source": "PigmalionSoftware/skill-library",
+      "source": "ernesto27/skills",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891",
       "sourceType": "github",
       "skillPath": "skills/explain-changes/SKILL.md",
-      "computedHash": "2336089e62a48ba200f7b0d7e502919b0d96ed40438c4fb2b867a6cd60d91b5c",
-      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
+      "computedHash": "ff882c07681a52e0c8629b52904c97665cb3aff33449166fd0cf8dc2b8083877"
     },
     "frontend-design": {
       "source": "anthropics/skills",
@@ -100,18 +100,18 @@
       "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "plan-from-spec": {
-      "source": "PigmalionSoftware/skill-library",
+      "source": "ernesto27/skills",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891",
       "sourceType": "github",
       "skillPath": "skills/plan-from-spec/SKILL.md",
-      "computedHash": "ebc0e1d00c8d9e573d42abb145736353e11a22a4d669e483ba80104b58d629f1",
-      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
+      "computedHash": "7d28c68ca5e51d6820787b2270dab1e04e5dbd0f4f2a23ae11178aaf5613b0fe"
     },
     "push-github-tag": {
-      "source": "PigmalionSoftware/skill-library",
+      "source": "ernesto27/skills",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891",
       "sourceType": "github",
       "skillPath": "skills/push-github-tag/SKILL.md",
-      "computedHash": "1b1b83192173dab794f2fa7b97e69802610b9c6b2cc2179416a73e5c3435936d",
-      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
+      "computedHash": "4e1406ec0886175d3a512de0211e625ab9c3efe6f6e30eae61f62c92bbb60a58"
     },
     "retro": {
       "source": "mattpocock/skills",
@@ -148,12 +148,12 @@
       "computedHash": "eb934b5eda9523c7853a2741544bd4721ee1bea471f5a04f8397827f67bdbdda",
       "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
-    "update-readme": {
-      "source": "PigmalionSoftware/skill-library",
+    "tutorial-master": {
+      "source": "ernesto27/skills",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891",
       "sourceType": "github",
-      "skillPath": "skills/update-readme/SKILL.md",
-      "computedHash": "acdd15a71c2dca9ae7408ab02e19bd099b0af70455c7b83d0bcd7732dca9e7c1",
-      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
+      "skillPath": "skills/tutorial-master/SKILL.md",
+      "computedHash": "bdf0e747649f7c24be348a6cbe99eba7e4ccb02ce008b2da6d9078df724220a5"
     }
   }
 }

@@ -7,3 +7,5 @@ software-factory.json
 logs/
 *.xlsm
 task*.txt
+# Local AI runtime state
+.atl/

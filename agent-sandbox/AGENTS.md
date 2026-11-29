@@ -11,6 +11,8 @@ Docker against a separate Git worktree.
   execution flow, and implementation constraints. Verify behavior against the linked code.
 - This module is `agent-sandbox/` inside the `ai-tools` repository. The Git root
   is one level up (`..`); use `git rev-parse --show-toplevel` to resolve it.
+- Manage project skills through `.agents/skills` and `skills-lock.json`.
+  This project does not use Gentle AI or its generated `.atl` registry.
 
 ## Commands
 
@@ -49,12 +51,16 @@ repository, checks npm, and may build an image; it is not a cheap smoke test.
 the Linux amd64 archive that `install.sh` downloads.
 
 Use `agent-sandbox-vMAJOR.MINOR.PATCH`, for example `agent-sandbox-v0.0.3`.
-When using the `push-github-tag` skill, this project-specific format overrides
-its generic `vMAJOR.MINOR.PATCH` format.
 
 Fetch tags from `origin` and consider only stable tags that exactly match
 `agent-sandbox-vMAJOR.MINOR.PATCH`. Compare version components numerically and
 increment only the patch component. Ignore bare `v*` tags, other projects' tags,
 prereleases, and build metadata. If no matching tag exists, propose
-`agent-sandbox-v0.0.1`. Keep the skill's confirmation and safety checks,
-including never overwriting an existing tag.
+`agent-sandbox-v0.0.1`.
+
+Verify that the proposed tag is unused locally and on `origin`. Report the
+latest tag, proposed tag, target commit (`HEAD`), and worktree status. Get
+explicit confirmation of the exact proposed tag before creating or pushing it.
+A dirty worktree also requires explicit approval after reporting its status.
+Create an annotated tag and push only that tag to `origin`. Never delete or
+overwrite an existing tag or retry a failed push with force.

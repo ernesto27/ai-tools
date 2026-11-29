@@ -1,5 +1,6 @@
 [x] - run software-factory as background process, view list of process and status with command
-[] - add support for apikey agents
+[x] - add support for apikey agents
+[x] - update skill plan form specs , to show differente options to implement
 [] - Fix first-time schedule creation on macOS. When the user has no crontab, `crontab -l` exits with status 1 and prints `crontab: no crontab for <user>`. `internal/schedule/crontab.go` currently recognizes only the unprefixed Linux message. Accept both forms as an empty crontab and add a regression test that still rejects permission errors.
 [] - event task agent
 []- 3. Compare agents on the same task — run Codex and Claude in separate worktrees and compare their diffs, test results, duration, and token usage.

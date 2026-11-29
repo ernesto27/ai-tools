@@ -1,137 +1,159 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
     "caveman": {
       "source": "PigmalionSoftware/skill-library",
       "sourceType": "github",
       "skillPath": "skills/caveman/SKILL.md",
-      "computedHash": "a818cdc41dcfaa50dd891c5cb5e5705968338de02e7e37949ca56e8c30ad4176"
+      "computedHash": "f3fa1416fca89f20c93d31b7a728ff752465a939ab9cb0a97d7ef7ca564b7f7b",
+      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
     },
     "code-review-and-quality": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/code-review-and-quality/SKILL.md",
-      "computedHash": "6231479cc74c7ed70a5618b81b3f94034d9806c0319a1a23d15f9b94a368c581"
+      "computedHash": "c04b5cb0f38ea3aec41b0219478124a9b38d467c3cecd82cdf0ad694d9403628",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "code-simplification": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/code-simplification/SKILL.md",
-      "computedHash": "7973e746e8e2ea5004d520da970c15a106824b8d6be1bcff48908aec021f3677"
+      "computedHash": "48e59225ea45232623e47d35d4ac6028fb2f37a9fbbc0563313d67bab448f664",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "commit-push": {
       "source": "PigmalionSoftware/skill-library",
       "sourceType": "github",
       "skillPath": "skills/commit-push/SKILL.md",
-      "computedHash": "59f863746796f224c38ead71b63c982956cd6222a2609af11d029305a92b2853"
+      "computedHash": "08598ba5a5d52493e9a777feace711923ad18f4a497180ba7870b16d92c69508",
+      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
     },
     "deep-research": {
       "source": "PigmalionSoftware/skill-library",
       "sourceType": "github",
       "skillPath": "skills/deep-research/SKILL.md",
-      "computedHash": "59a9a850fb0e77692c24605360a9ee76a13f6636a9c8c7ee01598c175d606d9f"
+      "computedHash": "abdf2b61b32df7ccd8c255efd54781e1bb33a439f596dbb3df16558801320c20",
+      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
     },
     "diagnosing-bugs": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
-      "computedHash": "ede7254edbd22fcab97a0941511f7d440d8f9a249348fea97c50987ad5501674"
+      "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "domain-modeling": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369"
+      "computedHash": "7d4453f798d7785c945972abe0871493caf884fa3ee82725cc71e783de6176ea",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "explain-changes": {
       "source": "PigmalionSoftware/skill-library",
       "sourceType": "github",
       "skillPath": "skills/explain-changes/SKILL.md",
-      "computedHash": "5fda90606862811c27f643a905430418887b986ecc3940831bc45d32554f3231"
+      "computedHash": "2336089e62a48ba200f7b0d7e502919b0d96ed40438c4fb2b867a6cd60d91b5c",
+      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
     },
     "frontend-design": {
       "source": "anthropics/skills",
       "sourceType": "github",
       "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": "89496d5dd00f4810205f351759594fc2742bf8eea85a2f2b2d1de59f4bd91576"
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba"
     },
     "grill-with-docs": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
-      "computedHash": "35e62aa423aaeab6a414bcac273f56dfb17802ef2334b41b6a3b00f28196c8cf"
+      "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "grilling": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/productivity/grilling/SKILL.md",
-      "computedHash": "ef1641a2047b71b60f1942cd35efb47d3afc9d584dff5a0b01f8c7db923aaa08"
+      "computedHash": "485451958784497cd4c4dbea13cb5bbb579da58fac0d0e45f3bcb310fab68ac7",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "implement": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/implement/SKILL.md",
-      "computedHash": "b6371a0a6723bad551f3adc721e3729a6a97acfc3670dc2bdea198bbe78408c0"
+      "computedHash": "560465496ad0669329993bfdd0604e5c93b5c2446309a76f486040010b063908",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "implement-spec": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/implement-spec/SKILL.md",
-      "computedHash": "f0db7dafd236fff9dc40da566cb72bbad6802674f64617b06959b00a436c7d5b"
+      "computedHash": "c3474ef320861d793e8b30d41fbdd2cb0ceaa1081bb5c81b7f26c455eb776573",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "interview-me": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/interview-me/SKILL.md",
-      "computedHash": "efded91ac7f7626239b338ce8622afeb557151b86532b632f3c9eb5b2ff9048f"
+      "computedHash": "68615337944c1d56cd9db6b934e247ff1d67600dd9db3d41cc9bf7236b9d986c",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "plan-from-spec": {
       "source": "PigmalionSoftware/skill-library",
       "sourceType": "github",
       "skillPath": "skills/plan-from-spec/SKILL.md",
-      "computedHash": "d1cb8a19dd0884f69452ef9fa96387777c034827d2ab6defe83effe7fde8a3b2"
+      "computedHash": "ebc0e1d00c8d9e573d42abb145736353e11a22a4d669e483ba80104b58d629f1",
+      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
     },
     "push-github-tag": {
       "source": "PigmalionSoftware/skill-library",
       "sourceType": "github",
       "skillPath": "skills/push-github-tag/SKILL.md",
-      "computedHash": "57b50eca6b57ebc0c9baa18e6f234e450fe7e64170d952395fa8d446a71731d4"
+      "computedHash": "1b1b83192173dab794f2fa7b97e69802610b9c6b2cc2179416a73e5c3435936d",
+      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
     },
     "retro": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/retro/SKILL.md",
-      "computedHash": "b8d55851a2909e26c2dbb2e8563719c87b3b700559f604e4df344f8c27e21047"
+      "computedHash": "e260aefb7b75b3548a3ee9883afbf8808e521f2e86feec92399617894f83b7c2",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "show-me": {
       "source": "humanlayer/skills",
       "sourceType": "github",
       "skillPath": "plugins/show-me/skills/show-me/SKILL.md",
-      "computedHash": "43766f53afe7eb9feba0bb7716590c35cbb8d39d4a91eddef50e9566a6f6ae19"
+      "computedHash": "0904362ca0f13fc69d88822bb1e7a72f27fd80b992b57ef89ef8a12c3fecce35",
+      "commit": "4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329"
     },
     "spec-driven-development": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/spec-driven-development/SKILL.md",
-      "computedHash": "a6cdfed42f757f84d3d6968fbea5b257b28c08ff9aa52de6f12fe78a5fb1393b"
+      "computedHash": "e560111a2823150a1be6d5a264cd3449dbdb9c67de011eea29204b4dee438e58",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "teach": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/productivity/teach/SKILL.md",
-      "computedHash": "81c196426808c270a9d4688be291405c038bba11f020b9fe10098ad0f1d8c132"
+      "computedHash": "31bb3eed09dd2787e290e933def99fbf7d65044a29119c224af47c01404ab228",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "to-spec": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/to-spec/SKILL.md",
-      "computedHash": "3fa1a0695d4ea242fae9e569e4d22aa1788623197abb33bfadafae7315789bbf"
+      "computedHash": "eb934b5eda9523c7853a2741544bd4721ee1bea471f5a04f8397827f67bdbdda",
+      "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
     "update-readme": {
       "source": "PigmalionSoftware/skill-library",
       "sourceType": "github",
       "skillPath": "skills/update-readme/SKILL.md",
-      "computedHash": "30efb1e2b70009ab6913c2e273e55d2a9ee27267c14f98799355783d04d7649c"
+      "computedHash": "acdd15a71c2dca9ae7408ab02e19bd099b0af70455c7b83d0bcd7732dca9e7c1",
+      "commit": "380c7c09f849df8842355db3295d285ac8d9f142"
     }
   }
 }

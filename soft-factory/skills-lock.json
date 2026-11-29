@@ -1,59 +1,68 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
     "caveman": {
       "source": "ernesto27/skills",
       "sourceType": "github",
       "skillPath": "skills/caveman/SKILL.md",
-      "computedHash": "a818cdc41dcfaa50dd891c5cb5e5705968338de02e7e37949ca56e8c30ad4176"
+      "computedHash": "f3fa1416fca89f20c93d31b7a728ff752465a939ab9cb0a97d7ef7ca564b7f7b",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891"
     },
     "code-review-and-quality": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/code-review-and-quality/SKILL.md",
-      "computedHash": "03790162b6550eddca4dc66b24ba70df417479499972abe7ccd451d191d2b0fe"
+      "computedHash": "c04b5cb0f38ea3aec41b0219478124a9b38d467c3cecd82cdf0ad694d9403628",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "commit-push": {
       "source": "ernesto27/skills",
       "sourceType": "github",
       "skillPath": "skills/commit-push/SKILL.md",
-      "computedHash": "e4393197d4aeb4dbe6621575b71dc84b62f7130ec99db9c4c507d2d61d5a294f"
+      "computedHash": "21b42ca77c4bed5a02f5c0520d4eaef0dc5aef14270296239e144cf3edf7f261",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891"
     },
     "explain-changes": {
       "source": "ernesto27/skills",
       "sourceType": "github",
       "skillPath": "skills/explain-changes/SKILL.md",
-      "computedHash": "b92c9736ab83f2886b890efccdeb9feed5da114c3c556fd2d70a3c5b954eb410"
+      "computedHash": "ff882c07681a52e0c8629b52904c97665cb3aff33449166fd0cf8dc2b8083877",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891"
     },
     "interview-me": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/interview-me/SKILL.md",
-      "computedHash": "4229002dd862e6e037c8a01c3e31d9af097465c58b2c3611912edb2af005f303"
+      "computedHash": "68615337944c1d56cd9db6b934e247ff1d67600dd9db3d41cc9bf7236b9d986c",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "plan-from-spec": {
       "source": "ernesto27/skills",
       "sourceType": "github",
       "skillPath": "skills/plan-from-spec/SKILL.md",
-      "computedHash": "8c2e709d1cd6b7db90edf1401d13c4c4c766ed4ede1db7292bbbd1df4ae24126"
+      "computedHash": "7d28c68ca5e51d6820787b2270dab1e04e5dbd0f4f2a23ae11178aaf5613b0fe",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891"
     },
     "push-github-tag": {
       "source": "ernesto27/skills",
       "sourceType": "github",
       "skillPath": "skills/push-github-tag/SKILL.md",
-      "computedHash": "963029e4b352a7c6218380069695e39b27fe6016880ce7210a4114473d12c774"
+      "computedHash": "4e1406ec0886175d3a512de0211e625ab9c3efe6f6e30eae61f62c92bbb60a58",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891"
     },
     "spec-driven-development": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/spec-driven-development/SKILL.md",
-      "computedHash": "d4dc15caa8d97749267da68676aeadff3fb5b8d9a4462664937137ac09610e4f"
+      "computedHash": "e560111a2823150a1be6d5a264cd3449dbdb9c67de011eea29204b4dee438e58",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74"
     },
     "tutorial-master": {
       "source": "ernesto27/skills",
       "sourceType": "github",
       "skillPath": "skills/tutorial-master/SKILL.md",
-      "computedHash": "81295f597cc55f381082d3937cb7265f88a7613292f6b40beda3a86c520aaef2"
+      "computedHash": "bdf0e747649f7c24be348a6cbe99eba7e4ccb02ce008b2da6d9078df724220a5",
+      "commit": "6a2b8d24ca91aebdfd2c7e84ae98984f97003891"
     }
   }
 }

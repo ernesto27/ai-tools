@@ -30,7 +30,32 @@ The first command shows your installed version. The second checks for
 Agent Sandbox, Git, and Docker. If it reports a missing tool, install that
 tool before starting your first task.
 
-## Update
+## Set up an Ubuntu server {#ubuntu-server}
+
+Use the server installer on an x86_64 Ubuntu server or VM with systemd. Run it
+as the account that will run Soft Factory. That account needs `sudo` access.
+
+```bash
+curl -fsSL -o install.sh \
+  https://raw.githubusercontent.com/ernesto27/ai-tools/master/soft-factory/remote/install.sh &&
+bash install.sh
+```
+
+The installer sets up Git, Docker, Agent Sandbox, and Soft Factory. It starts
+Docker, adds your account to the `docker` group, and adds `~/.local/bin` to
+the PATH for future Bash login sessions. Reconnect over SSH, then check access:
+
+```bash
+docker info
+software-factory doctor
+```
+
+Install and sign in to your coding agent on the server as the same account.
+Then [configure your first task](first-run.md). Use
+[background workflows](reference.md#background-workflows) to keep a run going
+after you disconnect.
+
+## Update {#update}
 
 To get the latest version:
 

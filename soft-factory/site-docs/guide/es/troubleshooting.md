@@ -26,9 +26,10 @@ deshabilitar la implementación sigue requiriendo que exista el worktree de `run
 ## No se encuentra una skill personalizada
 
 Coloca la skill en `.agents/skills/<name>/SKILL.md` o
-`.claude/skills/<name>/SKILL.md`, con una ruta relativa a `software-factory.json`.
-Configura el nombre del directorio, no una ruta. La falta de skills de etapas
-habilitadas detiene el flujo antes de la implementación.
+`.claude/skills/<name>/SKILL.md` desde la carpeta del proyecto, incluso si
+usas `--config`. Indica el nombre del directorio de la skill en `customSkill`.
+Si falta una skill de una etapa que debe ejecutarse, el flujo se detiene antes
+de iniciar el agente.
 
 ## No se pueden cargar Google Docs
 

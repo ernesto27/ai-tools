@@ -84,5 +84,9 @@ the branch's existing pull request. It uses `gh`, host authentication, and the
 If you see `Warning: append PR execution summary`, the run's result is
 preserved. You can read the local summary in `summary.log`.
 
+If committed changes match your [critical paths](configuration.md#critical-files),
+the pull request description also gets a **Critical files changed** section
+listing those paths.
+
 Logs include the task and context documents. Keep their contents private and
 out of commits.

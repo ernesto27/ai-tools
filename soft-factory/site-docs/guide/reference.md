@@ -9,8 +9,11 @@ Run workflow commands from your project directory.
 | `software-factory resume <path>` | Recover a logged run from its saved stage status, appending to the same log folder; uses `resume.branch`. |
 | `software-factory doctor` | Check `agent-sandbox`, `git`, and `docker` on `PATH`; no configuration required. |
 | `software-factory update` | Install the latest release using the bundled installer. |
+| `software-factory check-version` | Check GitHub for a newer stable release and print JSON with `latest` and `newer`. |
+| `software-factory audit --log /absolute/path/to/stage.log` | Generate an HTML audit report next to the log using the existing `resume.branch` worktree or shared `branch`. |
 | `software-factory scheduled-task` | Create, edit, delete, or list [scheduled workflows](#scheduled-tasks). |
 | `software-factory ps` | List your active workflows and their latest stage status. |
+| `software-factory stop --project PATH --branch NAME` | Request a graceful stop for one active workflow. |
 
 | Flag | Purpose |
 | --- | --- |
@@ -49,14 +52,25 @@ See [configuration](configuration.md) for JSON properties and
 
 ## Run a workflow in the background {#background-workflows}
 
-Run `software-factory --detach --file task.txt` from your project directory.
+Run `software-factory --detach` from your project directory.
 The launcher prints the child PID and returns the terminal prompt. Check the
 [execution logs](reports.md#execution-logs) for stage output. Install
 `agent-sandbox` before starting a detached run.
 
-Run `software-factory ps` from any directory to see your active projects and
-their latest recorded stage status. The list includes foreground and detached
-workflows started by the updated CLI. Exited workflows drop out of the list.
+Run `software-factory ps` from any directory to see the PID, project path,
+branch, and last recorded stage result for active foreground and detached
+workflows. Until a stage result is recorded, `ps` shows `RUNNING` in the
+stage column and `PENDING` in the status column.
+
+To stop a run, use the project path and exact branch shown by `ps`:
+
+```bash
+software-factory stop --project "/path/to/project" --branch fix-login
+```
+
+The command sends a stop request when exactly one active workflow matches.
+Check `ps` again to confirm it has exited. To recover the interrupted run, see
+[Resume a failed or interrupted run](workflow.md#resume-a-failed-or-interrupted-run).
 
 ## Schedule a workflow {#scheduled-tasks}
 

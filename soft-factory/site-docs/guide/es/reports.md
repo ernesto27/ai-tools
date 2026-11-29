@@ -86,5 +86,9 @@ remoto `origin`. No crea un PR y funciona independientemente de `push` y `pr`.
 Si aparece `Warning: append PR execution summary`, el resultado de la ejecución
 se conserva. Puedes leer el resumen local en `summary.log`.
 
+Si los cambios incluidos en commits coinciden con las
+[rutas críticas](configuration.md#critical-files), la descripción del pull
+request incluye también la sección **Critical files changed** con esas rutas.
+
 Los registros incluyen la tarea y los documentos contexto. Mantén su contenido
 privado y fuera de los commits.

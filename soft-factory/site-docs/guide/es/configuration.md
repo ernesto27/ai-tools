@@ -25,6 +25,7 @@ implementación y las revisiones. Elige una rama nueva para cada tarea nueva.
 | --- | --- |
 | `agentSandbox` | Agente, rama, archivo de tarea y ajustes del sandbox. Obligatoria. |
 | `stages` | Ajustes opcionales para las etapas del flujo de trabajo. |
+| `critical` | Rutas opcionales que se destacan en el resumen del pull request de GitHub. |
 | `documents` | Archivos locales opcionales que se incluyen con la tarea. |
 | `googleDrive` | Google Docs opcionales que se incluyen con la tarea. |
 
@@ -104,6 +105,26 @@ a estos usuarios cuando la implementación crea un pull request nuevo.
   }
 }
 ```
+
+### Destaca archivos críticos en pull requests {#critical-files}
+
+Añade una sección `critical` en el nivel superior para señalar cambios que
+requieren especial atención. Indica rutas exactas de archivos en `files` y
+rutas de carpetas en `folders`. Las carpetas incluyen archivos de cualquier
+subcarpeta. Usa rutas relativas a la raíz del proyecto.
+
+```json
+{
+  "critical": {
+    "files": ["go.mod"],
+    "folders": ["internal/auth"]
+  }
+}
+```
+
+Soft Factory comprueba los cambios incluidos en commits de la rama del flujo.
+Las coincidencias aparecen en la
+[descripción del pull request existente](reports.md#github-pull-request-summaries).
 
 ## Agentes y modelos por etapa {#stage-agents-and-models}
 

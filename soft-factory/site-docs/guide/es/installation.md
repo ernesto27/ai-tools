@@ -30,6 +30,33 @@ El primer comando muestra la versión instalada. El segundo comprueba la
 presencia de Agent Sandbox, Git y Docker. Si falta alguna herramienta,
 instálala antes de empezar tu primera tarea.
 
+## Configura un servidor Ubuntu {#ubuntu-server}
+
+Usa el instalador para servidores en un servidor o una máquina virtual Ubuntu
+x86_64 con systemd. Ejecútalo con la cuenta que usará Soft Factory. Esa cuenta
+necesita acceso a `sudo`.
+
+```bash
+curl -fsSL -o install.sh \
+  https://raw.githubusercontent.com/ernesto27/ai-tools/master/soft-factory/remote/install.sh &&
+bash install.sh
+```
+
+El instalador configura Git, Docker, Agent Sandbox y Soft Factory. Inicia
+Docker, añade tu cuenta al grupo `docker` e incorpora `~/.local/bin` al PATH
+de futuras sesiones de inicio de Bash. Vuelve a conectarte por SSH y comprueba
+el acceso:
+
+```bash
+docker info
+software-factory doctor
+```
+
+Instala tu agente de programación en el servidor e inicia sesión con la misma
+cuenta. Luego [configura tu primera tarea](first-run.md). Usa los
+[flujos en segundo plano](reference.md#background-workflows) para que una
+ejecución siga después de desconectarte.
+
 ## Actualiza {#update}
 
 Para obtener la versión más reciente:

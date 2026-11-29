@@ -9,8 +9,11 @@ Ejecuta los comandos del flujo de trabajo desde la carpeta del proyecto.
 | `software-factory resume <path>` | Recupera una ejecución registrada desde su estado guardado y añade registros a la misma carpeta; usa `resume.branch`. |
 | `software-factory doctor` | Busca `agent-sandbox`, `git` y `docker` en `PATH`; no requiere configuración. |
 | `software-factory update` | Instala la última versión mediante el instalador incluido. |
+| `software-factory check-version` | Consulta GitHub para buscar una versión estable más nueva y muestra JSON con `latest` y `newer`. |
+| `software-factory audit --log /ruta/absoluta/a/etapa.log` | Genera un informe de auditoría HTML junto al registro usando el worktree existente de `resume.branch` o de la `branch` compartida. |
 | `software-factory scheduled-task` | Crea, edita, elimina o lista [flujos programados](#scheduled-tasks). |
 | `software-factory ps` | Lista tus flujos activos y el último estado de sus etapas. |
+| `software-factory stop --project RUTA --branch NOMBRE` | Solicita la detención ordenada de un flujo activo. |
 
 | Opción | Propósito |
 | --- | --- |
@@ -52,16 +55,28 @@ Consulta la [configuración](configuration.md) para las propiedades JSON y los
 
 ## Ejecutar un flujo de trabajo en segundo plano {#background-workflows}
 
-Ejecuta `software-factory --detach --file task.txt` desde la carpeta del
+Ejecuta `software-factory --detach` desde la carpeta del
 proyecto. El comando muestra el PID del proceso y devuelve el control a la
 terminal. Consulta los [registros de ejecución](reports.md#execution-logs)
 para ver la salida de las etapas. Instala `agent-sandbox` antes de iniciar
 un flujo en segundo plano.
 
-Ejecuta `software-factory ps` desde cualquier carpeta para ver tus proyectos
-activos y el último estado registrado de sus etapas. La lista incluye los
-flujos en primer y segundo plano iniciados con la versión actualizada de la
-CLI. Cuando un proceso termina, desaparece de la lista.
+Ejecuta `software-factory ps` desde cualquier carpeta para ver el PID, la ruta
+del proyecto, la rama y el último resultado registrado de los flujos activos
+en primer y segundo plano. Hasta que se registre un resultado de etapa,
+`ps` muestra `RUNNING` en la columna de etapa y `PENDING` en la de estado.
+
+Para detener una ejecución, usa la ruta del proyecto y la rama exacta que
+muestra `ps`:
+
+```bash
+software-factory stop --project "/ruta/al/proyecto" --branch fix-login
+```
+
+El comando solicita la detención cuando coincide exactamente un flujo activo.
+Vuelve a consultar `ps` para confirmar que el proceso terminó. Para retomar la
+ejecución interrumpida, consulta la
+[guía de recuperación](workflow.md#resume-a-failed-or-interrupted-run).
 
 ## Programar un flujo de trabajo {#scheduled-tasks}
 

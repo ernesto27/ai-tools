@@ -26,9 +26,9 @@ disabling implementation still requires the `run.branch` worktree to exist.
 ## A custom skill cannot be found
 
 Put the skill at `.agents/skills/<name>/SKILL.md` or
-`.claude/skills/<name>/SKILL.md` relative to `software-factory.json`.
-Configure the directory name, rather than a path. Missing custom skills for
-enabled stages stop the workflow before implementation.
+`.claude/skills/<name>/SKILL.md` relative to the project folder, including when
+using `--config`. Set the skill's directory name in `customSkill`. A missing
+custom skill for a stage due to run stops the workflow before agent execution.
 
 ## Google Docs cannot be loaded
 

@@ -26,6 +26,7 @@ reviews. Choose a new branch for each new task.
 | --- | --- |
 | `agentSandbox` | Agent, branch, task file, and sandbox settings. Required. |
 | `stages` | Optional settings for individual workflow stages. |
+| `critical` | Optional paths to flag in the GitHub pull request summary. |
 | `documents` | Optional local files to include with the task. |
 | `googleDrive` | Optional Google Docs to include with the task. |
 
@@ -100,6 +101,24 @@ when implementation creates a new pull request.
   }
 }
 ```
+
+### Flag critical files in pull requests {#critical-files}
+
+Add a top-level `critical` section to call out changes that need extra review.
+List exact file paths under `files` and directory paths under `folders`.
+Directories match files at any depth. Use paths relative to the project folder.
+
+```json
+{
+  "critical": {
+    "files": ["go.mod"],
+    "folders": ["internal/auth"]
+  }
+}
+```
+
+Soft Factory checks committed changes on the workflow branch. Matches appear
+in the [existing pull request's description](reports.md#github-pull-request-summaries).
 
 ## Stage agents and models
 

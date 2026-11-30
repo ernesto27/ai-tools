@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::desktop_api_keys::{Credentials, ProviderFlags};
 use crate::factory_process::{RunOutcome, RunProcesses};
 
 #[derive(serde::Deserialize)]
@@ -12,6 +13,7 @@ pub enum FactoryRunMode {
 
 pub struct FactoryRun {
     repository: PathBuf,
+    api_keys: Option<(Credentials, ProviderFlags)>,
 }
 
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
@@ -27,7 +29,21 @@ impl FactoryRun {
     pub fn new(repository: impl Into<PathBuf>) -> Self {
         Self {
             repository: repository.into(),
+            api_keys: None,
         }
+    }
+
+    pub fn with_api_keys(mut self, credentials: Credentials, preferences: ProviderFlags) -> Self {
+        self.api_keys = Some((credentials, preferences));
+        self
+    }
+
+    fn workflow_command(&self) -> Command {
+        let mut command = self.command();
+        if let Some((credentials, preferences)) = &self.api_keys {
+            credentials.apply(&mut command, *preferences);
+        }
+        command
     }
 
     pub fn start_tracked(
@@ -52,7 +68,7 @@ impl FactoryRun {
         image_paths: &[String],
         config_path: Option<&Path>,
     ) -> Command {
-        let mut command = self.command();
+        let mut command = self.workflow_command();
         if matches!(mode, FactoryRunMode::Continue) {
             command.arg("continue");
         }
@@ -75,7 +91,7 @@ impl FactoryRun {
     }
 
     fn resume_command(&self, directory: &Path, config_path: Option<&Path>) -> Command {
-        let mut command = self.command();
+        let mut command = self.workflow_command();
         command.arg("resume").arg(directory);
         Self::add_config_path(&mut command, config_path);
         command
@@ -93,11 +109,13 @@ impl FactoryRun {
         execution_id: String,
         log_path: String,
     ) -> Result<RunOutcome, String> {
-        let mut command = self.command();
-        command.arg("audit");
-        command.arg("--log").arg(log_path);
+        processes.run(execution_id, self.audit_command(&log_path))
+    }
 
-        processes.run(execution_id, command)
+    fn audit_command(&self, log_path: &str) -> Command {
+        let mut command = self.workflow_command();
+        command.arg("audit").arg("--log").arg(log_path);
+        command
     }
 
     pub fn check_bin() -> bool {
@@ -258,6 +276,82 @@ impl FactoryRun {
 mod tests {
     use super::*;
     use std::ffi::OsStr;
+
+    #[test]
+    fn only_workflow_commands_override_selected_available_credentials() {
+        use crate::desktop_api_keys::Provider;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("credentials.json");
+        Credentials::update(&path, Provider::Codex, Some("test-codex".into())).unwrap();
+        Credentials::update(&path, Provider::Claude, Some("test-claude".into())).unwrap();
+
+        for (preferences, expected) in [
+            (
+                ProviderFlags {
+                    codex: true,
+                    claude: false,
+                },
+                [Some("test-codex"), None],
+            ),
+            (
+                ProviderFlags {
+                    codex: false,
+                    claude: true,
+                },
+                [None, Some("test-claude")],
+            ),
+            (
+                ProviderFlags {
+                    codex: true,
+                    claude: true,
+                },
+                [Some("test-codex"), Some("test-claude")],
+            ),
+            (ProviderFlags::default(), [None, None]),
+        ] {
+            let factory = FactoryRun::new("/repo")
+                .with_api_keys(Credentials::read(&path).unwrap(), preferences);
+            for command in [
+                factory.tracked_command(FactoryRunMode::Run, None, &[], None),
+                factory.tracked_command(FactoryRunMode::Continue, None, &[], None),
+                factory.resume_command(Path::new("/logs"), None),
+                factory.audit_command("/logs/stage.log"),
+            ] {
+                let env = |name: &str| {
+                    command
+                        .get_envs()
+                        .find(|(key, _)| *key == OsStr::new(name))
+                        .and_then(|(_, value)| value)
+                        .and_then(OsStr::to_str)
+                };
+                assert_eq!(env("SOFT_FACTORY_CODEX_API_KEY"), expected[0]);
+                assert_eq!(env("SOFT_FACTORY_CLAUDE_API_KEY"), expected[1]);
+                assert!(
+                    command
+                        .get_args()
+                        .all(|arg| !arg.to_string_lossy().contains("test-"))
+                );
+            }
+            let scheduled = factory.scheduled_task_command("delete", "weekday", None, None);
+            assert!(!scheduled.get_envs().any(|(key, _)| {
+                key == "SOFT_FACTORY_CODEX_API_KEY" || key == "SOFT_FACTORY_CLAUDE_API_KEY"
+            }));
+        }
+
+        Credentials::update(&path, Provider::Codex, None).unwrap();
+        let factory = FactoryRun::new("/repo").with_api_keys(
+            Credentials::read(&path).unwrap(),
+            ProviderFlags {
+                codex: true,
+                claude: false,
+            },
+        );
+        assert_eq!(
+            factory.audit_command("/logs/stage.log").get_envs().count(),
+            0
+        );
+    }
 
     #[test]
     fn runs_cli_from_selected_repository() {

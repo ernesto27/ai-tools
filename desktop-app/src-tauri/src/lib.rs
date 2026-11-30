@@ -1,5 +1,6 @@
 use tauri::Manager;
 mod agent_sandbox_run;
+mod desktop_api_keys;
 mod desktop_updates;
 mod docker;
 mod factory_config;
@@ -10,6 +11,7 @@ mod git;
 mod stage_log;
 
 use agent_sandbox_run::{AgentSandboxRun, Requirement, Worktree, WorktreeDeleteError};
+use desktop_api_keys::{Credentials, Provider, ProviderFlags};
 use desktop_updates::{DesktopUpdates, check_desktop_update, install_desktop_update};
 use docker::{Docker, Image};
 use factory_config::FactoryConfigFile;
@@ -17,7 +19,9 @@ use factory_process::{RunOutcome, RunProcesses};
 use factory_profiles::{ProfileLaunch, ProfileStore, ProfileSummary};
 use factory_run::{FactoryRun, FactoryRunMode, ScheduledTask};
 use std::fs;
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -35,6 +39,21 @@ struct FolderInfo {
 struct SavedRepo {
     name: String,
     path: String,
+    #[serde(default, rename = "savedApiKeys")]
+    saved_api_keys: ProviderFlags,
+}
+
+#[derive(Default)]
+struct DesktopStorage {
+    repos: Mutex<()>,
+    credentials: Mutex<()>,
+}
+
+fn credentials_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|directory| directory.join("credentials.json"))
+        .map_err(|_| "Could not resolve desktop app data.".into())
 }
 
 #[tauri::command]
@@ -52,6 +71,11 @@ fn inspect_folder(path: String) -> FolderInfo {
 
 #[tauri::command]
 fn save_repo(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .repos
+        .lock()
+        .map_err(|_| "Could not lock saved repositories.")?;
     let file = repos_file(&app)?;
     let mut repos = read_repos(&file)?;
 
@@ -63,7 +87,11 @@ fn save_repo(app: tauri::AppHandle, path: String) -> Result<(), String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.clone());
-    repos.push(SavedRepo { name, path });
+    repos.push(SavedRepo {
+        name,
+        path,
+        saved_api_keys: ProviderFlags::default(),
+    });
 
     let text = serde_json::to_string_pretty(&repos).map_err(|e| e.to_string())?;
     std::fs::write(&file, text).map_err(|e| e.to_string())
@@ -95,7 +123,104 @@ fn read_repos(file: &std::path::Path) -> Result<Vec<SavedRepo>, String> {
 
 #[tauri::command]
 fn list_repos(app: tauri::AppHandle) -> Result<Vec<SavedRepo>, String> {
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .repos
+        .lock()
+        .map_err(|_| "Could not lock saved repositories.")?;
     read_repos(&repos_file(&app)?)
+}
+
+#[tauri::command]
+fn get_saved_api_key_status(app: tauri::AppHandle) -> Result<ProviderFlags, String> {
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .credentials
+        .lock()
+        .map_err(|_| "Could not lock desktop API keys.")?;
+    Ok(Credentials::read(&credentials_file(&app)?)?.status())
+}
+
+#[tauri::command]
+fn update_saved_api_key(
+    app: tauri::AppHandle,
+    provider: Provider,
+    value: Option<String>,
+) -> Result<ProviderFlags, String> {
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .credentials
+        .lock()
+        .map_err(|_| "Could not lock desktop API keys.")?;
+    Credentials::update(&credentials_file(&app)?, provider, value)
+}
+
+const READ_REPOS_ERROR: &str = "Could not read saved repositories.";
+
+fn repo_api_key_preferences(
+    app: &tauri::AppHandle,
+    path: &str,
+) -> Result<Option<ProviderFlags>, String> {
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .repos
+        .lock()
+        .map_err(|_| "Could not lock saved repositories.")?;
+    let file = repos_file(app).map_err(|_| READ_REPOS_ERROR)?;
+    let repos = read_repos(&file).map_err(|_| READ_REPOS_ERROR)?;
+    Ok(repos
+        .into_iter()
+        .find(|repo| repo.path == path)
+        .map(|repo| repo.saved_api_keys))
+}
+
+#[tauri::command]
+fn get_repo_api_key_preferences(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<ProviderFlags, String> {
+    repo_api_key_preferences(&app, &path)?.ok_or_else(|| "Repository is not registered.".into())
+}
+
+#[tauri::command]
+fn set_repo_api_key_preferences(
+    app: tauri::AppHandle,
+    path: String,
+    preferences: ProviderFlags,
+) -> Result<ProviderFlags, String> {
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .repos
+        .lock()
+        .map_err(|_| "Could not lock saved repositories.")?;
+    let file = repos_file(&app).map_err(|_| READ_REPOS_ERROR)?;
+    save_repo_api_key_preferences(&file, &path, preferences)
+}
+
+fn save_repo_api_key_preferences(
+    file: &Path,
+    path: &str,
+    preferences: ProviderFlags,
+) -> Result<ProviderFlags, String> {
+    let mut repos = read_repos(file).map_err(|_| READ_REPOS_ERROR)?;
+    let repo = repos
+        .iter_mut()
+        .find(|repo| repo.path == path)
+        .ok_or("Repository is not registered.")?;
+    if repo.saved_api_keys == preferences {
+        return Ok(preferences);
+    }
+    repo.saved_api_keys = preferences;
+    let parent = file
+        .parent()
+        .ok_or("Could not resolve saved repositories directory.")?;
+    let write_error = "Could not save repository API key preferences.";
+    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|_| write_error)?;
+    serde_json::to_writer_pretty(&mut temporary, &repos).map_err(|_| write_error)?;
+    temporary.write_all(b"\n").map_err(|_| write_error)?;
+    temporary.as_file().sync_all().map_err(|_| write_error)?;
+    temporary.persist(file).map_err(|_| write_error)?;
+    Ok(preferences)
 }
 
 fn remove_saved_repo(repos: &mut Vec<SavedRepo>, path: &str) -> bool {
@@ -115,6 +240,11 @@ fn remove_repo_from_file(file: &std::path::Path, path: &str) -> Result<(), Strin
 
 #[tauri::command]
 fn remove_repo(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .repos
+        .lock()
+        .map_err(|_| "Could not lock saved repositories.")?;
     remove_repo_from_file(&repos_file(&app)?, &path)
 }
 
@@ -158,8 +288,17 @@ async fn update_factory_config(path: String, config: serde_json::Value) -> Resul
 }
 
 fn repo_profiles(app: &tauri::AppHandle, path: &str) -> Result<ProfileStore, String> {
-    let repos = read_repos(&repos_file(app)?)?;
-    if !Path::new(path).is_absolute() || !repos.iter().any(|repo| repo.path == path) {
+    let registered = {
+        let storage = app.state::<DesktopStorage>();
+        let _guard = storage
+            .repos
+            .lock()
+            .map_err(|_| "Could not lock saved repositories.")?;
+        read_repos(&repos_file(app)?)?
+            .iter()
+            .any(|repo| repo.path == path)
+    };
+    if !Path::new(path).is_absolute() || !registered {
         return Err("Repository is not registered.".into());
     }
     let app_data = app
@@ -312,6 +451,20 @@ async fn software_factory_install_bin() -> Result<(), String> {
         .map_err(|error| format!("Could not wait for software-factory installation: {error}"))?
 }
 
+fn factory_workflow(app: &tauri::AppHandle, path: &str) -> Result<FactoryRun, String> {
+    let preferences = repo_api_key_preferences(app, path)?.unwrap_or_default();
+    let workflow = FactoryRun::new(path);
+    if !preferences.any() {
+        return Ok(workflow);
+    }
+    let storage = app.state::<DesktopStorage>();
+    let _guard = storage
+        .credentials
+        .lock()
+        .map_err(|_| "Could not lock desktop API keys.")?;
+    Ok(workflow.with_api_keys(Credentials::read(&credentials_file(app)?)?, preferences))
+}
+
 #[tauri::command]
 async fn start_tracked_factory_run(
     app: tauri::AppHandle,
@@ -324,14 +477,12 @@ async fn start_tracked_factory_run(
 ) -> Result<RunOutcome, FactoryLaunchError> {
     tauri::async_runtime::spawn_blocking(move || {
         let processes = app.state::<RunProcesses>();
-        let workflow = FactoryRun::new(path.clone());
-
         launch_with_profile(
             &processes,
             &run_id.clone(),
             || prepare_factory_profile(&app, &path, profile),
             |config_path| {
-                workflow.start_tracked(
+                factory_workflow(&app, &path)?.start_tracked(
                     &processes,
                     run_id,
                     mode,
@@ -433,13 +584,18 @@ async fn resume_factory_run(
             .run_directory(&branch, &run_id)
             .map_err(FactoryLaunchError::Run)?;
         let processes = app.state::<RunProcesses>();
-        let workflow = FactoryRun::new(path.clone());
-
         launch_with_profile(
             &processes,
             &execution_id.clone(),
             || prepare_factory_profile(&app, &path, profile),
-            |config_path| workflow.resume(&processes, execution_id, &directory, config_path),
+            |config_path| {
+                factory_workflow(&app, &path)?.resume(
+                    &processes,
+                    execution_id,
+                    &directory,
+                    config_path,
+                )
+            },
         )
     })
     .await
@@ -456,7 +612,7 @@ async fn audit_factory_run(
     tauri::async_runtime::spawn_blocking(move || {
         let process = app.state::<RunProcesses>();
 
-        FactoryRun::new(path).audit(&process, execution_id, log_path)
+        factory_workflow(&app, &path)?.audit(&process, execution_id, log_path)
     })
     .await
     .map_err(|error| format!("Could not wait for audit: {error}"))?
@@ -561,6 +717,7 @@ pub fn run() {
         .manage(DesktopUpdates::default())
         .plugin(tauri_plugin_notification::init())
         .manage(RunProcesses::default())
+        .manage(DesktopStorage::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -574,6 +731,10 @@ pub fn run() {
             check_requirements,
             list_repos,
             remove_repo,
+            get_saved_api_key_status,
+            update_saved_api_key,
+            get_repo_api_key_preferences,
+            set_repo_api_key_preferences,
             list_branches,
             delete_worktree,
             list_branch_runs,
@@ -652,7 +813,41 @@ mod repo_removal_tests {
         SavedRepo {
             name: name.into(),
             path: path.into(),
+            saved_api_keys: ProviderFlags::default(),
         }
+    }
+
+    #[test]
+    fn stores_independent_preferences_for_registered_paths() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("repos.json");
+        let legacy = r#"[{"name":"repo","path":"/one/repo"},{"name":"repo","path":"/two/repo"}]"#;
+        fs::write(&file, legacy).unwrap();
+        assert!(
+            read_repos(&file)
+                .unwrap()
+                .iter()
+                .all(|repo| !repo.saved_api_keys.any())
+        );
+
+        let preferences = ProviderFlags {
+            codex: true,
+            claude: false,
+        };
+        assert_eq!(
+            save_repo_api_key_preferences(&file, "/one/repo", preferences).unwrap(),
+            preferences
+        );
+        let saved = read_repos(&file).unwrap();
+        assert_eq!(saved[0].saved_api_keys, preferences);
+        assert!(!saved[1].saved_api_keys.any());
+        assert!(save_repo_api_key_preferences(&file, "/missing/repo", preferences).is_err());
+
+        remove_repo_from_file(&file, "/one/repo").unwrap();
+        let saved = read_repos(&file).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].path, "/two/repo");
+        assert!(!saved[0].saved_api_keys.any());
     }
 
     #[test]

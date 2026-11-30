@@ -23,3 +23,11 @@ Save the configuration before starting a run. Resolve any displayed read or writ
 ## Desktop preferences
 
 Open **Settings** in the sidebar to switch between light and dark themes or choose **English** and **Español (Argentina)**. Preferences apply immediately and are remembered on this device. Interface translations work offline; CLI output and agent-generated content keep their original language.
+
+### API keys
+
+In **Settings → API keys**, save a Codex key, a Claude key, or both. In a repository's **Config → API keys**, enable the saved key separately for each provider and save the preferences. These preferences apply to all profiles in the repository.
+
+Desktop Run, Continue, Resume, and Audit use an enabled saved key when one exists. Otherwise, Software Factory uses its usual authentication. Cron jobs use their existing authentication. Desktop-managed keys require Software Factory 0.0.36 or later.
+
+The desktop app keeps the keys in a local plaintext `credentials.json` file in its user data directory. Linux and macOS restrict file access to your OS user. Copies or backups of the file can contain the keys. During a run, the current CLI handoff can expose the key through local process inspection.

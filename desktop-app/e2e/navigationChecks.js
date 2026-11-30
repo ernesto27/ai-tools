@@ -392,6 +392,25 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await nameDialog("New profile", " Quick review ");
     await mainHasText("Editing Quick review · Saved in desktop app data");
     await text('main header [role="status"]', "Saved");
+
+    const codexPreference = "#repo-api-key-codex";
+    const saveApiKeyPreferences = '[data-testid="save-repo-api-key-preferences"]';
+    const selectConfigProfile = async (index) => {
+      await (await browser.$(picker)).selectByIndex(index);
+      await browser.waitUntil(async () => await (await browser.$(picker)).isEnabled());
+    };
+
+    await click('label:has(#repo-api-key-codex)');
+    await click(saveApiKeyPreferences);
+    await text("#repo-api-keys-title ~ form [role=status]", "API key preferences saved.");
+    await selectConfigProfile(0);
+    assert.equal(await (await browser.$(codexPreference)).isSelected(), true);
+    await selectConfigProfile(1);
+    assert.equal(await (await browser.$(codexPreference)).isSelected(), true);
+    await click('label:has(#repo-api-key-codex)');
+    await click(saveApiKeyPreferences);
+    await text("#repo-api-keys-title ~ form [role=status]", "API key preferences saved.");
+
     const effort = await visible('(//main//label[normalize-space(text())="Effort"]/select)[1]');
     const effortValue = await effort.getValue() === "high" ? "low" : "high";
     await effort.selectByAttribute("value", effortValue);

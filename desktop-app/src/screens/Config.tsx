@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { DeleteConfirmationDialog } from "../components/DeleteConfirmationDialog";
 import { FactoryProfileSelect } from "../components/FactoryProfileSelect";
 import { ProfileNameDialog } from "../components/ProfileNameDialog";
+import { RepoApiKeyPreferences } from "../components/RepoApiKeyPreferences";
 import { StatusMessage } from "../components/StatusMessage";
 import { ModelAutocomplete } from "../components/ModelAutocomplete";
 import { SkillAutocomplete } from "../components/SkillAutocomplete";
@@ -284,6 +285,7 @@ export function Config({ repo, repoPath }: Props) {
           </div>
         )}
       </div>
+      <RepoApiKeyPreferences key={repoPath} repoPath={repoPath} />
       {profileDialog?.action === "delete" && (
         <DeleteConfirmationDialog name={profileDialog.id} title={t("deleteFactoryProfile")}
           description={t("deleteFactoryProfileDescription", { name: profileDialog.id })}

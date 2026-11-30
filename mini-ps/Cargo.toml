@@ -1,0 +1,8 @@
+[package]
+name = "mini-ps"
+version = "0.1.0"
+edition = "2021"
+description = "A small Linux process inspector using procfs"
+license = "MIT"
+
+[dependencies]

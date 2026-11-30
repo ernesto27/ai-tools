@@ -21,6 +21,7 @@ import { prepareNavigationFixture } from "./navigationFixture.js";
 import { runNavigationChecks } from "./navigationChecks.js";
 import { runScheduleChecks } from "./scheduleChecks.js";
 import { runLanguageChecks } from "./languageChecks.js";
+import { runDesktopApiKeyChecks } from "./desktopApiKeyChecks.js";
 import { runDependencySetupChecks } from "./dependencySetupChecks.js";
 import { runThemeChecks } from "./themeChecks.js";
 import { runSidebarSearchChecks } from "./sidebarSearchChecks.js";
@@ -215,6 +216,9 @@ test("desktop screens navigation", { timeout: 1_200_000 }, async (t) => {
     await runNavigationChecks(t, browser, navigationFixture, artifacts, command);
     await runRecoveryChecks(t, browser, navigationFixture, artifacts, command);
     await runLanguageChecks(browser, navigationFixture, artifacts);
+    await t.test("Desktop API keys and repository preferences", async () => {
+      await runDesktopApiKeyChecks(browser, navigationFixture);
+    });
     await t.test("Sidebar repository and branch search", { timeout: 120_000 }, async (searchContext) => {
       try {
         await runSidebarSearchChecks(browser, navigationFixture, artifacts, command);

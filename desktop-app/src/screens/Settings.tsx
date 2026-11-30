@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { DesktopApiKeySettings } from "../components/DesktopApiKeySettings";
 import { Field, Select, Title, TextButton } from "../components/ui";
 import { setLanguage, type Language } from "../i18n";
 
@@ -39,6 +40,7 @@ export function Settings({ theme, onToggleTheme, onBack }: Props) {
           </Select>
         </Field>
       </section>
+      <DesktopApiKeySettings />
     </div>
   );
 }

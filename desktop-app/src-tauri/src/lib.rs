@@ -15,7 +15,8 @@ use docker::{Docker, Image};
 use factory_config::FactoryConfigFile;
 use factory_process::{RunOutcome, RunProcesses};
 use factory_profiles::{ProfileLaunch, ProfileStore, ProfileSummary};
-use factory_run::{FactoryRun, FactoryRunMode, ScheduledTask};
+use factory_run::{FactoryRun, FactoryRunMode, ScheduledConfig, ScheduledTask};
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -267,15 +268,69 @@ async fn rename_factory_profile(
         .map_err(|error| error.to_string())?
 }
 
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+enum DeleteFactoryProfileError {
+    Referenced { schedules: Vec<String> },
+    Other(String),
+}
+
+impl From<String> for DeleteFactoryProfileError {
+    fn from(message: String) -> Self {
+        Self::Other(message)
+    }
+}
+
+fn profile_schedule_references(home: &Path, profile: &Path) -> Option<Vec<String>> {
+    // Software Factory atomically replaces this registry when schedules change.
+    let registry = home.join(".config/software-factory/scheduled-tasks/cron.json");
+    let contents = fs::read(registry).ok()?;
+    let tasks: HashMap<String, Vec<ScheduledTask>> = serde_json::from_slice(&contents).ok()?;
+    let canonical = profile.canonicalize().ok();
+    let mut names: Vec<_> = tasks
+        .into_values()
+        .flatten()
+        .filter_map(|task| {
+            let path = task.config_path?;
+            let matches = path == profile
+                || (path.is_absolute()
+                    && canonical.as_ref().is_some_and(|expected| {
+                        path.canonicalize().is_ok_and(|actual| actual == *expected)
+                    }));
+            matches.then_some(task.name)
+        })
+        .collect();
+    names.sort();
+    names.dedup();
+    Some(names)
+}
+
 #[tauri::command]
 async fn delete_factory_profile(
     app: tauri::AppHandle,
     path: String,
     id: String,
-) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || repo_profiles(&app, &path)?.delete(&id))
-        .await
-        .map_err(|error| error.to_string())?
+) -> Result<(), DeleteFactoryProfileError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = repo_profiles(&app, &path)?;
+        store.delete(&id, |profile| {
+            let references = app
+                .path()
+                .home_dir()
+                .ok()
+                .and_then(|home| profile_schedule_references(&home, profile))
+                .unwrap_or_default();
+            if references.is_empty() {
+                Ok(())
+            } else {
+                Err(DeleteFactoryProfileError::Referenced {
+                    schedules: references,
+                })
+            }
+        })
+    })
+    .await
+    .map_err(|error| DeleteFactoryProfileError::Other(error.to_string()))?
 }
 
 #[tauri::command]
@@ -502,14 +557,22 @@ async fn list_skills(path: String) -> Result<Vec<Skill>, String> {
 
 #[tauri::command]
 async fn scheduled_create_factory_run(
+    app: tauri::AppHandle,
     path: Option<String>,
     name: String,
     file: String,
     cron: String,
+    profile_id: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let project_dir = path.as_deref().unwrap_or(".");
-        FactoryRun::new(project_dir).scheduled_task_create(&name, &file, &cron)
+        let factory = FactoryRun::new(project_dir);
+        match profile_id.as_deref().filter(|id| !id.is_empty()) {
+            Some(id) => repo_profiles(&app, project_dir)?.with_saved_profile(id, |saved| {
+                factory.scheduled_task_create(&name, &file, &cron, Some(saved))
+            }),
+            None => factory.scheduled_task_create(&name, &file, &cron, None),
+        }
     })
     .await
     .map_err(|error| format!("Could not wait for schedule creation: {error}"))?
@@ -517,14 +580,24 @@ async fn scheduled_create_factory_run(
 
 #[tauri::command]
 async fn scheduled_edit_factory_run(
+    app: tauri::AppHandle,
     path: Option<String>,
     name: String,
     file: String,
     cron: Option<String>,
+    profile_id: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let project_dir = path.as_deref().unwrap_or(".");
-        FactoryRun::new(project_dir).scheduled_task_edit(&name, &file, cron.as_deref())
+        let factory = FactoryRun::new(project_dir);
+        let cron = cron.as_deref();
+        match profile_id.as_deref() {
+            None => factory.scheduled_task_edit(&name, &file, cron, ScheduledConfig::Keep),
+            Some("") => factory.scheduled_task_edit(&name, &file, cron, ScheduledConfig::Default),
+            Some(id) => repo_profiles(&app, project_dir)?.with_saved_profile(id, |saved| {
+                factory.scheduled_task_edit(&name, &file, cron, ScheduledConfig::Profile(saved))
+            }),
+        }
     })
     .await
     .map_err(|error| format!("Could not wait for schedule edit: {error}"))?
@@ -541,10 +614,27 @@ async fn scheduled_delete_factory_run(path: Option<String>, name: String) -> Res
 }
 
 #[tauri::command]
-async fn scheduled_list_factory_runs(path: String) -> Result<Vec<ScheduledTask>, String> {
-    tauri::async_runtime::spawn_blocking(move || FactoryRun::new(path).scheduled_task_list())
-        .await
-        .map_err(|error| format!("Could not wait for schedule listing: {error}"))?
+async fn scheduled_list_factory_runs(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<Vec<ScheduledTask>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut rows = FactoryRun::new(&path).scheduled_task_list()?;
+        if rows.iter().any(|row| row.config_path.is_some())
+            && let Ok(profiles) = repo_profiles(&app, &path).and_then(|store| store.profile_paths())
+        {
+            for row in &mut rows {
+                row.profile_id = row
+                    .config_path
+                    .as_ref()
+                    .and_then(|config| profiles.get(config))
+                    .cloned();
+            }
+        }
+        Ok(rows)
+    })
+    .await
+    .map_err(|error| format!("Could not wait for schedule listing: {error}"))?
 }
 
 #[tauri::command]
@@ -827,5 +917,34 @@ mod launch_tests {
         drop(running);
         assert_eq!(store.load("Quick review").unwrap(), saved);
         drop(original);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_references_include_cli_entries_across_repositories() {
+        let home = tempfile::tempdir().unwrap();
+        let registry = home
+            .path()
+            .join(".config/software-factory/scheduled-tasks/cron.json");
+        let profile = home.path().join("Review profile.json");
+        assert!(profile_schedule_references(home.path(), &profile).is_none());
+        fs::create_dir_all(registry.parent().unwrap()).unwrap();
+        fs::write(&profile, "{}").unwrap();
+        let alias = home.path().join("alias.json");
+        std::os::unix::fs::symlink(&profile, &alias).unwrap();
+        let rows = serde_json::json!({
+            "/repo-a": [
+                {"name": "Default", "filePrompt": "prompt.md"},
+                {"name": "Review", "filePrompt": "prompt.md", "configPath": profile}
+            ],
+            "/repo-b": [{"name": "Nightly", "filePrompt": "prompt.md", "configPath": alias}]
+        });
+        fs::write(&registry, rows.to_string()).unwrap();
+        assert_eq!(
+            profile_schedule_references(home.path(), &profile).unwrap(),
+            ["Nightly", "Review"]
+        );
+        fs::write(&registry, "{").unwrap();
+        assert!(profile_schedule_references(home.path(), &profile).is_none());
     }
 }

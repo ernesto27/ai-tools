@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::ErrorKind;
@@ -163,11 +164,35 @@ impl ProfileStore {
         Ok(ProfileSummary::new(name))
     }
 
-    pub(crate) fn delete(&self, id: &str) -> Result<(), String> {
+    pub fn with_saved_profile<T>(
+        &self,
+        id: &str,
+        operation: impl FnOnce(&Path) -> Result<T, String>,
+    ) -> Result<T, String> {
+        // Keep the profile in place until the CLI finishes saving its reference.
+        let _guard = lock_store()?;
+        operation(&self.existing_path(id)?)
+    }
+
+    pub fn profile_paths(&self) -> Result<HashMap<PathBuf, String>, String> {
+        let _guard = lock_store()?;
+        Ok(self
+            .names()?
+            .into_iter()
+            .map(|id| (self.file_path(&id), id))
+            .collect())
+    }
+
+    pub fn delete<E: From<String>>(
+        &self,
+        id: &str,
+        check_references: impl FnOnce(&Path) -> Result<(), E>,
+    ) -> Result<(), E> {
         let active = lock_store()?;
         let path = self.existing_path(id)?;
         ensure_available(&active, &path)?;
-        fs::remove_file(path).map_err(|error| error.to_string())
+        check_references(&path)?;
+        fs::remove_file(path).map_err(|error| E::from(error.to_string()))
     }
 
     pub(crate) fn prepare_launch(&self, id: &str, config: &Value) -> Result<ProfileLaunch, String> {
@@ -314,8 +339,10 @@ mod tests {
         fs::remove_file(root_file).unwrap();
         assert_eq!(reopened.load("fast").unwrap(), changed);
 
-        reopened.delete("fast").unwrap();
-        reopened.delete("alternate").unwrap();
+        reopened.delete("fast", |_| Ok::<(), String>(())).unwrap();
+        reopened
+            .delete("alternate", |_| Ok::<(), String>(()))
+            .unwrap();
         assert!(store.list().unwrap().is_empty());
         assert!(store.load("fast").is_err());
     }
@@ -388,7 +415,7 @@ mod tests {
             store.prepare_launch("Quick review", &original).map(drop),
             store.update("Quick review", &original),
             store.rename("Quick review", "Renamed").map(drop),
-            store.delete("Quick review"),
+            store.delete("Quick review", |_| Ok::<(), String>(())),
         ] {
             assert_eq!(
                 result.unwrap_err(),
@@ -412,5 +439,19 @@ mod tests {
         assert_eq!(store.list().unwrap()[0].name, "Broken");
         assert!(store.load("Broken").is_err());
         assert_eq!(fs::read_to_string(path).unwrap(), "{broken");
+    }
+
+    #[test]
+    fn blocked_delete_leaves_profile_available() {
+        let fixture = tempfile::tempdir().unwrap();
+        let repo = fixture.path().join("repo");
+        fs::create_dir(&repo).unwrap();
+        let config = serde_json::json!({"agentSandbox": {"agent": "codex"}});
+        FactoryConfigFile::new(&repo).create(&config).unwrap();
+        let store = ProfileStore::new(fixture.path(), repo.to_str().unwrap());
+        store.create("Review").unwrap();
+        let failure = store.delete("Review", |_| Err("Referenced".to_owned()));
+        assert_eq!(failure.unwrap_err(), "Referenced");
+        assert_eq!(store.load("Review").unwrap(), config);
     }
 }

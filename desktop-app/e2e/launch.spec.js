@@ -331,7 +331,8 @@ test("desktop screens navigation", { timeout: 1_200_000 }, async (t) => {
 
 test("repository schedules list and forms", { timeout: 900_000 }, async (t) => {
   assert.ok(process.env.DISPLAY, "An X11 DISPLAY is required. Try: xvfb-run -a npm run test:desktop");
-  command("software-factory", ["scheduled-task", "list", "--help"]);
+  const schedulerHelp = command("software-factory", ["scheduled-task", "edit", "--help"]);
+  assert.match(schedulerHelp, /--default-config/, "Use Software Factory with scheduled profile support");
   command("xdotool", ["--version"]);
   await requireFreePort(4444);
   await requireFreePort(4445);

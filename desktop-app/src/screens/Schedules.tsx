@@ -4,15 +4,21 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { DeleteConfirmationDialog } from "../components/DeleteConfirmationDialog";
+import { FactoryProfileSelect } from "../components/FactoryProfileSelect";
 import { Icon } from "../components/Icon";
 import { Crumb, Field, Input, OutlineButton, PrimaryButton, Select, TextButton, Title } from "../components/ui";
-import { AppMessageError } from "../messages";
+import { useFactoryProfiles } from "../factoryProfiles";
+import { AppMessageError, messageText } from "../messages";
 
 interface ScheduledTask {
   name: string;
   filePrompt: string;
   cron?: string;
+  configPath?: string;
+  profileId?: string;
 }
+
+const savedConfigOption = "/";
 
 type Frequency = "keep" | "daily" | "weekdays" | "weekly" | "custom";
 type Preset = Exclude<Frequency, "keep" | "custom">;
@@ -80,7 +86,7 @@ export function Schedules({ repo, repoPath }: { repo: string; repoPath: string }
     return () => { request.current++; };
   }, [reload]);
 
-  async function write(command: string, payload: { name: string; file?: string; cron?: string }) {
+  async function write(command: string, payload: { name: string; file?: string; cron?: string; profileId?: string }) {
     const id = request.current;
     setStatus(null);
     try {
@@ -173,9 +179,10 @@ export function Schedules({ repo, repoPath }: { repo: string; repoPath: string }
             setEditor(null);
             (editor.trigger.isConnected ? editor.trigger : newButton.current)?.focus();
           }}
-          onSave={async (name, file, cron) => {
+          onSave={async (name, file, cron, profileId) => {
             await write(editor.task ? "scheduled_edit_factory_run" : "scheduled_create_factory_run", {
               name, file, ...(cron === undefined ? {} : { cron }),
+              ...(profileId === undefined ? {} : { profileId }),
             });
             setStatus("scheduleSaved");
           }}
@@ -213,7 +220,7 @@ interface EditorProps {
   load: LoadState;
   onRetry: () => void;
   onClose: () => void;
-  onSave: (name: string, file: string, cron?: string) => Promise<void>;
+  onSave: (name: string, file: string, cron?: string, profileId?: string) => Promise<void>;
 }
 
 function ScheduleEditor({ task, repoPath, names, canWrite, load, onRetry, onClose, onSave }: EditorProps) {
@@ -223,6 +230,9 @@ function ScheduleEditor({ task, repoPath, names, canWrite, load, onRetry, onClos
   const titleId = useId();
   const fileId = useId();
   const value = preset(task?.cron);
+  const profileList = useFactoryProfiles(repoPath);
+  const initialProfileId = task?.profileId ?? (task?.configPath ? savedConfigOption : "");
+  const [profileId, setProfileId] = useState(initialProfileId);
   const [name, setName] = useState(task?.name ?? "");
   const [file, setFile] = useState(task?.filePrompt ?? "");
   const [frequency, setFrequency] = useState<Frequency>(
@@ -284,7 +294,10 @@ function ScheduleEditor({ task, repoPath, names, canWrite, load, onRetry, onClos
       const samePreset = value && value.frequency === frequency && value.time === time
         && (frequency !== "weekly" || value.day === day);
       const sameCron = cron === task?.cron;
-      await onSave(task?.name ?? trimmedName, file, samePreset || sameCron ? undefined : cron);
+      await onSave(
+        task?.name ?? trimmedName, file, samePreset || sameCron ? undefined : cron,
+        profileId === initialProfileId ? undefined : profileId,
+      );
       dialog.current?.close();
     } catch (cause) {
       setError(t("scheduleWriteError", { error: String(cause) }));
@@ -309,6 +322,18 @@ function ScheduleEditor({ task, repoPath, names, canWrite, load, onRetry, onClos
             <OutlineButton disabled={busy} onClick={() => void browse()}>{t("browse")}</OutlineButton>
           </div>
         </div>
+        <FactoryProfileSelect profiles={profileList.profiles} value={profileId}
+          fallbackLabel={profileId === savedConfigOption ? task?.configPath : undefined}
+          disabled={busy} onChange={setProfileId} />
+        {profileId === savedConfigOption && (
+          <p className="wrap-anywhere text-sm text-muted">{t("scheduleSavedConfigPath", { path: task?.configPath })}</p>
+        )}
+        {profileList.error && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-bad">
+            <span>{t("couldNotListFactoryProfiles")} {messageText(profileList.error, t)}</span>
+            <OutlineButton disabled={busy} onClick={profileList.reload}>{t("retry")}</OutlineButton>
+          </div>
+        )}
         <Field label={t("scheduleFrequencyLabel")}>
           <Select name="scheduleFrequency" value={frequency} disabled={busy} onChange={(event) => setFrequency(event.target.value as Frequency)}>
             {optionOrder.filter((option) => option !== "keep" || (task && !task.cron)).map((option) => (

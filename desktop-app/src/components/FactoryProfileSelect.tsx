@@ -6,10 +6,11 @@ interface Props {
   profiles: FactoryProfile[];
   value: string;
   disabled?: boolean;
+  fallbackLabel?: string;
   onChange: (id: string) => void;
 }
 
-export function FactoryProfileSelect({ profiles, value, disabled, onChange }: Props) {
+export function FactoryProfileSelect({ profiles, value, disabled, fallbackLabel, onChange }: Props) {
   const { t } = useTranslation();
   return (
     <label className="flex min-w-0 items-center gap-3">
@@ -18,7 +19,7 @@ export function FactoryProfileSelect({ profiles, value, disabled, onChange }: Pr
         onChange={(event) => onChange(event.target.value)}>
         <option value="">{t("repositoryDefaultProfile")}</option>
         {profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        {value && !profiles.some(({ id }) => id === value) && <option value={value}>{value}</option>}
+        {value && !profiles.some(({ id }) => id === value) && <option value={value}>{fallbackLabel ?? value}</option>}
       </Select>
     </label>
   );

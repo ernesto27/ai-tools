@@ -27,6 +27,8 @@ Native repository workflows require `agent-sandbox` on `PATH`; browser previews 
 
 Match existing TypeScript style: two-space indentation, double quotes, semicolons, functional React components, and explicit prop types. Use PascalCase for component files and components, camelCase for functions and variables, and snake_case for Rust functions and commands. Keep TypeScript strict checks passing. Reuse `src/components/ui.tsx` primitives and existing Tailwind styling. No frontend formatter or linter is configured; use `cargo fmt --manifest-path src-tauri/Cargo.toml` for Rust.
 
+For new or changed Rust declarations, use `pub` when another module needs access and keep module-local declarations private. Do not use `pub(crate)`. Apply this rule to Rust snippets in implementation plans as well.
+
 ## Testing Guidelines
 
 No frontend unit-test framework or coverage threshold is configured. Run `npm run build` and manually verify affected desktop workflows beyond the navigation and text checks described below. For native changes, check repository selection, duplicate handling, CLI failures, and branch loading as applicable. Add Rust unit tests in `#[cfg(test)]` modules for new testable backend logic.

@@ -17,10 +17,20 @@ pub struct FactoryRun {
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduledTask {
-    name: String,
+    pub name: String,
     file_prompt: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     cron: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config_path: Option<PathBuf>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub profile_id: Option<String>,
+}
+
+pub enum ScheduledConfig<'a> {
+    Keep,
+    Default,
+    Profile(&'a Path),
 }
 
 impl FactoryRun {
@@ -138,8 +148,15 @@ impl FactoryRun {
             .status();
     }
 
-    pub fn scheduled_task_create(&self, name: &str, file: &str, cron: &str) -> Result<(), String> {
-        self.run_scheduled_task("create", name, Some(file), Some(cron))
+    pub fn scheduled_task_create(
+        &self,
+        name: &str,
+        file: &str,
+        cron: &str,
+        config_path: Option<&Path>,
+    ) -> Result<(), String> {
+        let config = config_path.map_or(ScheduledConfig::Keep, ScheduledConfig::Profile);
+        self.run_scheduled_task("create", name, Some(file), Some(cron), config)
     }
 
     pub fn scheduled_task_edit(
@@ -147,12 +164,13 @@ impl FactoryRun {
         name: &str,
         file: &str,
         cron: Option<&str>,
+        config: ScheduledConfig<'_>,
     ) -> Result<(), String> {
-        self.run_scheduled_task("edit", name, Some(file), cron)
+        self.run_scheduled_task("edit", name, Some(file), cron, config)
     }
 
     pub fn scheduled_task_delete(&self, name: &str) -> Result<(), String> {
-        self.run_scheduled_task("delete", name, None, None)
+        self.run_scheduled_task("delete", name, None, None, ScheduledConfig::Keep)
     }
 
     pub fn scheduled_task_list(&self) -> Result<Vec<ScheduledTask>, String> {
@@ -172,8 +190,9 @@ impl FactoryRun {
         name: &str,
         file: Option<&str>,
         cron: Option<&str>,
+        config: ScheduledConfig<'_>,
     ) -> Result<(), String> {
-        let mut command = self.scheduled_task_command(action, name, file, cron);
+        let mut command = self.scheduled_task_command(action, name, file, cron, config);
         Self::scheduled_task_output(&mut command, &format!("{action} schedule")).map(|_| ())
     }
 
@@ -200,6 +219,7 @@ impl FactoryRun {
         name: &str,
         file: Option<&str>,
         cron: Option<&str>,
+        config: ScheduledConfig<'_>,
     ) -> Command {
         let mut command = self.command();
         // Go uses PWD when it resolves to the working directory. Keep the saved
@@ -212,6 +232,13 @@ impl FactoryRun {
         }
         if let Some(cron) = cron {
             command.args(["--cron", cron]);
+        }
+        match config {
+            ScheduledConfig::Keep => {}
+            ScheduledConfig::Default => {
+                command.arg("--default-config");
+            }
+            ScheduledConfig::Profile(path) => Self::add_config_path(&mut command, Some(path)),
         }
         command
     }
@@ -398,30 +425,73 @@ mod tests {
         ];
 
         for (action, name, file, cron, expected) in cases {
-            let command = factory.scheduled_task_command(action, name, file, cron);
+            let command =
+                factory.scheduled_task_command(action, name, file, cron, ScheduledConfig::Keep);
             let actual = command.get_args().collect::<Vec<_>>();
             assert_eq!(actual.as_slice(), expected, "{action}");
         }
     }
 
     #[test]
+    fn scheduled_configs_are_passed_as_individual_arguments() {
+        let factory = FactoryRun::new(".");
+        let path = Path::new("/configs/Quick review's.json");
+        for action in ["create", "edit"] {
+            let command = factory.scheduled_task_command(
+                action,
+                "weekday",
+                Some("task.txt"),
+                Some("30 8 * * 1-5"),
+                ScheduledConfig::Profile(path),
+            );
+            let args = command.get_args().collect::<Vec<_>>();
+            assert_eq!(
+                &args[args.len() - 2..],
+                &[OsStr::new("--config"), path.as_os_str()]
+            );
+        }
+        let command = factory.scheduled_task_command(
+            "edit",
+            "weekday",
+            Some("task.txt"),
+            None,
+            ScheduledConfig::Default,
+        );
+        assert_eq!(
+            command.get_args().last(),
+            Some(OsStr::new("--default-config"))
+        );
+    }
+
+    #[test]
     fn scheduled_tasks_preserve_cli_json_fields() {
         let json = serde_json::json!([
-            {"name": "weekday", "filePrompt": "task.txt", "cron": "30 8 * * 1-5"},
+            {"name": "weekday", "filePrompt": "task.txt", "cron": "30 8 * * 1-5", "configPath": "/configs/Quick review.json"},
             {"name": "legacy", "filePrompt": "old.txt"}
         ]);
         let tasks: Vec<ScheduledTask> = serde_json::from_value(json.clone()).unwrap();
 
         assert_eq!(tasks[0].cron.as_deref(), Some("30 8 * * 1-5"));
         assert_eq!(tasks[1].cron, None);
+        assert_eq!(
+            tasks[0].config_path.as_deref(),
+            Some(Path::new("/configs/Quick review.json"))
+        );
+        assert_eq!(tasks[1].config_path, None);
+        assert_eq!(tasks[0].profile_id, None);
         assert_eq!(serde_json::to_value(tasks).unwrap(), json);
     }
 
     #[test]
     fn scheduled_task_writes_use_the_saved_repository_path() {
         let repository = tempfile::tempdir().unwrap();
-        let command = FactoryRun::new(repository.path())
-            .scheduled_task_command("delete", "weekday", None, None);
+        let command = FactoryRun::new(repository.path()).scheduled_task_command(
+            "delete",
+            "weekday",
+            None,
+            None,
+            ScheduledConfig::Keep,
+        );
 
         assert_eq!(command.get_current_dir(), Some(repository.path()));
         assert_eq!(

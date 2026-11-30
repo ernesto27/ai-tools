@@ -1,4 +1,4 @@
-import { toUiMessage, messageText, type UiMessage } from "../messages";
+import { AppMessageError, toUiMessage, messageText, type UiMessage } from "../messages";
 import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AGENTS, CONFIG_STAGES } from "../data";
@@ -178,7 +178,18 @@ export function Config({ repo, repoPath }: Props) {
   }
 
   async function deleteProfile(id: string) {
-    await invoke("delete_factory_profile", { path: repoPath, id });
+    try {
+      await invoke("delete_factory_profile", { path: repoPath, id });
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "schedules" in error
+        && Array.isArray(error.schedules) && error.schedules.every((name) => typeof name === "string")) {
+        throw new AppMessageError({
+          key: "factoryProfileInSchedules",
+          values: { schedules: error.schedules.join(", ") },
+        });
+      }
+      throw error;
+    }
     focusNewProfile.current = true;
     selectProfile("");
     profileList.reload();

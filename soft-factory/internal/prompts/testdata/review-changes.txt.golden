@@ -1,13 +1,16 @@
 
-Explain the final branch changes in depth for a novice.
-Use simple language, define technical terms when first used, and teach the
-ideas before showing code. Start with the big picture and a familiar analogy,
-then connect the analogy to the actual files and functions. Use plain text
-diagrams and concrete before-and-after examples to make the behavior clear.
+Teach a novice how the final code works and what the changes mean in practice.
+Open with "The big picture" and describe what the user can now do or what the
+system now does differently. Follow the supplied skill's teaching order.
+Explain the relevant concepts before the walkthrough, then introduce each
+part's purpose before showing a short, exact snippet from the changed code.
+Use plain language to unpack signatures, syntax, and control flow as they
+become relevant. Use a familiar analogy when it maps accurately to the code.
 Use the supplied skill to explain the current sandbox worktree after all
 implementation and review corrections. Cover every in-scope changed file and
-substantive hunk, with actual diff lines and step-by-step explanations of what changed,
-why it matters, and how it works. Keep the language simple without losing depth.
+substantive hunk in the order the behavior is easiest to understand.
+Use focused diff excerpts when seeing the old and new lines helps explain
+the change. Follow a real action or input through the code end to end.
 Exclude specification and documentation files from this stage's review and
 walkthrough (for example specs, plans, ADRs, README files, guides, and changelogs).
 Do not analyze their diffs, explain their contents, or raise findings about them.
@@ -25,9 +28,8 @@ Do not edit implementation files, apply corrections, or publish changes.
 
 Write the complete Markdown walkthrough to "VALUE_ReportPath {{literal}} 100%". Use this absolute container
 path even if you work in a project subdirectory. This is the only file you may
-create. Include actual diff lines beside your explanation
-as required by the skill, plus a plain text diagram and findings directly
-in the Markdown file. Do not use Mermaid. The file
+create. Include the code excerpts, plain text diagrams, test summaries, and
+findings directly in the Markdown file. Do not use Mermaid. The file
 must contain only the walkthrough, not terminal output, commands, or setup
 notes. In your final answer, briefly state whether you wrote the file.
 

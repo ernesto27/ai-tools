@@ -1,6 +1,6 @@
 ---
 name: review-changes
-description: Review and explain every file and changed code section on the current Git branch, including committed, staged, unstaged, and untracked work. Use when asked for a complete branch-change walkthrough with inline diff lines, line references, why and how explanations, findings, and flow diagrams.
+description: Teach how the current branch changes work through a behavior-first walkthrough with focused code excerpts, line references, plain text diagrams, test summaries, and findings.
 ---
 
 # Review changes
@@ -19,18 +19,21 @@ Produce a read-only, complete review of the current branch's changes. Explain wh
 
 - Read every changed hunk and enough surrounding code to understand its function. For changed functions, interfaces, configuration, or schemas, trace relevant callers and callees and check affected contracts. Use commit messages, task documents, and tests as evidence of intent; distinguish an inferred reason from a documented one.
 - Cover every changed file and every substantive hunk. Explain adjacent lines together when they form one logical change, but do not use a broad summary to hide other edits. Identify cosmetic or generated changes briefly and explicitly.
-- Show the actual added and removed code lines for each textual change in a fenced `diff` block beside its explanation. Preserve `+` and `-` markers and hunk line numbers. Include enough unchanged context to locate the edit, but do not replace changed lines with ellipses or paraphrases. For untracked text files, show their new lines as additions. For binaries or nontext assets, state that no line diff is available and describe the change from inspectable evidence.
+- Select short, exact excerpts that help the reader follow the behavior. Use a language-tagged code block for a signature, data structure, or key branch. Use a fenced `diff` block when an exact before-and-after comparison helps, preserving the `+` and `-` markers and hunk location. Give each excerpt a file and line reference. For binaries or other nontext assets, describe the change from inspectable evidence.
 - For each logical change, provide the path and exact current line number(s), what changed, why, how it works, and its effect on callers, data, errors, or users. For deleted code, cite the old path and line number or the diff hunk when no current line exists. Do not invent intent or behavior when the code does not establish it.
 - Check correctness, edge cases, error handling, security, performance, tests, and project conventions where the edited code makes them relevant. State actionable findings with severity, location, trigger, impact, and a specific fix. Keep findings separate from neutral explanation. Report no findings when none are supported by evidence.
 - Run focused read-only verification when it materially tests a concern. Report the command and result. Do not edit code as part of this review unless the user separately asks for fixes.
 
-## Present the review
+## Present the walkthrough
 
-1. State the exact base, head, and included worktree layers, followed by a short behavior summary.
-2. List every changed file with its status and role.
-3. Walk through each file in file order. For every changed section, show its real diff lines first, then give line-linked explanations of *what*, *why*, and *how*. Group adjacent related lines without dropping any changed lines. Label the source of a diff when it matters (`committed`, `staged`, `unstaged`, or `untracked`), and make clear when later worktree edits supersede committed lines.
-4. Put at least one diagram directly in the Markdown report file. Choose the diagram type that best explains the changed behavior, and use a descriptive heading and a fenced `text` block with plain text arrows, indentation, and labeled branches. Base every node and arrow on inspected code. Add another diagram only when it clarifies a distinct part of the change.
-5. End with findings ordered by severity, verification performed, and any unresolved uncertainty. If the change is too large for one response, provide a complete file inventory, explain as many files as fit, and explicitly continue the remaining files in the next response rather than claiming full coverage.
+1. **The big picture.** Start with what changed for a user or caller. Use a compact plain text diagram to show the main parts, what each does, and which files implement it. Include a brief scope note with the base, head, and worktree layers after the overview. State any unavailable Git details.
+2. **Ideas you'll need first.** When the changes rely on unfamiliar syntax or concepts, use a small table with the exact term or expression and its plain meaning in this code. Teach only the concepts used later. Omit this section when the walkthrough needs no prerequisites.
+3. **Walk through the main parts.** Group related changes by responsibility or by the order they run in. Name the relevant files in each heading or introduction. Within each part, introduce the purpose, show a short snippet with a file and line reference, and explain how to read it. Walk through actions, decisions, side effects, and error paths in order. Use a concrete before-and-after example when it clarifies a behavior change. Include every in-scope changed file and substantive hunk across these parts, and note the Git change layer where it affects the explanation.
+4. **End to end.** Trace one representative action from its entry point through the relevant functions or components to its observable result. Label decisions and meaningful alternate paths. When the opening diagram already shows the complete flow, use that diagram for the trace.
+5. **The tests, in one line each.** Group related cases by file and state what behavior they verify. State separately which checks you ran and their results.
+6. **Things to watch.** Explain verified edge cases and findings in plain language. For each actionable finding, include its severity, location, trigger, impact, and a specific fix. State any unresolved uncertainty and identify any portion of the evidence you could not cover.
+
+Use fenced `text` blocks for diagrams, with arrows and labels grounded in inspected code. Keep diagrams narrow enough to read in a terminal.
 
 Choose the diagram for the task:
 

@@ -17,8 +17,10 @@ By default, the CLI reads `software-factory.json` from the current working
 directory. Pass `--config PATH` (or `-c PATH`) to the default workflow,
 `continue`, `resume`, or `audit` to read another file, for example
 `software-factory --config configs/staging.json`. Relative paths inside it stay
-relative to the current working directory. Scheduled tasks always use
-`software-factory.json`. There is no automatic fallback to an old `config.json`.
+relative to the current working directory. Scheduled tasks use the repository's
+`software-factory.json` by default. Use an absolute `--config` path to select a
+custom file, and use `scheduled-task edit --default-config` to restore the default.
+There is no automatic fallback to an old `config.json`.
 
 All property names use lower camelCase, including nested properties. These are all the options currently supported:
 

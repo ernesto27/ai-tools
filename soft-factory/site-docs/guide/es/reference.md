@@ -46,9 +46,11 @@ software-factory --config configs/staging.json
 ```
 
 Las rutas relativas de ese archivo siguen siendo relativas a la raíz del
-proyecto, no a la carpeta del archivo. Las tareas programadas siempre usan
-`software-factory.json`. No genera un archivo de configuración del sandbox; los ajustes
-admitidos se pasan mediante opciones. Consulta los [detalles de autenticación y transporte](configuration.md#sandbox-settings-transport).
+proyecto, no a la carpeta del archivo. Las tareas programadas pueden usar un
+archivo personalizado mediante una ruta absoluta en `--config`.
+Soft Factory pasa los ajustes admitidos del sandbox mediante opciones, sin
+generar un archivo de configuración del sandbox.
+Consulta los [detalles de autenticación y transporte](configuration.md#sandbox-settings-transport).
 
 Consulta la [configuración](configuration.md) para las propiedades JSON y los
 [informes](reports.md) para las ubicaciones de salida y los estados de revisión.
@@ -80,9 +82,9 @@ ejecución interrumpida, consulta la
 
 ## Programar un flujo de trabajo {#scheduled-tasks}
 
-En Linux o macOS, ejecuta estos comandos desde la carpeta del proyecto que
-contiene `software-factory.json`. El ejecutable instalado `software-factory`
-debe estar en tu `PATH` al crear o editar una tarea, y `agent-sandbox` debe
+En Linux o macOS, ejecuta estos comandos desde la carpeta del proyecto.
+El ejecutable instalado `software-factory` debe estar en tu `PATH` al crear
+o editar una tarea, y `agent-sandbox` debe
 estar en el `PATH` de cron cuando se ejecute.
 
 ```sh
@@ -97,6 +99,19 @@ Usa una ruta relativa o absoluta para `--file` y pon entre comillas la
 expresión de cinco campos de `--cron`. Para cambiar solo el archivo de tarea,
 omite `--cron` para conservar el horario.
 
+Usa una ruta absoluta en `--config` al crear o editar una tarea con una
+configuración personalizada. Soft Factory comprueba el archivo seleccionado
+antes de guardar. Al editar, omite ambas opciones de configuración para
+conservar la selección actual.
+
+```sh
+software-factory scheduled-task create --name nightly --file task.txt --cron '0 22 * * *' --config '/ruta/a/configs/nightly.json'
+software-factory scheduled-task edit --name nightly --file task.txt --default-config
+```
+
+`--default-config` elimina la selección personalizada. La próxima ejecución
+usa el archivo `software-factory.json` del repositorio.
+
 Desde cualquier carpeta, usa `list` con la ruta del repositorio. Las rutas
 relativas se resuelven desde la carpeta actual.
 
@@ -107,10 +122,14 @@ software-factory scheduled-task list --path /ruta/al/repositorio
 El comando imprime un arreglo JSON con las tareas guardadas, incluidas las
 pendientes de instalación en crontab. Si el repositorio no tiene tareas
 guardadas, devuelve `[]`.
+La salida JSON incluye `configPath` con la ruta absoluta cuando se seleccionó
+un archivo personalizado. Las tareas que usan la configuración predeterminada
+omiten ese campo.
 
-Cada ejecución comienza en la carpeta del proyecto, lee la configuración del
-flujo de `software-factory.json` y usa el archivo programado como tarea. Cada
-ejecución tiene una rama nueva que se usa en todas las etapas habilitadas.
+Cada ejecución comienza en la carpeta del proyecto y usa el archivo programado
+como tarea. En cada inicio, lee el contenido actual de la configuración
+personalizada o del archivo predeterminado del repositorio. Cada ejecución
+tiene una rama nueva que se usa en todas las etapas habilitadas.
 
 Usa `crontab -l` para ver las tareas instaladas. La salida de cron, incluidos
 los errores de inicio, se añade a

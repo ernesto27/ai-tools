@@ -14,11 +14,17 @@ type ScheduledTask struct {
 	Name       string `json:"name"`
 	FilePrompt string `json:"filePrompt"`
 	Cron       string `json:"cron,omitempty"`
+	ConfigPath string `json:"configPath,omitempty"`
 }
 
 func (task ScheduledTask) validate() error {
 	if task.Name == "" || strings.TrimSpace(task.FilePrompt) == "" {
 		return errors.New("name and filePrompt are required")
+	}
+	if task.ConfigPath != "" {
+		if _, err := quoteCronPath(task.ConfigPath); err != nil {
+			return fmt.Errorf("task %q configuration: %w", task.Name, err)
+		}
 	}
 	return nil
 }
@@ -84,9 +90,12 @@ func (s *Schedule) Create(repoPath string, task ScheduledTask) error {
 	return s.saveAndInstallCrontab(tasks, task.Name, true)
 }
 
-func (s *Schedule) Edit(repoPath string, task ScheduledTask) error {
+func (s *Schedule) Edit(repoPath string, task ScheduledTask, useDefaultConfig bool) error {
 	if !filepath.IsAbs(repoPath) {
 		return errors.New("repository path must be absolute")
+	}
+	if useDefaultConfig && task.ConfigPath != "" {
+		return errors.New("cannot select both a custom configuration and the default")
 	}
 	if err := task.validate(); err != nil {
 		return err
@@ -117,6 +126,9 @@ func (s *Schedule) Edit(repoPath string, task ScheduledTask) error {
 		}
 		if task.Cron == "" {
 			task.Cron = existing.Cron
+		}
+		if task.ConfigPath == "" && !useDefaultConfig {
+			task.ConfigPath = existing.ConfigPath
 		}
 		tasks[repoPath][i] = task
 		if task.Cron == "" {

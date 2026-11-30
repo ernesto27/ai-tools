@@ -44,8 +44,10 @@ software-factory --config configs/staging.json
 ```
 
 Relative paths inside that file stay relative to the project root, not to the
-file's folder. Scheduled tasks always use `software-factory.json`. No sandbox configuration file is generated; supported settings
-travel through flags. See [authentication and transport details](configuration.md#sandbox-settings-transport).
+file's folder. Scheduled tasks can select a custom file with an absolute
+`--config` path. Soft Factory passes supported sandbox settings through flags
+without generating a sandbox configuration file.
+See [authentication and transport details](configuration.md#sandbox-settings-transport).
 
 See [configuration](configuration.md) for JSON properties and
 [reports](reports.md) for output locations and review statuses.
@@ -74,9 +76,9 @@ Check `ps` again to confirm it has exited. To recover the interrupted run, see
 
 ## Schedule a workflow {#scheduled-tasks}
 
-On Linux or macOS, run these commands from the project directory containing
-`software-factory.json`. The installed `software-factory` must be on your
-`PATH` when you create or edit a schedule, and `agent-sandbox` must be on
+On Linux or macOS, run these commands from the project directory.
+The installed `software-factory` must be on your `PATH` when you create or edit
+a schedule, and `agent-sandbox` must be on
 cron's `PATH` when the job runs.
 
 ```sh
@@ -90,6 +92,18 @@ The first command schedules 8:30 a.m. on weekdays. The second changes it to
 `--file` path and quote the five-field `--cron` expression. To edit only the
 prompt file, omit `--cron` to keep the existing time.
 
+Pass an absolute `--config` path to create or edit a schedule with a custom
+configuration. Soft Factory checks the selected file before saving. On edit,
+omit both configuration flags to keep the current selection.
+
+```sh
+software-factory scheduled-task create --name nightly --file task.txt --cron '0 22 * * *' --config '/path/to/configs/nightly.json'
+software-factory scheduled-task edit --name nightly --file task.txt --default-config
+```
+
+`--default-config` clears the custom selection. The next run uses the
+repository's `software-factory.json`.
+
 From any directory, use `list` with the repository path. Relative paths resolve
 from your current directory.
 
@@ -99,10 +113,13 @@ software-factory scheduled-task list --path /path/to/repo
 
 The command prints a JSON array of saved schedules, including entries pending
 crontab installation. A repository with no saved schedules returns `[]`.
+Custom selections include an absolute `configPath` in the JSON. Schedules
+that use the repository default omit that field.
 
-Each job starts in the project directory, reads its workflow settings from
-`software-factory.json`, and uses the scheduled file as the task prompt. Each
-run gets a new branch and uses it for all enabled stages.
+Each job starts in the project directory and uses the scheduled file as the
+task prompt. It reads the current contents of the custom config or the
+repository default each time it runs. Each run gets a new branch and uses it
+for all enabled stages.
 
 Use `crontab -l` to see the installed jobs. Scheduled output, including
 startup errors, is appended to

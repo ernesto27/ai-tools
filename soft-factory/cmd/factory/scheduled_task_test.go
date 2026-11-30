@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -134,6 +135,198 @@ esac
 	}
 	if want := "15 2 * * * /usr/local/bin/backup\n"; string(table) != want {
 		t.Fatalf("crontab after delete = %q, want %q", table, want)
+	}
+}
+
+func TestScheduledTaskConfigSelection(t *testing.T) {
+	if testing.Short() {
+		t.Skip("executes an installed cron command with a shell fixture")
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(dir, "project")
+	if err := os.Mkdir(repo, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(repo)
+	t.Setenv("HOME", dir)
+	t.Setenv("PATH", dir)
+
+	for name, script := range map[string]string{
+		"crontab": `#!/bin/sh
+table=${0%/*}/table
+case "$1" in
+  -l) if [ -f "$table" ]; then /bin/cat "$table"; fi ;;
+  -) /bin/cat > "$table" ;;
+  *) exit 2 ;;
+esac
+`,
+		"software-factory": `#!/bin/sh
+printf '%s\n' "$PWD" "$@"
+/bin/cat "$2"
+`,
+		"agent-sandbox": "#!/bin/sh\nexit 0\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const cron = "30 8 * * 1-5"
+	const cfg = `{"agentSandbox":{}}`
+	const updatedCfg = `{"agentSandbox":{},"documents":[]}`
+	custom := dir + "/./team's config.json"
+	replacement := filepath.Join(dir, "other config.json")
+	invalid := filepath.Join(dir, "invalid.json")
+	unsafe := filepath.Join(dir, "config%backup.json")
+	for path, content := range map[string]string{
+		custom: cfg, replacement: cfg, unsafe: cfg, invalid: `{"agentSandbox":`,
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	invoke := func(args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := newRootCmd(func(workflowOptions) error {
+			t.Fatal("schedule command invoked the workflow")
+			return nil
+		})
+		cmd.SetOut(&out)
+		cmd.SetErr(&out)
+		cmd.SetArgs(append([]string{"scheduled-task"}, args...))
+		err := cmd.Execute()
+		return out.String(), err
+	}
+	read := func(path string) string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	assertSelection := func(want string) {
+		t.Helper()
+		out, err := invoke("list", "--path", repo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rows []map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 {
+			t.Fatalf("list = %q, error = %v", out, err)
+		}
+		raw, exists := rows[0]["configPath"]
+		if want == "" {
+			if exists {
+				t.Fatalf("default unexpectedly has configPath %s", raw)
+			}
+			return
+		}
+		var got string
+		if err := json.Unmarshal(raw, &got); err != nil || got != want {
+			t.Fatalf("configPath = %s, want %q, error = %v", raw, want, err)
+		}
+	}
+
+	createArgs := []string{"create", "--name", "weekday", "--file", "task.txt", "--cron", cron}
+	if _, err := invoke(createArgs...); err == nil || !strings.Contains(err.Error(), factoryConfigFile) {
+		t.Fatalf("create without a repository default returned %v", err)
+	}
+	if _, err := invoke(append(createArgs, "--config", custom)...); err != nil {
+		t.Fatal(err)
+	}
+	assertSelection(custom)
+
+	registryDir := filepath.Join(dir, ".config", "software-factory", "scheduled-tasks")
+	registryPath := filepath.Join(registryDir, "cron.json")
+	tablePath := filepath.Join(dir, "table")
+	originalRegistry, originalTable := read(registryPath), read(tablePath)
+	editArgs := []string{"edit", "--name", "weekday", "--file", "updated.txt"}
+
+	for _, tc := range []struct {
+		name  string
+		flags []string
+		want  string
+	}{
+		{"empty", []string{"--config="}, "non-empty file path"},
+		{"relative", []string{"--config", "local.json"}, "absolute file path"},
+		{"missing", []string{"--config", filepath.Join(dir, "missing.json")}, "read factory configuration"},
+		{"invalid", []string{"--config", invalid}, "parse factory configuration"},
+		{"cron unsafe", []string{"--config", unsafe}, "unsupported path for cron"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, args := range [][]string{createArgs, editArgs} {
+				if _, err := invoke(append(args, tc.flags...)...); err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("%s returned %v, want %q", args[0], err, tc.want)
+				}
+			}
+			if read(registryPath) != originalRegistry || read(tablePath) != originalTable {
+				t.Fatal("invalid config changed the registry or crontab")
+			}
+		})
+	}
+
+	if _, err := invoke(append(editArgs, "--config", custom, "--default-config")...); err == nil ||
+		!strings.Contains(err.Error(), "default-config") || !strings.Contains(err.Error(), "config") {
+		t.Fatalf("edit with both config flags returned %v", err)
+	}
+	if read(registryPath) != originalRegistry || read(tablePath) != originalTable {
+		t.Fatal("conflicting flags changed the registry or crontab")
+	}
+
+	if _, err := invoke(editArgs...); err != nil {
+		t.Fatal(err)
+	}
+	assertSelection(custom)
+
+	if _, err := invoke(append(editArgs, "--config", replacement)...); err != nil {
+		t.Fatal(err)
+	}
+	assertSelection(replacement)
+	if _, err := invoke(append(editArgs, "--config", custom)...); err != nil {
+		t.Fatal(err)
+	}
+	assertSelection(custom)
+
+	if err := os.WriteFile(custom, []byte(updatedCfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(repo, factoryConfigFile)); !os.IsNotExist(err) {
+		t.Fatalf("expected no repository default, got %v", err)
+	}
+	line := strings.Split(read(tablePath), "\n")[1]
+	job, ok := strings.CutPrefix(line, cron+" ")
+	if !ok {
+		t.Fatalf("unexpected cron line %q", line)
+	}
+	cmd := exec.Command("/bin/sh", "-c", job)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("run installed command: %v, output %q", err, out)
+	}
+	wantLog := strings.Join([]string{repo, "--config", custom, "--file",
+		filepath.Join(repo, "updated.txt"), updatedCfg}, "\n")
+	if got := read(filepath.Join(registryDir, "cron-output.log")); got != wantLog {
+		t.Fatalf("cron output = %q, want %q", got, wantLog)
+	}
+
+	if err := os.Remove(custom); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invoke(editArgs...); err != nil {
+		t.Fatal(err)
+	}
+	assertSelection(custom)
+	if _, err := invoke(append(editArgs, "--default-config")...); err != nil {
+		t.Fatal(err)
+	}
+	assertSelection("")
+	if strings.Contains(read(tablePath), " --config ") {
+		t.Fatal("reset left --config in the installed crontab")
 	}
 }
 

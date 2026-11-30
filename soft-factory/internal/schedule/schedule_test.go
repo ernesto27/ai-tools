@@ -159,6 +159,20 @@ func TestScheduledTaskValidate(t *testing.T) {
 			task:    ScheduledTask{Name: "weekday"},
 			wantErr: true,
 		},
+		{
+			name: "absolute config with spaces and a quote",
+			task: ScheduledTask{Name: "weekday", FilePrompt: "task.txt", ConfigPath: "/tmp/team's config.json"},
+		},
+		{
+			name:    "relative config",
+			task:    ScheduledTask{Name: "weekday", FilePrompt: "task.txt", ConfigPath: "configs/team.json"},
+			wantErr: true,
+		},
+		{
+			name:    "cron unsafe config",
+			task:    ScheduledTask{Name: "weekday", FilePrompt: "task.txt", ConfigPath: "/tmp/config%backup.json"},
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -258,7 +272,7 @@ esac
 	editedTask := task
 	editedTask.Cron = "0 9 * * 1-5"
 	editedTask.FilePrompt = "updated task.txt"
-	if err := schedule.Edit(repoPath, editedTask); err != nil {
+	if err := schedule.Edit(repoPath, editedTask, false); err != nil {
 		t.Fatal(err)
 	}
 	editedJob := fmt.Sprintf("0 9 * * 1-5 (cd '%s' && PATH='%s'\"${PATH:+:$PATH}\" '%s' --file '%s') >> '%s' 2>&1\n", repoPath, dir, executable, filepath.Join(repoPath, editedTask.FilePrompt), outputPath)
@@ -293,7 +307,7 @@ esac
 func TestScheduleEdit(t *testing.T) {
 	repoPath := t.TempDir()
 	schedule := Schedule{filePath: filepath.Join(repoPath, "cron.json")}
-	original := ScheduledTask{Name: "weekday", FilePrompt: "task.txt"}
+	original := ScheduledTask{Name: "weekday", FilePrompt: "task.txt", ConfigPath: filepath.Join(repoPath, "custom.json")}
 	other := ScheduledTask{Name: "weekend", FilePrompt: "task.txt"}
 	if err := schedule.save(ScheduledTasks{repoPath: {original, other}}); err != nil {
 		t.Fatal(err)
@@ -301,12 +315,13 @@ func TestScheduleEdit(t *testing.T) {
 
 	updated := original
 	updated.FilePrompt = "updated.txt"
-	if err := schedule.Edit(repoPath, updated); err != nil {
+	updated.ConfigPath = ""
+	if err := schedule.Edit(repoPath, updated, false); err != nil {
 		t.Fatal(err)
 	}
 	invalid := updated
 	invalid.FilePrompt = ""
-	if err := schedule.Edit(repoPath, invalid); err == nil {
+	if err := schedule.Edit(repoPath, invalid, false); err == nil {
 		t.Fatal("Edit accepted a task with an empty file prompt")
 	}
 
@@ -314,8 +329,20 @@ func TestScheduleEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := tasks[repoPath], []ScheduledTask{updated, other}; !slices.Equal(got, want) {
+	preserved := updated
+	preserved.ConfigPath = original.ConfigPath
+	if got, want := tasks[repoPath], []ScheduledTask{preserved, other}; !slices.Equal(got, want) {
 		t.Fatalf("tasks for %q = %+v, want %+v", repoPath, got, want)
+	}
+	if err := schedule.Edit(repoPath, updated, true); err != nil {
+		t.Fatal(err)
+	}
+	tasks, err = schedule.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := tasks[repoPath], []ScheduledTask{updated, other}; !slices.Equal(got, want) {
+		t.Fatalf("tasks after reset = %+v, want %+v", got, want)
 	}
 }
 

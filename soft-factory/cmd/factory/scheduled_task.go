@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -30,6 +31,7 @@ func newScheduledTaskCmd() *cobra.Command {
 	create.Flags().StringVar(&name, "name", "", "Schedule name within the project")
 	create.Flags().StringVar(&cron, "cron", "", "Five-field cron expression")
 	create.Flags().StringVar(&file, "file", "", "Task prompt file path, relative to the project or absolute")
+	create.Flags().String("config", "", "Absolute path to a Soft Factory configuration file")
 	for _, flag := range []string{"name", "cron", "file"} {
 		if err := create.MarkFlagRequired(flag); err != nil {
 			panic(err)
@@ -72,6 +74,7 @@ func newScheduledTaskListCmd() *cobra.Command {
 
 func newScheduledTaskEditCmd() *cobra.Command {
 	var name, file, cron string
+	var useDefaultConfig bool
 	cmd := &cobra.Command{
 		Use:   "edit",
 		Short: "Update a schedule in the current project",
@@ -81,12 +84,16 @@ func newScheduledTaskEditCmd() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("resolve current directory: %w", err)
 			}
+			configPath, err := scheduledConfigPath(cmd)
+			if err != nil {
+				return err
+			}
 			schedules, err := schedule.NewSchedule()
 			if err != nil {
 				return err
 			}
-			task := schedule.ScheduledTask{Name: strings.TrimSpace(name), FilePrompt: file, Cron: cron}
-			if err := schedules.Edit(projectDir, task); err != nil {
+			task := schedule.ScheduledTask{Name: strings.TrimSpace(name), FilePrompt: file, Cron: cron, ConfigPath: configPath}
+			if err := schedules.Edit(projectDir, task, useDefaultConfig); err != nil {
 				return err
 			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Updated schedule %q.\n", task.Name)
@@ -96,6 +103,9 @@ func newScheduledTaskEditCmd() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "Existing schedule name")
 	cmd.Flags().StringVar(&file, "file", "", "Task prompt file path")
 	cmd.Flags().StringVar(&cron, "cron", "", "New cron expression (omit to keep the current time)")
+	cmd.Flags().String("config", "", "Absolute path to a Soft Factory configuration file")
+	cmd.Flags().BoolVar(&useDefaultConfig, "default-config", false, "Use the repository's default software-factory.json")
+	cmd.MarkFlagsMutuallyExclusive("config", "default-config")
 	for _, flag := range []string{"name", "file"} {
 		if err := cmd.MarkFlagRequired(flag); err != nil {
 			panic(err)
@@ -148,17 +158,37 @@ func createScheduledTask(cmd *cobra.Command, name, cron, file string) error {
 	if err != nil {
 		return fmt.Errorf("resolve current directory: %w", err)
 	}
-	if _, err := config.Load(factoryConfigFile); err != nil {
+	configPath, err := scheduledConfigPath(cmd)
+	if err != nil {
 		return err
+	}
+	if configPath == "" {
+		if _, err := config.Load(factoryConfigFile); err != nil {
+			return err
+		}
 	}
 	schedules, err := schedule.NewSchedule()
 	if err != nil {
 		return err
 	}
-	task := schedule.ScheduledTask{Name: name, Cron: cron, FilePrompt: file}
+	task := schedule.ScheduledTask{Name: name, Cron: cron, FilePrompt: file, ConfigPath: configPath}
 	if err := schedules.Create(projectDir, task); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Created schedule %q for %s.\n", name, projectDir)
 	return err
+}
+
+func scheduledConfigPath(cmd *cobra.Command) (string, error) {
+	path, err := configPathFrom(cmd)
+	if err != nil || path == "" {
+		return "", err
+	}
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("--config requires an absolute file path: %q", path)
+	}
+	if _, err := config.Load(path); err != nil {
+		return "", fmt.Errorf("--config %q: %w", path, err)
+	}
+	return path, nil
 }

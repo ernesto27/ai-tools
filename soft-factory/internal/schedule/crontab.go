@@ -93,6 +93,13 @@ func renderCronBlock(tasks ScheduledTasks, outputPath string, requireAgent bool)
 				return "", err
 			}
 			command := executableArg
+			if task.ConfigPath != "" {
+				configArg, err := quoteCronPath(task.ConfigPath)
+				if err != nil {
+					return "", fmt.Errorf("task %q configuration: %w", task.Name, err)
+				}
+				command += " --config " + configArg
+			}
 			if strings.TrimSpace(task.FilePrompt) != "" {
 				path := task.FilePrompt
 				if !filepath.IsAbs(path) {

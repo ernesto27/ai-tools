@@ -99,8 +99,8 @@ check service health. Without `--json`, the colored text report is unchanged.
 Browse the public OpenRouter model catalog with `agent-sandbox models`.
 
 ```text
-agent-sandbox run [-b <branch>] -a <codex|claude|opencode|pi> [--apiKey <key>] [--reviewers <username>]... [-m <model>] [--effort <value>] [-i <image>] [--image <file>]... [--file <path>]... [--hn] [-p] [--pr] [-c <commitMessage>] (-q <query> | -f <prompt-file>...)
-agent-sandbox resume -b <branch> -a <codex|claude|opencode|pi> [options] (-q <query> | -f <prompt-file>...)
+agent-sandbox run [--dry-run] [-b <branch>] -a <codex|claude|opencode|pi> [--apiKey <key>] [--reviewers <username>]... [-m <model>] [--effort <value>] [-i <image>] [--image <file>]... [--file <path>]... [--hn] [-p] [--pr] [-c <commitMessage>] (-q <query> | -f <prompt-file>...)
+agent-sandbox resume [--dry-run] -b <branch> -a <codex|claude|opencode|pi> [options] (-q <query> | -f <prompt-file>...)
 ```
 
 | Parameter | Description |
@@ -116,6 +116,7 @@ agent-sandbox resume -b <branch> -a <codex|claude|opencode|pi> [options] (-q <qu
 | `--cpus <cores>` | Optional. CPU limit in cores, for example `1.5`. Minimum `0.01`; `0` clears the limit. |
 | `--memory <size>` | Optional. Container memory limit, for example `2GiB`. Minimum `6MiB`. `0` clears the limit. |
 | `--timeout <duration>` | Optional. Agent execution limit, for example `30m`. `0` clears the limit. |
+| `--dry-run` | Preview effective settings, planned publication, and the user prompt for `run` or `resume`. CLI only. |
 | `-p`, `--push` | The agent creates the commit inside the container. If it finishes successfully and leaves the worktree clean, the host runs `git push --set-upstream origin <branch>` without creating a PR. |
 | `--pr` | Commit and publish a PR. `run` creates or reuses one; `resume` appends to an existing open PR. Includes `--push`; see "GitHub pull requests". |
 | `-q`, `--query` | Instructions for the agent. |
@@ -191,6 +192,18 @@ With this file, `agent-sandbox run` uses the `run` section; `resume` uses the
 in their section or with `-b` / `--branch`.
 You can also pass `-q "another task"` to override the JSON
 query. Worktree management commands do not read this file.
+
+### Preview a sandbox command
+
+```bash
+agent-sandbox run --dry-run -a codex -q "fix the login redirect loop"
+agent-sandbox resume --dry-run -b fix-login -a codex -f context.md -f task.md
+```
+
+The preview validates the same local inputs as the real command. It prints the
+effective settings and planned publication, followed by the user prompt from
+the query or prompt files. Multiple prompt files are joined with two newlines.
+It works without Git, Docker, GitHub authentication, or network access.
 
 ### GitHub pull requests
 

@@ -29,6 +29,9 @@ func newResumeCmd(state *commandState) *cobra.Command {
 			if flags.Branch == "" {
 				return sandbox.NewUsageError(errors.New("-b <branch-name> is required"))
 			}
+			if flags.dryRun {
+				return writeDryRun(cmd.OutOrStdout(), flags.Options, true)
+			}
 			opts, err := sandbox.NewOptions(flags.Options)
 			if err != nil {
 				return err
@@ -43,6 +46,7 @@ func newResumeCmd(state *commandState) *cobra.Command {
 
 	cmd.Flags().StringVarP(&flags.Branch, flagBranch, "b", "", "recorded worktree branch name to resume")
 	flags.bind(cmd)
+	flags.bindDryRun(cmd)
 
 	completeFlag(cmd, flagBranch, func(string) ([]string, error) {
 		return sandbox.WorktreeBranches(".")

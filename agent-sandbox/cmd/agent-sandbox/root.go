@@ -18,6 +18,7 @@ type commandState struct {
 }
 
 const (
+	flagDryRun        = "dry-run"
 	flagAgent         = "agent"
 	flagAPIKey        = "apiKey"
 	flagReviewers     = "reviewers"
@@ -111,6 +112,9 @@ func newRunCmd(state *commandState) *cobra.Command {
 			"  agent-sandbox run -a codex -f prompt.md",
 		Args: configRunArgs("run", &flags),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if flags.dryRun {
+				return writeDryRun(cmd.OutOrStdout(), flags.Options, false)
+			}
 			opts, err := sandbox.NewOptions(flags.Options)
 			if err != nil {
 				return err
@@ -125,14 +129,14 @@ func newRunCmd(state *commandState) *cobra.Command {
 
 	cmd.Flags().StringVarP(&flags.Branch, flagBranch, "b", "", "worktree branch name (default: generated)")
 	flags.bind(cmd)
+	flags.bindDryRun(cmd)
 	return cmd
 }
 
-// runFlags is the execution configuration shared by a fresh run and a resume.
-// Their only different input is the meaning of the branch: run
-// creates it when necessary, while resume finds it in the sandbox state file.
+// runFlags holds the inputs used to configure a fresh or resumed session.
 type runFlags struct {
 	sandbox.Options
+	dryRun                bool
 	cpus, memory, timeout string
 }
 

@@ -25,6 +25,11 @@ cmd/agent-sandbox -> config
   still accepts `apiKey` only in sections and `reviewers` only in `run`.
   [run_tui.go](../cmd/agent-sandbox/run_tui.go) adds `run-tui` and `resume-tui`
   using the same execution and configuration as `run` and `resume`.
+  [dry_run.go](../cmd/agent-sandbox/dry_run.go) handles `--dry-run` for plain
+  `run` and `resume` before either command enters sandbox execution.
+  The preview uses the shared local option resolver and writes settings,
+  planned publication, and the user prompt to stdout. Sandbox instructions
+  are appended when building the runtime prompt.
   [update.go](../cmd/agent-sandbox/update.go) runs the embedded
   [install.sh](../install.sh) with Bash to install the latest release, independently
   of sandbox execution and configuration.

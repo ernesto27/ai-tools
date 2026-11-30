@@ -52,6 +52,15 @@ type Options struct {
 // that needs to know the agents, which is why an unusable name comes back as a
 // UsageError rather than as a plain failure.
 func NewOptions(opts Options) (Options, error) {
+	return newOptions(opts, true)
+}
+
+// NewPreviewOptions resolves local inputs without allocating a branch name.
+func NewPreviewOptions(opts Options) (Options, error) {
+	return newOptions(opts, false)
+}
+
+func newOptions(opts Options, generateBranch bool) (Options, error) {
 	if opts.AgentName == "" {
 		return Options{}, usageErrorf("--agent is required (%s)", agent.NamesProse())
 	}
@@ -98,7 +107,7 @@ func NewOptions(opts Options) (Options, error) {
 	}
 	opts.Folders = folders
 
-	if opts.Branch == "" {
+	if generateBranch && opts.Branch == "" {
 		randomBranch, err := generateBranchName()
 		if err != nil {
 			return Options{}, err

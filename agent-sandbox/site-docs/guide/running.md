@@ -26,6 +26,19 @@ Provide exactly one prompt source: `-q`, `-f`, or the corresponding JSON
 setting. Positional prompts and combining `-q` with `-f` are rejected.
 An explicit CLI prompt source replaces a prompt source from JSON.
 
+## Preview a sandbox command
+
+```bash
+agent-sandbox run --dry-run -a codex -q "fix the login redirect loop"
+agent-sandbox resume --dry-run -b fix-login -a codex -f context.md -f task.md
+```
+
+`--dry-run` prints the effective settings, planned publication, and user
+prompt to stdout. The prompt section contains the query or the contents of the
+prompt files, joined with two newlines. The preview validates local
+configuration, prompt files, and attachments, and works outside a Git
+repository without host tools or network access.
+
 ## Choose an agent and model
 
 ```bash
@@ -175,9 +188,9 @@ agent-sandbox run-tui -b fix-login -a codex -q "fix the login redirect loop"
 agent-sandbox resume-tui -b fix-login -a codex -q "add a regression test"
 ```
 
-These commands use the same flags and `run`/`resume` configuration as their
-plain-output equivalents. They require an interactive terminal for both
-input and output; use `run` or `resume` in scripts or when redirecting output.
+These commands share the execution flags and `run`/`resume` configuration.
+Use `run` or `resume` for `--dry-run`, scripts, and redirected output. The
+terminal UI requires interactive input and output.
 
 The output panel shows the same [compact audit feed](#read-the-compact-audit-feed)
 for Codex and Claude Code, with colors for activity, notices, and failures.

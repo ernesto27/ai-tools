@@ -31,10 +31,11 @@ Without `--json`, or with `--json=false`, output is the colored text table.
 
 ## Execution flags
 
-These flags apply to `run`, `resume`, and their TUI equivalents:
+The table shows which flags also apply to the TUI commands.
 
 | Flag | Meaning |
 | --- | --- |
+| `--dry-run` | Preview effective settings, planned publication, and the user prompt. Plain `run` and `resume` only. See [preview a sandbox command](running.md#preview-a-sandbox-command). |
 | `-b`, `--branch` | Task branch. Generated for new tasks if omitted; required for resumes. |
 | `-a`, `--agent` | `codex`, `claude`, `opencode`, or `pi`; required unless supplied by JSON. |
 | `--apiKey <key>` | Provider API key for Codex or Claude Code; overrides the section's JSON key. `--apiKey=""` selects host authentication. No shorthand. |

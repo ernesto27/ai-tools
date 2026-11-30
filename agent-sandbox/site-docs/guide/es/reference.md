@@ -31,10 +31,11 @@ la CLI. Sin `--json`, o con `--json=false`, muestra la tabla de texto con colore
 
 ## Opciones de ejecución {#execution-flags}
 
-Estas opciones se aplican a `run`, `resume` y sus equivalentes con interfaz de terminal:
+La tabla indica qué opciones se aplican también a los comandos con interfaz de terminal.
 
 | Opción | Significado |
 | --- | --- |
+| `--dry-run` | Muestra la configuración efectiva, la publicación prevista y el prompt del usuario. Solo para `run` y `resume`. Consulta [cómo previsualizar un comando](running.md#preview-a-sandbox-command). |
 | `-b`, `--branch` | Rama de la tarea. Se genera en tareas nuevas si se omite; es obligatoria para continuar. |
 | `-a`, `--agent` | `codex`, `claude`, `opencode` o `pi`; obligatorio salvo que lo indique el JSON. |
 | `--apiKey <key>` | Clave del proveedor para Codex o Claude Code; reemplaza la de la sección JSON. `--apiKey=""` usa la autenticación del equipo. Sin abreviatura. |

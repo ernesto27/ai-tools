@@ -26,6 +26,20 @@ Proporciona exactamente una fuente: `-q`, `-f` o la configuración JSON
 correspondiente. Se rechazan los prompts posicionales y combinar `-q` con `-f`.
 Una fuente explícita en la CLI reemplaza la del JSON.
 
+## Previsualizar un comando del sandbox {#preview-a-sandbox-command}
+
+```bash
+agent-sandbox run --dry-run -a codex -q "fix the login redirect loop"
+agent-sandbox resume --dry-run -b fix-login -a codex -f context.md -f task.md
+```
+
+`--dry-run` imprime en stdout la configuración efectiva, la publicación
+prevista y el prompt del usuario. La sección del prompt muestra la consulta o
+el contenido de los archivos de prompt, unidos con dos saltos de línea. La
+vista previa valida la configuración local, los archivos de prompt y los
+adjuntos. Funciona fuera de un repositorio Git sin herramientas del equipo ni
+acceso a la red.
+
 ## Elegir agente y modelo {#choose-an-agent-and-model}
 
 ```bash
@@ -171,9 +185,9 @@ agent-sandbox run-tui -b fix-login -a codex -q "fix the login redirect loop"
 agent-sandbox resume-tui -b fix-login -a codex -q "add a regression test"
 ```
 
-Estos comandos usan las mismas opciones y configuración `run`/`resume` que sus
-equivalentes de texto. Requieren una terminal interactiva para entrada y salida;
-usa `run` o `resume` en scripts o al redirigir la salida.
+Estos comandos comparten las opciones de ejecución y la configuración
+`run`/`resume`. Usa `run` o `resume` para `--dry-run`, scripts o redirección
+de salida. La interfaz de terminal requiere entrada y salida interactivas.
 
 El panel muestra el mismo [registro compacto](#read-the-compact-audit-feed) para
 Codex y Claude Code, con colores para actividad, avisos y fallos. La transcripción

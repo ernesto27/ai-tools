@@ -209,6 +209,8 @@
   "softwareFactoryJsonPreview": "software-factory.json preview",
   "task": "Task",
   "taskInstructions": "Task instructions",
+  "taskInputConflict": "Use task text or task files. Clear one to start.",
+  "taskInputRequired": "Enter task text, select a task file, or provide a Jira issue URL to start.",
   "describeWhatYouWantToImplement": "Describe what you want to implement…",
   "opening": "Opening…",
   "browseForLabel": "Browse for {{label}}",

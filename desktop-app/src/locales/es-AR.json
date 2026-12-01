@@ -209,6 +209,8 @@
   "softwareFactoryJsonPreview": "Vista previa de software-factory.json",
   "task": "Tarea",
   "taskInstructions": "Instrucciones de la tarea",
+  "taskInputConflict": "Usá texto o archivos para la tarea. Borrá uno de los dos para iniciar.",
+  "taskInputRequired": "Escribí las instrucciones, seleccioná un archivo de tarea o ingresá la URL de una incidencia de Jira para iniciar.",
   "describeWhatYouWantToImplement": "Describí lo que querés implementar…",
   "opening": "Abriendo…",
   "browseForLabel": "Buscar: {{label}}",

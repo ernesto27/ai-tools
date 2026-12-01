@@ -111,6 +111,14 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
     file: taskValues.file.map((file) => file.path),
     ...(mode === RUN_MODE.RUN ? { branch: targetBranch, reviewers } : {}),
   });
+  const runInputs = inputConfig.agentSandbox?.run;
+  const jiraUrl = source === "jira" ? taskValues.jira.trim() : null;
+  const hasConflictingTaskInputs = mode === RUN_MODE.RUN
+    && Boolean(runInputs?.query && runInputs.filePrompt?.length);
+  const missingTaskInput = mode === RUN_MODE.RUN && !loadingConfig && !configError
+    && !runInputs?.query && !runInputs?.filePrompt?.length && !jiraUrl;
+  const startDisabled = loadingConfig || !!configError || missingRunBranch
+    || hasInvalidReviewers || hasConflictingTaskInputs || missingTaskInput;
 
   const taskConfig = mode === RUN_MODE.CONTINUE
     ? withResumeBranch(inputConfig, branch)
@@ -119,7 +127,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
   const resumeConfig = withResumeBranch(loadedConfig, branch);
 
   function startRun() {
-    if (mode === RUN_MODE.RESUME || missingRunBranch || hasInvalidReviewers || loadingConfig || configError) return;
+    if (mode === RUN_MODE.RESUME || startDisabled) return;
     setSaveError(null);
 
     try {
@@ -128,7 +136,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
         repo, repoPath, branch: targetBranch, config: taskConfig,
         createConfig: loadedConfig === null && !profileId,
         profileId: profileId || null,
-        jiraUrl: source === "jira" ? taskValues.jira.trim() : null,
+        jiraUrl,
         imagePaths: imageFiles.map((file) => file.path).filter((path) => path.trim()),
       });
       navigate({ screen: "run", repo, branch: targetBranch, runId: id });
@@ -239,6 +247,16 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
                     setSaveError(null);
                   }}
                 />
+                {hasConflictingTaskInputs && (
+                  <p id="task-input-conflict" role="alert" className="text-sm text-bad">
+                    {t("taskInputConflict")}
+                  </p>
+                )}
+                {missingTaskInput && (
+                  <p id="task-input-required" className="text-sm text-muted">
+                    {t("taskInputRequired")}
+                  </p>
+                )}
                 {mode === RUN_MODE.RUN && (
                   <div className="flex flex-col gap-1.5">
                     <Field label={t("prReviewersOptional")} hint={t("prReviewersHint")}>
@@ -308,8 +326,9 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
             <PrimaryButton
               size="lg"
               className="self-start"
-              disabled={loadingConfig || !!configError || missingRunBranch
-                || hasInvalidReviewers || (mode === RUN_MODE.RESUME && resumeDisabled)}
+              disabled={startDisabled || (mode === RUN_MODE.RESUME && resumeDisabled)}
+              aria-describedby={(hasConflictingTaskInputs && "task-input-conflict")
+                || (missingTaskInput && "task-input-required") || undefined}
               onClick={mode === RUN_MODE.RESUME ? resumeRun : startRun}
             >
               {t(cta)}

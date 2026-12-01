@@ -22,7 +22,7 @@ export function prepareNavigationFixture(fixture, command) {
       agent: "codex",
       branch,
       pr: true,
-      run: { query: "Desktop navigation fixture task", filePrompt: ["task.txt", "context notes.md"], pr: false },
+      run: { filePrompt: ["task.txt", "context notes.md"], pr: false },
       resume: { branch },
     },
   }, null, 2) + "\n");

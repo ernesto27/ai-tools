@@ -90,7 +90,11 @@ export async function runRecoveryChecks(t, browser, fixture, artifacts, command)
       dialog = visibleWindows().filter((id) => !before.has(id)).pop();
       return Boolean(dialog);
     }, { timeout: 10_000, timeoutMsg: "Expected the real native confirmation dialog" });
-    command("xdotool", ["windowfocus", "--sync", dialog, "key", "--clearmodifiers", accept ? "Return" : "Escape"]);
+    // GTK initially focuses Cancel in this OK/Cancel dialog.
+    const keys = accept ? ["Tab", "Return"] : ["Escape"];
+    command("xdotool", ["windowfocus", "--sync", dialog, "key", "--clearmodifiers", ...keys]);
+    await browser.waitUntil(() => !visibleWindows().includes(dialog),
+      { timeout: 10_000, timeoutMsg: "Expected the native confirmation dialog to close" });
   }
 
   function addLogRun(name) {

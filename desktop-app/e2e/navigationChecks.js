@@ -21,8 +21,9 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   ));
   assert.deepEqual(tabs.slice(-2), ["Walkthrough", "Changes"]);
 
-  const git = (...args) => command("git", ["-C", fixture.worktree, ...args]);
-  const commit = (message, ...extra) => git(
+  const git = (directory, ...args) => command("git", ["-C", directory, ...args]);
+  const commit = (directory, message, ...extra) => git(
+    directory,
     "-c", "user.name=Desktop UI Test",
     "-c", "user.email=desktop-ui-test@example.invalid",
     "-c", "commit.gpgsign=false",
@@ -30,18 +31,26 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
     "commit", ...extra, "-m", message,
   );
   const paths = ["changes/a.txt", "changes/nested/b.txt", "changes/oversized.txt"];
-  mkdirSync(dirname(join(fixture.worktree, paths[1])), { recursive: true });
   const original = Array.from({ length: 16 }, (_, index) => "Original line " + (index + 1));
-  writeFileSync(join(fixture.worktree, paths[0]), original.join("\n") + "\n");
-  git("add", "--", paths[0]);
-  commit("Baseline for numbered diff");
+  mkdirSync(dirname(join(fixture.repo, paths[0])), { recursive: true });
+  writeFileSync(join(fixture.repo, paths[0]), original.join("\n") + "\n");
+  git(fixture.repo, "add", "--", paths[0]);
+  commit(fixture.repo, "Baseline for numbered diff");
+  git(fixture.worktree, "merge", "--ff-only", "main");
+  await click(load);
+  await text('main section[aria-label="Output"] [role="status"]', "No changes found.");
+
+  mkdirSync(dirname(join(fixture.worktree, paths[1])), { recursive: true });
+  writeFileSync(join(fixture.worktree, paths[1]), "Second selected file\n");
+  git(fixture.worktree, "add", "--", paths[1]);
+  commit(fixture.worktree, "Add nested file");
+
   writeFileSync(join(fixture.worktree, paths[0]), [
     original[0], "First selected file", "Extra line", ...original.slice(2, -1), "Last selected line",
   ].join("\n") + "\n");
-  writeFileSync(join(fixture.worktree, paths[1]), "Second selected file\n");
   writeFileSync(join(fixture.worktree, paths[2]), "generated\n".repeat(5_001));
-  git("add", "--", ...paths);
-  commit("Changes fixture");
+  git(fixture.worktree, "add", "--", paths[0], paths[2]);
+  commit(fixture.worktree, "Changes fixture");
   await click(load);
   const item = (path) => `main nav[aria-label="Changed files"] button[title="${path}"]`;
   const patch = (path) => `main section[aria-label="Changes in ${path}"] pre code`;
@@ -88,9 +97,10 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   await click(item(paths[0]));
   await text(addedLine(paths[0]), "First selected file");
 
-  commit("Empty changes fixture", "--allow-empty");
+  commit(fixture.worktree, "Empty changes fixture", "--allow-empty");
   await click(load);
-  await text('main section[aria-label="Output"] [role="status"]', "No changes found.");
+  await text(addedLine(paths[0]), "First selected file");
+  await text(`${item(paths[1])} span`, "b.txt");
 }
 
 export async function runNavigationChecks(t, browser, fixture, artifacts, command) {
@@ -447,6 +457,16 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await mode("Run", "Full workflow: implement, review, classify risk, explain.");
     const branchInput = await visible('main input[placeholder="feature/my-task"]');
     const startButton = await visible('//main//button[normalize-space(.)="Start run"]');
+    await startButton.waitForEnabled({ timeout: 15_000 });
+    await click(taskTab("Task"));
+    const taskInput = await visible('main textarea[placeholder="Describe what you want to implement…"]');
+    await taskInput.setValue("Desktop navigation fixture task");
+    await text("#task-input-conflict", "Use task text or task files. Clear one to start.");
+    assert.equal(await startButton.isEnabled(), false);
+    await taskInput.click();
+    await browser.keys(["Control", "a"]);
+    await browser.keys("Backspace");
+    assert.equal(await browser.$("#task-input-conflict").isExisting(), false);
     assert.equal(await startButton.isEnabled(), true);
     await branchInput.click();
     await browser.keys(["Control", "a"]);

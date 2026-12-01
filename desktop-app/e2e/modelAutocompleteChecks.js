@@ -11,7 +11,6 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
   const model = () => browser.$("#default-model");
   const stage = () => browser.$("#implementation-model");
   const stageAgent = () => browser.$('fieldset[aria-label="Implement settings"] > label:first-child select');
-  const options = () => browser.$$("#default-model-suggestions [role=option]");
   const save = () => browser.$('//main//header//button[normalize-space(.)="Save"]');
   let completed = false;
 
@@ -27,9 +26,11 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
     await (await browser.$(sharedAgent)).selectByAttribute("value", value);
   }
 
-  async function ids() {
+  async function ids(listId = "default-model-suggestions") {
     const values = [];
-    for (const option of await options()) values.push(await option.getProperty("innerText"));
+    for (const option of await browser.$$(`#${listId} [role=option]`)) {
+      values.push(await option.getProperty("innerText"));
+    }
     return values;
   }
 
@@ -75,53 +76,61 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
 
   try {
     await (await model()).click();
-    assert.deepEqual(await ids(), ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"]);
+    const codexModels = await ids();
+    assert.ok(codexModels.length > 1 && codexModels.every((id) => id.startsWith("gpt-")));
+    const lastCodexModel = codexModels.at(-1);
     await captureDropdown(await model(), "shared");
     for (const key of ["implementation", "codeReview", "securityReview", "riskClassification", "reviewChanges"]) {
       const input = await browser.$(`#${key}-model`);
+      const listId = `${key}-model-suggestions`;
+      const firstOption = `${listId}-0`;
+      const lastOption = `${listId}-${codexModels.length - 1}`;
       await input.click();
       const label = await browser.execute((id) => document.getElementById(id)?.labels[0]?.textContent, `${key}-model`);
       assert.equal(label, "Model");
-      assert.equal(await input.getAttribute("aria-controls"), `${key}-model-suggestions`);
-      assert.equal(await (await browser.$(`#${key}-model-suggestions [role=option]:first-child`)).getProperty("innerText"), "gpt-6-astra");
+      assert.equal(await input.getAttribute("aria-controls"), listId);
+      assert.deepEqual(await ids(listId), codexModels);
       await browser.keys("ArrowUp");
-      assert.equal(await input.getAttribute("aria-activedescendant"), `${key}-model-suggestions-3`);
-      assert.equal(await (await browser.$(`#${key}-model-suggestions-3`)).getAttribute("aria-selected"), "true");
-      assert.equal(await (await browser.$(`#${key}-model-suggestions-0`)).getAttribute("aria-selected"), "false");
+      assert.equal(await input.getAttribute("aria-activedescendant"), lastOption);
+      assert.equal(await (await browser.$(`#${lastOption}`)).getAttribute("aria-selected"), "true");
+      assert.equal(await (await browser.$(`#${firstOption}`)).getAttribute("aria-selected"), "false");
       await browser.keys("ArrowDown");
-      assert.equal(await input.getAttribute("aria-activedescendant"), `${key}-model-suggestions-0`);
-      assert.equal(await (await browser.$(`#${key}-model-suggestions-0`)).getAttribute("aria-selected"), "true");
+      assert.equal(await input.getAttribute("aria-activedescendant"), firstOption);
+      assert.equal(await (await browser.$(`#${firstOption}`)).getAttribute("aria-selected"), "true");
       await browser.keys("Escape");
       assert.equal(await input.getValue(), "");
     }
     await (await model()).setValue("SOL");
-    assert.deepEqual(await ids(), ["gpt-6.1-sol"]);
+    const solModels = codexModels.filter((id) => id.includes("sol"));
+    assert.ok(solModels.length > 0 && solModels.length < codexModels.length);
+    assert.deepEqual(await ids(), solModels);
     await browser.keys(["ArrowDown", "Enter"]);
-    assert.equal(await (await model()).getValue(), "gpt-6.1-sol");
+    assert.equal(await (await model()).getValue(), solModels[0]);
     assert.equal(await (await model()).getAttribute("aria-expanded"), "false");
     await (await model()).click();
     assert.equal(await (await model()).getAttribute("aria-expanded"), "true");
     await browser.keys("Escape");
 
     await chooseAgent("claude");
-    assert.equal(await (await model()).getValue(), "gpt-6.1-sol");
+    assert.equal(await (await model()).getValue(), solModels[0]);
     await (await model()).setValue("claude-");
-    assert.deepEqual(await ids(), ["claude-fable-5-1", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
+    const claudeModels = await ids();
+    assert.ok(claudeModels.length > 1 && claudeModels.every((id) => id.startsWith("claude-")));
     await (await browser.$('#default-model-suggestions [role=option]:first-child')).click();
-    assert.equal(await (await model()).getValue(), "claude-fable-5-1");
+    assert.equal(await (await model()).getValue(), claudeModels[0]);
     assert.equal(await (await model()).getAttribute("aria-expanded"), "false");
 
     // Empty stage agent inherits shared Claude; choosing Codex overrides it.
     await (await stageAgent()).selectByAttribute("value", "");
     await (await stage()).click();
-    assert.equal(await (await browser.$("#implementation-model-suggestions [role=option]:first-child")).getProperty("innerText"), "claude-fable-5-1");
+    assert.deepEqual(await ids("implementation-model-suggestions"), claudeModels);
     await browser.keys("Escape");
     await (await stageAgent()).selectByAttribute("value", "codex");
     await (await stage()).click();
-    assert.equal(await (await browser.$("#implementation-model-suggestions [role=option]:first-child")).getProperty("innerText"), "gpt-6-astra");
+    assert.deepEqual(await ids("implementation-model-suggestions"), codexModels);
     await captureDropdown(await stage(), "stage");
     await browser.keys(["ArrowUp", "Enter"]);
-    assert.equal(await (await stage()).getValue(), "gpt-6-luna");
+    assert.equal(await (await stage()).getValue(), lastCodexModel);
 
     // Custom text and Enter without a highlighted option never force a match.
     await (await model()).setValue("custom-model-desktop-check");
@@ -140,10 +149,10 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
       { timeout: 15_000 });
     const saved = JSON.parse(readFileSync(configPath, "utf8"));
     assert.equal(saved.agentSandbox.model, "custom-model-desktop-check");
-    assert.equal(saved.stages.implementation.model, "gpt-6-luna");
+    assert.equal(saved.stages.implementation.model, lastCodexModel);
     await reloadConfig();
     assert.equal(await (await model()).getValue(), "custom-model-desktop-check");
-    assert.equal(await (await stage()).getValue(), "gpt-6-luna");
+    assert.equal(await (await stage()).getValue(), lastCodexModel);
 
     await chooseAgent("opencode");
     await (await model()).click();

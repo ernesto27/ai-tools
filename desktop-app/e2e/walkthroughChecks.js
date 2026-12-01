@@ -6,7 +6,7 @@ export async function runWalkthroughChecks(browser, fixture, artifacts, { click,
   const file = join(fixture.projectLogs, fixture.branch, fixture.runId, "05-reviewChanges.md");
   const tab = '//main//button[@role="tab" and normalize-space(.)="Walkthrough"]';
   const panel = 'main [aria-label="Contents of 05-reviewChanges.md"]';
-  const expand = 'main button[aria-haspopup="dialog"]';
+  const expand = '//main//button[@aria-haspopup="dialog" and normalize-space(.)="Expand walkthrough"]';
   const dialog = "main dialog[open]";
   const title = "Branch walkthrough fixture";
   const content = [
@@ -65,7 +65,7 @@ export async function runWalkthroughChecks(browser, fixture, artifacts, { click,
       await browser.waitUntil(async () => !await (await browser.$(dialog)).isExisting(), { timeout: 5000 });
       assert.equal(await (await browser.$(tab)).getAttribute("aria-selected"), "true");
       assert.equal(await (await browser.$(panel)).getProperty("scrollTop"), inlineScrollTop);
-      assert.equal(await browser.execute((selector) => document.activeElement.matches(selector), expand), true);
+      assert.equal(await browser.execute((trigger) => document.activeElement === trigger, await browser.$(expand)), true);
     }
 
     await browser.keys("Escape");

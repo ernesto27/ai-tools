@@ -14,12 +14,16 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
   const save = () => browser.$('//main//header//button[normalize-space(.)="Save"]');
   let completed = false;
 
-  async function reloadConfig() {
-    await (await browser.$(nav("New run"))).click();
-    await (await browser.$(nav("Config"))).click();
+  async function waitForSavedConfig() {
     await browser.waitUntil(async () =>
       await (await browser.$('main header [role="status"]')).getText() === "Saved",
       { timeout: 15_000 });
+  }
+
+  async function reloadConfig() {
+    await (await browser.$(nav("New run"))).click();
+    await (await browser.$(nav("Config"))).click();
+    await waitForSavedConfig();
   }
 
   async function chooseAgent(value) {
@@ -40,35 +44,41 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
     const inputId = await input.getAttribute("id");
     // Theme selection now leaves the form, so persist edits before navigating.
     await (await save()).click();
-    await browser.waitUntil(async () =>
-      await (await browser.$('main header [role="status"]')).getText() === "Saved",
-      { timeout: 15_000 });
+    await waitForSavedConfig();
+
+    async function openDropdown() {
+      const field = await browser.$(`#${inputId}`);
+      await field.scrollIntoView({ block: "center" });
+      await field.click();
+      const listId = `${inputId}-suggestions`;
+      await (await browser.$(`#${listId}`)).waitForDisplayed({ timeout: 5_000 });
+      assert.equal(await field.getAttribute("aria-controls"), listId);
+      return listId;
+    }
+
     for (const theme of ["light", "dark"]) {
       if (await browser.execute(() => document.documentElement.dataset.theme) !== theme) {
         await toggleThemeInSettings(browser);
-        input = await browser.$(`#${inputId}`);
+        await waitForSavedConfig();
       }
-      await input.click();
-      await assertPopupInViewport(input);
+      await assertPopupInViewport(await openDropdown());
       await browser.saveScreenshot(join(artifacts, `model-autocomplete-${name}-${theme}.png`));
       await browser.setWindowSize(900, startingSize.height);
-      await input.click();
-      await assertPopupInViewport(input);
+      await assertPopupInViewport(await openDropdown());
       await browser.saveScreenshot(join(artifacts, `model-autocomplete-${name}-${theme}-narrow.png`));
       await browser.setWindowSize(startingSize.width, startingSize.height);
     }
     if (await browser.execute(() => document.documentElement.dataset.theme) !== startingTheme) {
       await toggleThemeInSettings(browser);
-      input = await browser.$(`#${inputId}`);
+      await waitForSavedConfig();
     }
-    await input.click();
+    await openDropdown();
   }
 
-  async function assertPopupInViewport(input) {
-    const listId = await input.getAttribute("aria-controls");
+  async function assertPopupInViewport(listId) {
     const inViewport = await browser.execute((id) => {
-      const bounds = document.getElementById(id).getBoundingClientRect();
-      return bounds.top >= 0 && bounds.bottom <= window.innerHeight
+      const bounds = document.getElementById(id)?.getBoundingClientRect();
+      return !!bounds && bounds.top >= 0 && bounds.bottom <= window.innerHeight
         && bounds.left >= 0 && bounds.right <= window.innerWidth;
     }, listId);
     assert.equal(inViewport, true, "Model suggestions should fit in the viewport");
@@ -144,9 +154,7 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
     assert.equal(await (await model()).getAttribute("aria-expanded"), "false");
 
     await (await save()).click();
-    await browser.waitUntil(async () =>
-      await (await browser.$('main header [role="status"]')).getText() === "Saved",
-      { timeout: 15_000 });
+    await waitForSavedConfig();
     const saved = JSON.parse(readFileSync(configPath, "utf8"));
     assert.equal(saved.agentSandbox.model, "custom-model-desktop-check");
     assert.equal(saved.stages.implementation.model, lastCodexModel);
@@ -170,9 +178,7 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
     await browser.keys("Backspace");
     assert.equal(await (await model()).getValue(), "");
     await (await save()).click();
-    await browser.waitUntil(async () =>
-      await (await browser.$('main header [role="status"]')).getText() === "Saved",
-      { timeout: 15_000 });
+    await waitForSavedConfig();
     assert.equal(JSON.parse(readFileSync(configPath, "utf8")).agentSandbox.model, undefined);
     completed = true;
   } finally {

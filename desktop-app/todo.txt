@@ -1,6 +1,6 @@
 [] - list of runs, order by newest to olders
-[] - schedules should be able to use different stages
-[] - update prompt explain changes, to be more easy to read, explain code by blocks not at final of file
+[x] - schedules should be able to use different stages
+[x] - update prompt explain changes, to be more easy to read, explain code by blocks not at final of file
 [x] - use lang ,  english , spanish
 [x] - add dark - ligth mode
 [x] - add githuaction to run tests

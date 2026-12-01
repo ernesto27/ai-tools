@@ -1,5 +1,5 @@
 [x]  - command for return prompt for create a Dockerfile, instructions
-[] - Preview before starting — --dry-run shows the full prompt, mounts, agent settings, and publication actions.
+[x] - Preview before starting — --dry-run shows the full prompt, mounts, agent settings, and publication actions.
 [] - verification option flag to disable (screnshot , files in PR description)
 [] - Extend error categories and actionable recovery hints to Docker/image builds, authentication, agent failures, network requests, Git push/PR publication, and update failures.
 [] - 8. Resource limits — configure CPU, memory, and maximum execution time per sandbox.
@@ -10,5 +10,5 @@ read software-factory.json: agentSandbox.run.filePrompt must contain at least on
 [x] - container sandbox should commit changes
 [x] - command to get list of providers, models , pricing
 [x] - should docker have .git folder always
-[x] - Check if branch in run exists in remote repo 
+[x] - Check if branch in run exists in remote repo
 [x] - i want to add reviewer in PR githug

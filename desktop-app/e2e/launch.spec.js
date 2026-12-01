@@ -371,6 +371,11 @@ test("repository schedules list and forms", { timeout: 900_000 }, async (t) => {
     const binary = command("sh", ["-c", 'command -v "$1"', "find-test-binary", executable]).trim();
     symlinkSync(resolve(binary), join(binaries, executable));
   }
+  // GTK's Glycin image loaders use bubblewrap on newer distributions.
+  const bubblewrap = spawnSync("sh", ["-c", "command -v bwrap"], { encoding: "utf8" });
+  if (bubblewrap.status === 0) {
+    symlinkSync(resolve(bubblewrap.stdout.trim()), join(binaries, "bwrap"));
+  }
   const environment = {
     ...process.env,
     PATH: binaries,

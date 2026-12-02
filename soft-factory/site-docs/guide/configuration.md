@@ -47,7 +47,8 @@ The default workflow uses `run.branch`; continuation and recovery use
 uses the same selected branch.
 
 By default, the local task comes from `run.filePrompt`, including continuation
-and recovery. Pass [`--jira`](jira.md) to use a Jira issue. For a new workflow,
+and recovery. Pass [`--jira`](providers-setup/jira.md) for a Jira issue or
+[`--trello`](providers-setup/trello.md) for a Trello card. For a new workflow,
 `software-factory --file task.txt` uses that single file and creates a unique
 branch named `scheduled-task-<UTC timestamp>-<random suffix>`.
 [Scheduled runs](reference.md#scheduled-tasks) use the same file and branch behavior.
@@ -59,7 +60,8 @@ paths are preserved. Relative paths start in the project folder.
 
 Replace older string values with arrays; strings are no longer supported.
 A missing or empty list cannot supply a local task. An unreadable file stops
-the stage with its path and array index. Jira input replaces the local task.
+the stage with its path and array index. A remote task supplied by `--jira` or
+`--trello` takes the place of these files.
 
 ### Sandbox options
 
@@ -229,7 +231,7 @@ identify one accessible folder; only Google Docs directly inside it are loaded.
 
 Drive requires `service_account.json` in the project folder and shared access
 for that account. Keep credentials private. See [supporting documents](documents.md)
-and [Google Drive setup](google-drive.md).
+and [Google Drive setup](providers-setup/google-drive.md).
 
 ## Sandbox settings transport
 

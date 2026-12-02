@@ -46,8 +46,9 @@ usan `resume.branch`. Ambos recurren a la `branch` compartida si no hay un
 valor en la sección. Todas las etapas de una ejecución usan la misma rama.
 
 De forma predeterminada, la tarea local proviene de `run.filePrompt`, incluso
-en la continuación y recuperación. Pasa [`--jira`](jira.md) para usar una
-incidencia de Jira. Para un flujo nuevo, `software-factory --file task.txt`
+en la continuación y recuperación. Usa [`--jira`](providers-setup/jira.md) para
+una incidencia de Jira o [`--trello`](providers-setup/trello.md) para una tarjeta
+de Trello. Para un flujo nuevo, `software-factory --file task.txt`
 usa ese único archivo y crea una rama única con el nombre
 `scheduled-task-<fecha y hora UTC>-<sufijo aleatorio>`.
 Las [ejecuciones programadas](reference.md#scheduled-tasks) usan el
@@ -62,7 +63,7 @@ rutas repetidas. Las rutas relativas parten de la carpeta del proyecto.
 Reemplaza los valores de texto anteriores por arreglos; las cadenas ya no
 son compatibles. Una lista ausente o vacía no puede proporcionar una tarea
 local. Un archivo ilegible detiene la etapa e indica su ruta e índice en el
-arreglo. La entrada de Jira reemplaza la tarea local.
+arreglo. Una tarea remota indicada con `--jira` o `--trello` sustituye a estos archivos.
 
 ### Opciones del sandbox {#sandbox-options}
 
@@ -239,7 +240,7 @@ cargan los Google Docs directamente dentro de ella.
 
 Drive requiere `service_account.json` en la carpeta del proyecto y acceso
 compartido para esa cuenta. Mantén las credenciales privadas. Consulta los
-[documentos contexto](documents.md) y la [configuración de Google Drive](google-drive.md).
+[documentos contexto](documents.md) y la [configuración de Google Drive](providers-setup/google-drive.md).
 
 ## Transporte de ajustes del sandbox {#sandbox-settings-transport}
 

@@ -17,7 +17,8 @@ Ejecuta los comandos del flujo de trabajo desde la carpeta del proyecto.
 
 | Opción | Propósito |
 | --- | --- |
-| `--jira URL` | Usa una incidencia de Jira Cloud en lugar de la tarea local; disponible para los comandos del flujo de trabajo. |
+| `--jira URL` | Usa una [incidencia de Jira Cloud](providers-setup/jira.md) como tarea del flujo. |
+| `--trello URL` | Usa el título y la descripción de una tarjeta de Trello como tarea en el flujo predeterminado, `continue` o `resume`. |
 | `--file PATH` | Ejecuta el flujo predeterminado con un archivo de tarea local y una rama nueva. |
 | `--image PATH` | Añade una imagen solo para la implementación; se puede repetir en el flujo predeterminado o en `continue`. |
 | `--detach` | Inicia el flujo predeterminado, `continue` o `resume` en segundo plano en Linux o macOS. |
@@ -31,10 +32,20 @@ después de `agentSandbox.run.image` en el flujo predeterminado o de
 no se envían a las etapas posteriores. Las rutas relativas se resuelven desde la
 raíz del proyecto, incluso con `--config`. Pon entre comillas los nombres con
 espacios. Las comas son parte del nombre, no separadores. No se admiten rutas
-vacías o que solo contengan espacios en blanco. Puedes combinar `--image` con `--jira`.
+vacías o que solo contengan espacios en blanco. Puedes combinar `--image` con `--jira` o `--trello`.
 
 ```bash
 software-factory continue --image 'screenshots/before, desktop.png' --image screenshots/after.png
+```
+
+Para Trello, define `TRELLO_API_KEY` y `TRELLO_API_TOKEN` en el entorno o en
+el archivo `.env` de la raíz del proyecto. Usa un token de solo lectura de
+una cuenta que pueda abrir la tarjeta. Consulta la [configuración de Trello](providers-setup/trello.md)
+para crear la clave y el token. Elige una sola fuente de tarea por
+ejecución entre `--trello`, `--jira` y `--file`.
+
+```bash
+software-factory --trello 'https://trello.com/c/Ab12Cd34/fix-login'
 ```
 
 De forma predeterminada, Soft Factory lee `software-factory.json` desde la raíz

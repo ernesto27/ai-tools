@@ -13,6 +13,7 @@ import (
 
 func TestRootCmdRouting(t *testing.T) {
 	const issue = "https://a.atlassian.net/browse/X-1"
+	const card = "https://trello.com/c/Ab12Cd34/fix-login"
 	tests := []struct {
 		name    string
 		args    []string
@@ -23,14 +24,19 @@ func TestRootCmdRouting(t *testing.T) {
 		{name: "full workflow", args: nil, want: workflowOptions{}, wantRun: true},
 		{name: "full workflow with task file", args: []string{"--file", "cron task.txt"}, want: workflowOptions{TaskFile: "cron task.txt"}, wantRun: true},
 		{name: "full workflow with two task sources", args: []string{"--file", "task.txt", "--jira", issue}, wantErr: true},
+		{name: "full workflow with trello", args: []string{"--trello", card}, want: workflowOptions{TrelloURL: card}, wantRun: true},
+		{name: "trello with local task", args: []string{"--trello", card, "--file", "task.txt"}, wantErr: true},
 		{name: "continue", args: []string{"continue"}, want: workflowOptions{Continue: true}, wantRun: true},
-		{name: "continue with jira", args: []string{"continue", "--jira", issue}, want: workflowOptions{Continue: true, IssueURL: issue}, wantRun: true},
+		{name: "continue with jira", args: []string{"continue", "--jira", issue}, want: workflowOptions{Continue: true, JiraURL: issue}, wantRun: true},
+		{name: "continue with trello", args: []string{"continue", "--trello", card}, want: workflowOptions{Continue: true, TrelloURL: card}, wantRun: true},
+		{name: "trello with jira", args: []string{"continue", "--trello", card, "--jira", issue}, wantErr: true},
 		{name: "continue removed branch flag", args: []string{"continue", "--branch", " "}, wantErr: true},
 		{name: "long config", args: []string{"--config", "x.json"}, want: workflowOptions{ConfigPath: "x.json"}, wantRun: true},
 		{name: "short config", args: []string{"-c", "x.json"}, want: workflowOptions{ConfigPath: "x.json"}, wantRun: true},
 		{name: "continue with config", args: []string{"continue", "-c", "x.json"}, want: workflowOptions{Continue: true, ConfigPath: "x.json"}, wantRun: true},
 		{name: "empty config", args: []string{"--config", " "}, wantErr: true},
 		{name: "empty jira", args: []string{"--jira", ""}, wantErr: true},
+		{name: "blank trello", args: []string{"--trello", " "}, wantErr: true},
 		{name: "unknown command", args: []string{"extra"}, wantErr: true},
 		{name: "removed review command", args: []string{"review"}, wantErr: true},
 		{name: "help", args: []string{"--help"}},
@@ -83,7 +89,7 @@ func TestImageFlagRouting(t *testing.T) {
 					called := false
 					cmd := newRootCmd(func(opts workflowOptions) error {
 						called = true
-						require.Equal(t, issue, opts.IssueURL)
+						require.Equal(t, issue, opts.JiraURL)
 						require.Equal(t, mode == "continue", opts.Continue)
 						return nil
 					})

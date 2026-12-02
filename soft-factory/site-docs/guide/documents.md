@@ -38,4 +38,4 @@ To load individual Google Docs without loading their folders, use `files`:
 Replace the example URL with your document's full Google Docs URL.
 You can configure `folders` only, `files` only, or both in the same `googleDrive` block. At least one array must contain an entry. Individual documents can be in different folders, provided the service account has access to them. Invalid URLs fail when configuration loads; inaccessible documents or export errors stop the workflow during context loading.
 
-See [Google Drive setup](google-drive.md) for instructions.
+See [Google Drive setup](providers-setup/google-drive.md) for instructions.

@@ -25,8 +25,11 @@ func detachedArgs(opts workflowOptions) []string {
 	if opts.ConfigPath != "" {
 		args = append(args, "--config="+opts.ConfigPath)
 	}
-	if opts.IssueURL != "" {
-		args = append(args, "--jira="+opts.IssueURL)
+	if opts.JiraURL != "" {
+		args = append(args, "--jira="+opts.JiraURL)
+	}
+	if opts.TrelloURL != "" {
+		args = append(args, "--trello="+opts.TrelloURL)
 	}
 	if opts.TaskFile != "" {
 		args = append(args, "--file="+opts.TaskFile)

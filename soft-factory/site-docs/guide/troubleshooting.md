@@ -35,12 +35,18 @@ custom skill for a stage due to run stops the workflow before agent execution.
 Use a service-account key named `service_account.json` in the project folder.
 Share the document or its folder with the account's `client_email` and enable
 the Drive API. Folder names must identify a single accessible folder.
-See [Google Drive setup](google-drive.md).
+See [Google Drive setup](providers-setup/google-drive.md).
 
 ## Jira credentials or issue access fail
 
 Set `JIRA_EMAIL` and `JIRA_API_TOKEN` in the environment or local `.env`.
-Check the [issue URL](jira.md) and that the account can read the issue.
+Check the [issue URL](providers-setup/jira.md) and that the account can read the issue.
+
+## Trello credentials or card access fail
+
+Check `TRELLO_API_KEY` and `TRELLO_API_TOKEN` in your environment or local `.env`.
+Use a valid read-only token issued for that key by an account that can open the card.
+See the [Trello setup guide](providers-setup/trello.md#trello-setup).
 
 ## A review reports BLOCKED or UNRESOLVED
 
@@ -53,9 +59,10 @@ A successful command exit does not guarantee every finding was resolved.
 Inspect the stage log and `summary.log` in the printed execution-log directory.
 Set `resume.branch` to that run's branch, then use
 `software-factory resume <path>` with the invocation directory to recover from
-the last saved stage. Keep the task in `run.filePrompt`, or pass `--jira` again
-for a Jira task. Recovery needs the original summary, stage status, and any
-earlier review evidence needed for risk classification.
+the last saved stage. Keep local tasks in `run.filePrompt`. Pass the original
+URL again with `--jira` or `--trello` for remote tasks. Recovery needs the
+original summary, stage status, and any earlier review evidence needed for
+risk classification.
 
 If those files are unavailable, use `software-factory continue` to run
 implementation and subsequent enabled stages in a new invocation.

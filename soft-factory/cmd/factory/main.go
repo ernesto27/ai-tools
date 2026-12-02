@@ -21,9 +21,11 @@ import (
 	"soft-factory/internal/config"
 	"soft-factory/internal/executionlog"
 	"soft-factory/internal/github"
-	"soft-factory/internal/jira"
 	"soft-factory/internal/sandbox"
 	"soft-factory/internal/taskcontext"
+	"soft-factory/internal/tasksource"
+	"soft-factory/internal/tasksource/jira"
+	"soft-factory/internal/tasksource/trello"
 )
 
 // version is set to the release tag when building a release binary.
@@ -48,7 +50,8 @@ func main() {
 
 // workflowOptions holds the parsed command-line inputs for one workflow run.
 type workflowOptions struct {
-	IssueURL   string
+	JiraURL    string
+	TrelloURL  string
 	TaskFile   string
 	Images     []string
 	ConfigPath string
@@ -166,11 +169,13 @@ func runWorkflow(opts workflowOptions) error {
 
 	workflowErr := func() error {
 		var taskOverride string
-		if opts.IssueURL != "" {
-			taskOverride, err = loadJiraTask(ctx, opts.IssueURL)
+		source, sourceURL := selectTaskSource(opts)
+		if source != nil {
+			task, err := source.LoadTask(ctx, sourceURL)
 			if err != nil {
 				return err
 			}
+			taskOverride = task
 		}
 
 		documents, err := taskcontext.Build(ctx, cfg, filepath.Dir(factoryConfigFile))
@@ -404,16 +409,15 @@ func loadEnvironment() error {
 	return nil
 }
 
-func loadJiraTask(ctx context.Context, issueURL string) (string, error) {
-	client, err := jira.New(os.Getenv("JIRA_EMAIL"), os.Getenv("JIRA_API_TOKEN"), nil)
-	if err != nil {
-		return "", err
+func selectTaskSource(opts workflowOptions) (tasksource.Source, string) {
+	if opts.JiraURL != "" {
+		return jira.NewSource(os.Getenv(config.JiraEmailEnv), os.Getenv(config.JiraAPITokenEnv)), opts.JiraURL
 	}
-	issue, err := client.GetIssue(ctx, issueURL)
-	if err != nil {
-		return "", err
+	if opts.TrelloURL != "" {
+		source := trello.NewSource(os.Getenv(config.TrelloAPIKeyEnv), os.Getenv(config.TrelloAPITokenEnv))
+		return source, opts.TrelloURL
 	}
-	return issue.Task(), nil
+	return nil, ""
 }
 
 func installAgentSandbox(ctx context.Context) error {

@@ -47,10 +47,12 @@ original task. To list available worktrees:
 agent-sandbox worktree-list
 ```
 
-Keep the task in `run.filePrompt`. For a Jira task, pass `--jira` again:
+Keep local tasks in `run.filePrompt`. For a [Jira issue](providers-setup/jira.md)
+or [Trello card](providers-setup/trello.md), pass the original URL again with its flag.
 
 ```bash
 software-factory continue --jira 'https://your-company.atlassian.net/browse/ENG-123'
+software-factory continue --trello 'https://trello.com/c/Ab12Cd34/fix-login'
 ```
 
 ## Resume a failed or interrupted run
@@ -63,8 +65,12 @@ software-factory resume "/path/to/run-folder"
 
 Run this from the original project folder. Set `resume.branch` (or the shared
 `branch`) to that run's sandbox branch. Recovery reads your current
-configuration, supporting documents, and task from `run.filePrompt`.
-For Jira tasks, pass `--jira` again.
+configuration and supporting documents. Local tasks come from `run.filePrompt`.
+For remote tasks, pass the original URL again with `--jira` or `--trello`.
+
+```bash
+software-factory resume '/path/to/run-folder' --trello 'https://trello.com/c/Ab12Cd34/fix-login'
+```
 
 Recovery starts from the last saved stage:
 

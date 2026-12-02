@@ -32,8 +32,11 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 				if strings.TrimSpace(taskFile) == "" {
 					return fmt.Errorf("--file requires a non-empty file path")
 				}
-				if opts.IssueURL != "" {
+				if opts.JiraURL != "" {
 					return fmt.Errorf("--file and --jira are mutually exclusive")
+				}
+				if opts.TrelloURL != "" {
+					return fmt.Errorf("--file and --trello are mutually exclusive")
 				}
 				opts.TaskFile = taskFile
 			}
@@ -45,6 +48,7 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.Flags().StringVar(&taskFile, "file", "", "Task prompt file to use instead of agentSandbox.run.filePrompt")
 	root.PersistentFlags().String("jira", "", "Jira Cloud issue URL to use instead of agentSandbox.run.filePrompt")
+	root.PersistentFlags().String("trello", "", "Trello card URL to use instead of agentSandbox.run.filePrompt")
 	addConfigFlag(root)
 	addDetachFlag(root)
 	addImageFlag(root, &images)
@@ -104,9 +108,19 @@ func optionsFrom(cmd *cobra.Command) (workflowOptions, error) {
 	if flags.Changed("jira") && strings.TrimSpace(issueURL) == "" {
 		return workflowOptions{}, fmt.Errorf("--jira requires a non-empty issue URL")
 	}
+	trelloURL, err := flags.GetString("trello")
+	if err != nil {
+		return workflowOptions{}, err
+	}
+	if flags.Changed("trello") && strings.TrimSpace(trelloURL) == "" {
+		return workflowOptions{}, fmt.Errorf("--trello requires a non-empty card URL")
+	}
+	if issueURL != "" && trelloURL != "" {
+		return workflowOptions{}, fmt.Errorf("--jira and --trello are mutually exclusive")
+	}
 	configPath, err := configPathFrom(cmd)
 	if err != nil {
 		return workflowOptions{}, err
 	}
-	return workflowOptions{IssueURL: issueURL, ConfigPath: configPath}, nil
+	return workflowOptions{JiraURL: issueURL, TrelloURL: trelloURL, ConfigPath: configPath}, nil
 }

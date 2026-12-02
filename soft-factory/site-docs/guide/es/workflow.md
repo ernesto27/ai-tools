@@ -48,10 +48,12 @@ rama de tu tarea original. Para listar los worktrees disponibles:
 agent-sandbox worktree-list
 ```
 
-Conserva la tarea en `run.filePrompt`. Para una tarea de Jira, vuelve a pasar `--jira`:
+Conserva las tareas locales en `run.filePrompt`. Para una [incidencia de Jira](providers-setup/jira.md)
+o una [tarjeta de Trello](providers-setup/trello.md), vuelve a pasar la URL original con su opción.
 
 ```bash
 software-factory continue --jira 'https://your-company.atlassian.net/browse/ENG-123'
+software-factory continue --trello 'https://trello.com/c/Ab12Cd34/fix-login'
 ```
 
 ## Recupera una ejecución fallida o interrumpida {#resume-a-failed-or-interrupted-run}
@@ -64,8 +66,13 @@ software-factory resume "/path/to/run-folder"
 
 Ejecuta este comando desde la carpeta original del proyecto. Configura
 `resume.branch` (o la `branch` compartida) con la rama del sandbox de esa
-invocación. La recuperación lee la configuración y los documentos actuales y
-la tarea de `run.filePrompt`. Para tareas de Jira, vuelve a pasar `--jira`.
+invocación. La recuperación lee la configuración y los documentos actuales.
+Las tareas locales provienen de `run.filePrompt`. Para las tareas remotas,
+vuelve a pasar la URL original con `--jira` o `--trello`.
+
+```bash
+software-factory resume '/path/to/run-folder' --trello 'https://trello.com/c/Ab12Cd34/fix-login'
+```
 
 La recuperación comienza desde la última etapa guardada:
 

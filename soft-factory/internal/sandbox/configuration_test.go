@@ -386,6 +386,9 @@ func TestSandboxRoutesAPIKeysAcrossStages(t *testing.T) {
 	const claudeKey = "fixture-claude key=2"
 	t.Setenv(codexAPIKeyEnv, codexKey)
 	t.Setenv(claudeAPIKeyEnv, claudeKey)
+	t.Setenv(config.JiraAPITokenEnv, "fixture-jira-token")
+	t.Setenv(config.TrelloAPIKeyEnv, "fixture-trello-key")
+	t.Setenv(config.TrelloAPITokenEnv, "fixture-trello-token")
 
 	cfg := decodeConfig(t, `{"agent":"codex","run":{"filePrompt":["task.txt"]},"resume":{"agent":"codex"}}`)
 	cfg.Stages.CodeReview.Agent = "claude"

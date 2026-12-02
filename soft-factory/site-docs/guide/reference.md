@@ -17,7 +17,8 @@ Run workflow commands from your project directory.
 
 | Flag | Purpose |
 | --- | --- |
-| `--jira URL` | Use a Jira Cloud issue instead of the local task; available for workflow commands. |
+| `--jira URL` | Use a [Jira Cloud issue](providers-setup/jira.md) as the workflow task. |
+| `--trello URL` | Use a Trello card's title and description as the task for the default workflow, `continue`, or `resume`. |
 | `--file PATH` | Run the default workflow with one local prompt file and a new branch. |
 | `--image PATH` | Append an image for implementation only; repeat for the default workflow or `continue`. |
 | `--detach` | Start the default workflow, `continue`, or `resume` in the background on Linux or macOS. |
@@ -30,10 +31,19 @@ in the default workflow or `agentSandbox.resume.image` in `continue`, in the
 order given. They apply only to the current invocation and are not sent to later
 stages. Relative paths resolve from the project root, even with `--config`.
 Quote filenames with spaces. Commas are part of the filename, not separators.
-Empty or whitespace-only paths are rejected. You can combine `--image` with `--jira`.
+Empty or whitespace-only paths are rejected. You can combine `--image` with `--jira` or `--trello`.
 
 ```bash
 software-factory continue --image 'screenshots/before, desktop.png' --image screenshots/after.png
+```
+
+For Trello, set `TRELLO_API_KEY` and `TRELLO_API_TOKEN` in the environment or
+project-root `.env`. Use a read-only token from an account that can open the
+card. See the [Trello setup guide](providers-setup/trello.md) for steps to create
+the key and token. Choose one task source per run when using `--trello`, `--jira`, or `--file`.
+
+```bash
+software-factory --trello 'https://trello.com/c/Ab12Cd34/fix-login'
 ```
 
 By default, Soft Factory reads `software-factory.json` from the project root,

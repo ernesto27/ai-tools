@@ -48,4 +48,4 @@ acceso a ellos. Las URL no válidas fallan al cargar la configuración; los
 documentos inaccesibles o los errores de exportación detienen el flujo al cargar
 el contexto.
 
-Consulta la [configuración de Google Drive](google-drive.md).
+Consulta la [configuración de Google Drive](providers-setup/google-drive.md).

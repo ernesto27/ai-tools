@@ -13,6 +13,7 @@ import (
 )
 
 func TestResumeStartingStage(t *testing.T) {
+	const card = "https://trello.com/c/Ab12Cd34/fix-login"
 	for _, tc := range []struct {
 		status string
 		want   config.Stage
@@ -30,9 +31,10 @@ func TestResumeStartingStage(t *testing.T) {
 				assert.Equal(t, tc.want, opts.StartStage)
 				assert.Equal(t, path, opts.ResumePath)
 				assert.True(t, opts.Continue)
+				assert.Equal(t, card, opts.TrelloURL)
 				return nil
 			})
-			cmd.SetArgs([]string{"resume", path})
+			cmd.SetArgs([]string{"resume", path, "--trello", card})
 			require.NoError(t, cmd.Execute())
 			require.True(t, called)
 		})

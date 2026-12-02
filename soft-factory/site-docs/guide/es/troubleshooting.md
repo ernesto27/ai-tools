@@ -36,12 +36,18 @@ de iniciar el agente.
 Usa una clave de cuenta de servicio llamada `service_account.json` en la
 carpeta del proyecto. Comparte el documento o su carpeta con el `client_email`
 de la cuenta y habilita la API de Drive. Los nombres deben identificar una
-única carpeta accesible. Consulta la [configuración de Google Drive](google-drive.md).
+única carpeta accesible. Consulta la [configuración de Google Drive](providers-setup/google-drive.md).
 
 ## Fallan las credenciales de Jira o el acceso a la incidencia
 
 Define `JIRA_EMAIL` y `JIRA_API_TOKEN` en el entorno o en el `.env` local.
-Comprueba la [URL de la incidencia](jira.md) y que la cuenta pueda leerla.
+Comprueba la [URL de la incidencia](providers-setup/jira.md) y que la cuenta pueda leerla.
+
+## Fallan las credenciales de Trello o el acceso a la tarjeta
+
+Comprueba `TRELLO_API_KEY` y `TRELLO_API_TOKEN` en el entorno o en el `.env` local.
+Usa un token de solo lectura válido, emitido para esa clave por una cuenta que
+pueda abrir la tarjeta. Consulta la [configuración de Trello](providers-setup/trello.md#trello-setup).
 
 ## Una revisión informa BLOCKED o UNRESOLVED
 
@@ -55,9 +61,10 @@ hayan resuelto todos los hallazgos.
 Inspecciona el registro de la etapa y `summary.log` en el directorio de registros
 indicado. Establece `resume.branch` con la rama de esa ejecución y usa
 `software-factory resume <path>` con el directorio de la invocación para
-recuperar desde la última etapa guardada. Conserva la tarea en `run.filePrompt`
-o vuelve a pasar `--jira` para una tarea de Jira. La recuperación necesita el
-resumen original, el estado de las etapas y la evidencia previa de revisión
+recuperar desde la última etapa guardada. Conserva las tareas locales en
+`run.filePrompt`. Para las tareas remotas, vuelve a pasar la URL original con
+`--jira` o `--trello`. La recuperación necesita el resumen original, el estado
+de las etapas y la evidencia previa de revisión
 necesaria para clasificar el riesgo.
 
 Si no dispones de esos archivos, usa `software-factory continue` para ejecutar

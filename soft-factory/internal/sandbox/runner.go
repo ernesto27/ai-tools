@@ -438,7 +438,13 @@ func execute(options ExecuteOptions) (string, error) {
 	cmd := exec.CommandContext(ctx, "agent-sandbox", childArgs...)
 	cmd.Env = slices.DeleteFunc(cmd.Environ(), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
-		return name == codexAPIKeyEnv || name == claudeAPIKeyEnv
+		switch name {
+		case codexAPIKeyEnv, claudeAPIKeyEnv, config.JiraAPITokenEnv,
+			config.TrelloAPIKeyEnv, config.TrelloAPITokenEnv:
+			return true
+		default:
+			return false
+		}
 	})
 	// Let the sandbox stop its container on interruption before forcing exit.
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }

@@ -4,7 +4,7 @@
 
 Soft Factory is a command-line tool that uses `agent-sandbox` to implement a task, review the changes, apply corrections, assess the final risk, and explain the final changes.
 
-You can provide a task from a local file or a Jira issue, and include supporting documents from local files or Google Drive.
+You can provide a task from a local file, a Jira issue, or a Trello card. Supporting documents can come from local files or Google Drive.
 
 ## Configuration
 
@@ -161,8 +161,8 @@ the reports from reviews that ran in the current invocation and states when
 review evidence is missing. Disabling `implementation` does not change branch
 selection: the default workflow still uses `run.branch`, so that sandbox
 worktree must already exist, and the final walkthrough still runs unless
-`reviewChanges` is also disabled. Existing environment, branch, Jira, and
-document checks still run when every stage is disabled; the command then
+`reviewChanges` is also disabled. Environment, branch, remote task, and
+document checks still run when every stage is disabled. The command then
 succeeds without starting an agent.
 
 ### Sandbox settings transport
@@ -183,8 +183,9 @@ Agent Sandbox's process arguments while the stage is running.
 `agentSandbox` is required. If it is `null` or `{}`, Factory supplies no sandbox
 settings and Agent Sandbox applies defaults and command requirements. A missing
 local task path may still cause a contextual Factory file-read error. The
-original local task always comes from `agentSandbox.run.filePrompt`, including
-continuation and recovery, unless `--jira` supplies it.
+local task comes from `agentSandbox.run.filePrompt`, including on `continue`
+and `resume`. For a remote task, pass the original URL with `--jira` or
+`--trello` again.
 
 ### `agentSandbox`: agent and task
 
@@ -224,7 +225,7 @@ Example for a local task:
 
 Choose a new branch name for each new task. For `continue`, use an existing sandbox branch in `resume.branch`; list available branches with `agent-sandbox worktree-list`.
 
-Example for a Jira task, where `--jira` supplies the task instead of a local file:
+Example configuration for a remote task supplied by `--jira` or `--trello`.
 
 ```json
 {
@@ -269,7 +270,7 @@ Common settings in either section:
 | `file` | Read-only file mounts; a section list replaces the shared list, including an empty list. |
 | `effort` | Optional effort setting, validated by Agent Sandbox. |
 | `image` | Optional list of image paths to attach for agents that support them. |
-| `query` | Inline prompt supported by `agent-sandbox`. For Soft Factory, use `run.filePrompt` or `--jira` to keep the original task available to every stage. |
+| `query` | Inline prompt supported by `agent-sandbox`. For Soft Factory, use `run.filePrompt`, `--jira`, or `--trello` to supply the task to every stage. |
 
 `run.filePrompt` accepts an array, even for one file: `["task.txt"]`.
 For multiple files, use `["task.txt", "constraints.md"]`. Contents are joined
@@ -277,12 +278,12 @@ in order with two newline characters between files, preserving whitespace
 and repeated paths. Change older string values to arrays; strings are no
 longer supported. A missing or empty list cannot supply a local task, and
 an unreadable file stops the stage with its path and array index.
-`--jira` supplies the task instead of reading these files.
+`--jira` and `--trello` supply the task in place of these files.
 
 Set `run.reviewers` to a list of GitHub usernames to request when implementation
 creates a new PR with `pr: true`.
 
-Soft Factory supplies generated prompts for reviews and for tasks with supporting context or Jira input. Do not set a separate review prompt in `resume`.
+Soft Factory generates prompts for reviews and for tasks with supporting context or input from Jira or Trello. Use the same task source for `resume`.
 
 ## Requirements
 
@@ -374,7 +375,7 @@ Each review stage allows up to three rounds. Reviews require reviewer and fixer 
 
 ```mermaid
 flowchart TD
-    Task[Local task file or Jira issue] --> Context[Add local documents and Google Docs]
+    Task[Local file, Jira issue, or Trello card] --> Context[Add local documents and Google Docs]
     Context --> Mode{Command}
     Mode -->|Default| Implement[Implement task in sandbox worktree]
     Implement --> Code
@@ -396,7 +397,15 @@ go run ./cmd/factory --jira 'https://your-company.atlassian.net/browse/ENG-123'
 
 The issue summary and description replace the local task for every stage. Comments and attachments are not included. Supporting documents still apply, and `software-factory.json` is still required.
 
-See [Jira setup](JIRA_SETUP.md) for supported credentials and configuration.
+See the [Jira setup guide](site-docs/guide/providers-setup/jira.md) for credentials and configuration.
+
+## Use a Trello task
+
+Set `TRELLO_API_KEY` and `TRELLO_API_TOKEN` in the environment or project-root `.env`. The card title and description become the workflow task. See the [Trello setup guide](site-docs/guide/providers-setup/trello.md) for API key and read-only token instructions.
+
+```bash
+go run ./cmd/factory --trello 'https://trello.com/c/Ab12Cd34/fix-login'
+```
 
 ## Add supporting documents
 

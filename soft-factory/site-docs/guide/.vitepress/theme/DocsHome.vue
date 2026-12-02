@@ -14,7 +14,7 @@ const copyFailed = ref(false)
 const stages = computed(() => [
   { title: t('Run'), command: 'software-factory', heading: t('Take a task through the complete workflow.'), detail: t('Reads your configured task and supporting documents, implements in a sandbox worktree, then runs code review, security review, risk classification, and a final walkthrough.'), link: '/first-run', label: t('Follow your first run') },
   { title: t('Inspect'), command: 'agent-sandbox worktree-list', heading: t('Read the reports and inspect the changes.'), detail: t('Find your sandbox worktree to inspect the diff. Read the risk classification and final walkthrough in the invocation logs printed by Soft Factory, including any remaining findings or verification gaps.'), link: '/reports', label: t('Understand reports and logs') },
-  { title: t('Continue'), command: 'software-factory continue', heading: t('Keep working in the existing sandbox branch.'), detail: t('Runs implementation and the enabled review stages again using resume.branch. Keep the original task in run.filePrompt, or supply --jira again for a Jira task.'), link: '/workflow', label: t('Continue an existing task') }
+  { title: t('Continue'), command: 'software-factory continue', heading: t('Keep working in the existing sandbox branch.'), detail: t('Runs implementation and the enabled review stages again using resume.branch. Keep local tasks in run.filePrompt. For a remote task, pass --jira or --trello again with its URL.'), link: '/workflow', label: t('Continue an existing task') }
 ])
 const stage = computed(() => stages.value[selected.value])
 function selectStage(index) { selected.value = index; copied.value = false; copyFailed.value = false }
@@ -31,8 +31,9 @@ const chapters = computed(() => [
     { text: t('Configuration'), path: '/configuration' },
     { text: t('Workflow'), path: '/workflow' },
     { text: t('Supporting documents'), path: '/documents' },
-    { text: t('Jira tasks'), path: '/jira' },
-    { text: t('Google Drive setup'), path: '/google-drive' }
+    { text: t('Jira tasks'), path: '/providers-setup/jira' },
+    { text: t('Trello tasks'), path: '/providers-setup/trello' },
+    { text: t('Google Drive setup'), path: '/providers-setup/google-drive' }
   ] },
   { number: '03', title: t('Understand the result'), description: t('Read reports, find a command, or resolve a failed run.'), links: [
     { text: t('Reports and logs'), path: '/reports' },

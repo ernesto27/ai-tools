@@ -17,9 +17,12 @@ const spanishTheme = {
       { text: 'Configuración', link: '/es/configuration' },
       { text: 'Flujo de trabajo y continuación', link: '/es/workflow' },
       { text: 'Documentos contexto', link: '/es/documents' },
-      { text: 'Tareas de Jira', link: '/es/jira' },
-      { text: 'Configuración de Google Drive', link: '/es/google-drive' },
       { text: 'Informes y registros de ejecución', link: '/es/reports' }
+    ] },
+    { text: 'Configuración de proveedores', items: [
+      { text: 'Google Drive', link: '/es/providers-setup/google-drive' },
+      { text: 'Jira', link: '/es/providers-setup/jira' },
+      { text: 'Trello', link: '/es/providers-setup/trello' }
     ] },
     { text: 'Referencia', items: [
       { text: 'Comandos y opciones', link: '/es/reference' },
@@ -75,9 +78,12 @@ export default defineConfig({
         { text: 'Configuration', link: '/configuration' },
         { text: 'Workflow and continuing work', link: '/workflow' },
         { text: 'Supporting documents', link: '/documents' },
-        { text: 'Jira tasks', link: '/jira' },
-        { text: 'Google Drive setup', link: '/google-drive' },
         { text: 'Reports and execution logs', link: '/reports' }
+      ] },
+      { text: 'Provider setup', items: [
+        { text: 'Google Drive', link: '/providers-setup/google-drive' },
+        { text: 'Jira', link: '/providers-setup/jira' },
+        { text: 'Trello', link: '/providers-setup/trello' }
       ] },
       { text: 'Reference', items: [
         { text: 'Commands and flags', link: '/reference' },

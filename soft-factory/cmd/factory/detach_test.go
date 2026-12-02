@@ -19,10 +19,12 @@ func TestDetachedArgs(t *testing.T) {
 	}{
 		{"start", workflowOptions{ConfigPath: "x y.json", TaskFile: "task file.txt", Images: []string{"a,b.png", "--detach"}},
 			[]string{"--config=x y.json", "--file=task file.txt", "--image=a,b.png", "--image=--detach"}},
-		{"continue", workflowOptions{Continue: true, IssueURL: "https://example.test/browse/TEST-1"},
+		{"continue", workflowOptions{Continue: true, JiraURL: "https://example.test/browse/TEST-1"},
 			[]string{"continue", "--jira=https://example.test/browse/TEST-1"}},
 		{"resume", workflowOptions{Continue: true, ResumePath: "/tmp/old run"},
 			[]string{"resume", "/tmp/old run"}},
+		{"resume with trello", workflowOptions{Continue: true, ResumePath: "/tmp/old run", TrelloURL: "https://trello.com/c/Ab12Cd34/fix-login"},
+			[]string{"resume", "/tmp/old run", "--trello=https://trello.com/c/Ab12Cd34/fix-login"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := detachedArgs(tt.opts); !reflect.DeepEqual(got, tt.want) {

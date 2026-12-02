@@ -8,6 +8,7 @@ mod factory_profiles;
 mod factory_run;
 mod git;
 mod stage_log;
+mod trello_credentials;
 
 use agent_sandbox_run::{AgentSandboxRun, Requirement, Worktree, WorktreeDeleteError};
 use desktop_updates::{DesktopUpdates, check_desktop_update, install_desktop_update};
@@ -15,10 +16,11 @@ use docker::{Docker, Image};
 use factory_config::FactoryConfigFile;
 use factory_process::{RunOutcome, RunProcesses};
 use factory_profiles::{ProfileLaunch, ProfileStore, ProfileSummary};
-use factory_run::{FactoryRun, FactoryRunMode, ScheduledConfig, ScheduledTask};
+use factory_run::{FactoryRun, FactoryRunMode, FactoryTaskSource, ScheduledConfig, ScheduledTask};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
+use trello_credentials::{INVALID_PAIR_ERROR, TrelloCredentials};
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -156,6 +158,42 @@ async fn update_factory_config(path: String, config: serde_json::Value) -> Resul
     tauri::async_runtime::spawn_blocking(move || FactoryConfigFile::new(&path).update(&config))
         .await
         .map_err(|error| format!("Could not save configuration: {error}"))?
+}
+
+fn trello_credentials_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|directory| directory.join("trello-credentials.json"))
+        .map_err(|_| "Could not locate desktop app data.".into())
+}
+
+#[tauri::command]
+async fn get_trello_credentials_status(app: tauri::AppHandle) -> Result<bool, String> {
+    let path = trello_credentials_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        TrelloCredentials::load(&path).map(|pair| pair.is_some())
+    })
+    .await
+    .map_err(|_| "Could not read saved Trello credentials.".to_string())?
+}
+
+#[tauri::command]
+async fn save_trello_credentials(
+    app: tauri::AppHandle,
+    credentials: serde_json::Value,
+) -> Result<bool, String> {
+    let path = trello_credentials_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || match credentials {
+        serde_json::Value::Null => TrelloCredentials::clear(&path).map(|()| false),
+        value => {
+            // Deserialization errors can contain the submitted value.
+            let pair: TrelloCredentials =
+                serde_json::from_value(value).map_err(|_| INVALID_PAIR_ERROR)?;
+            pair.save(&path).map(|()| true)
+        }
+    })
+    .await
+    .map_err(|_| "Could not save Trello credentials.".to_string())?
 }
 
 fn repo_profiles(app: &tauri::AppHandle, path: &str) -> Result<ProfileStore, String> {
@@ -373,6 +411,7 @@ async fn start_tracked_factory_run(
     run_id: String,
     path: String,
     jira_url: Option<String>,
+    trello_url: Option<String>,
     mode: FactoryRunMode,
     image_paths: Option<Vec<String>>,
     profile: Option<FactoryLaunchProfile>,
@@ -386,11 +425,38 @@ async fn start_tracked_factory_run(
             &run_id.clone(),
             || prepare_factory_profile(&app, &path, profile),
             |config_path| {
+                let jira = jira_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|url| !url.is_empty());
+                let trello = trello_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|url| !url.is_empty());
+                if jira.is_some() && trello.is_some() {
+                    return Err("Choose one task source.".into());
+                }
+                let credentials = if trello.is_some() {
+                    Some(
+                        TrelloCredentials::load(&trello_credentials_path(&app)?)?.ok_or(
+                            "Save your Trello API key and token in Settings before launching.",
+                        )?,
+                    )
+                } else {
+                    None
+                };
+                let source = match (jira, trello, credentials.as_ref()) {
+                    (Some(url), _, _) => Some(FactoryTaskSource::Jira(url)),
+                    (_, Some(url), Some(credentials)) => {
+                        Some(FactoryTaskSource::Trello { url, credentials })
+                    }
+                    _ => None,
+                };
                 workflow.start_tracked(
                     &processes,
                     run_id,
                     mode,
-                    jira_url.as_deref(),
+                    source,
                     image_paths.as_deref().unwrap_or_default(),
                     config_path,
                 )
@@ -672,6 +738,8 @@ pub fn run() {
             create_factory_config,
             load_factory_config,
             update_factory_config,
+            get_trello_credentials_status,
+            save_trello_credentials,
             list_factory_profiles,
             load_factory_profile,
             create_factory_profile,

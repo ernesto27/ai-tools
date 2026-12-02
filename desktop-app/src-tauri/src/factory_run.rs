@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::factory_process::{RunOutcome, RunProcesses};
+use crate::trello_credentials::TrelloCredentials;
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +34,14 @@ pub enum ScheduledConfig<'a> {
     Profile(&'a Path),
 }
 
+pub enum FactoryTaskSource<'a> {
+    Jira(&'a str),
+    Trello {
+        url: &'a str,
+        credentials: &'a TrelloCredentials,
+    },
+}
+
 impl FactoryRun {
     pub fn new(repository: impl Into<PathBuf>) -> Self {
         Self {
@@ -45,20 +54,20 @@ impl FactoryRun {
         processes: &RunProcesses,
         run_id: String,
         mode: FactoryRunMode,
-        jira_url: Option<&str>,
+        source: Option<FactoryTaskSource<'_>>,
         image_paths: &[String],
         config_path: Option<&Path>,
     ) -> Result<RunOutcome, String> {
         processes.run(
             run_id,
-            self.tracked_command(mode, jira_url, image_paths, config_path),
+            self.tracked_command(mode, source, image_paths, config_path),
         )
     }
 
     fn tracked_command(
         &self,
         mode: FactoryRunMode,
-        jira_url: Option<&str>,
+        source: Option<FactoryTaskSource<'_>>,
         image_paths: &[String],
         config_path: Option<&Path>,
     ) -> Command {
@@ -67,7 +76,14 @@ impl FactoryRun {
             command.arg("continue");
         }
         Self::add_config_path(&mut command, config_path);
-        Self::add_jira(&mut command, jira_url);
+        match source {
+            Some(FactoryTaskSource::Jira(url)) => Self::add_jira(&mut command, Some(url)),
+            Some(FactoryTaskSource::Trello { url, credentials }) => {
+                command.arg("--trello").arg(url);
+                credentials.apply_to(&mut command);
+            }
+            None => {}
+        }
         for path in image_paths {
             command.arg("--image").arg(path);
         }
@@ -318,8 +334,12 @@ mod tests {
             ]
         );
 
-        let continuing =
-            factory.tracked_command(FactoryRunMode::Continue, Some(jira_url), &images, None);
+        let continuing = factory.tracked_command(
+            FactoryRunMode::Continue,
+            Some(FactoryTaskSource::Jira(jira_url)),
+            &images,
+            None,
+        );
         assert_eq!(
             continuing.get_args().collect::<Vec<_>>(),
             [
@@ -342,6 +362,45 @@ mod tests {
             continue_without_images.get_args().collect::<Vec<_>>(),
             ["continue"]
         );
+    }
+
+    #[test]
+    fn applies_trello_url_and_credentials_only_to_the_trello_command() {
+        let directory = tempfile::tempdir().unwrap();
+        let factory = FactoryRun::new(directory.path());
+        let pair: TrelloCredentials =
+            serde_json::from_str(r#"{"apiKey":"fake-key","token":"fake-token"}"#).unwrap();
+        let url = "https://trello.com/c/Ab12Cd34";
+        for (mode, prefix) in [
+            (FactoryRunMode::Run, &[][..]),
+            (FactoryRunMode::Continue, &["continue"][..]),
+        ] {
+            let command = factory.tracked_command(
+                mode,
+                Some(FactoryTaskSource::Trello {
+                    url,
+                    credentials: &pair,
+                }),
+                &[],
+                None,
+            );
+            assert_eq!(
+                command.get_args().collect::<Vec<_>>(),
+                [prefix, &["--trello", url]].concat()
+            );
+            assert_eq!(
+                command.get_envs().collect::<Vec<_>>(),
+                [
+                    (OsStr::new("TRELLO_API_KEY"), Some(OsStr::new("fake-key"))),
+                    (
+                        OsStr::new("TRELLO_API_TOKEN"),
+                        Some(OsStr::new("fake-token"))
+                    ),
+                ]
+            );
+        }
+        let local = factory.tracked_command(FactoryRunMode::Run, None, &[], None);
+        assert_eq!(local.get_envs().count(), 0);
     }
 
     #[test]

@@ -3,6 +3,7 @@ import { Field, Select, Title, TextButton } from "../components/ui";
 import { setLanguage, type Language } from "../i18n";
 
 import { ThemeToggle } from "../components/ThemeToggle";
+import { TrelloSettings } from "../components/TrelloSettings";
 import type { Theme } from "../theme";
 
 interface Props {
@@ -39,6 +40,7 @@ export function Settings({ theme, onToggleTheme, onBack }: Props) {
           </Select>
         </Field>
       </section>
+      <TrelloSettings />
     </div>
   );
 }

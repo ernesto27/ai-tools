@@ -39,6 +39,7 @@ export interface FactoryConfig {
   googleDrive?: { folders?: string[]; files?: string[]; [key: string]: unknown };
   taskFolder?: string;
   jiraUrl?: string;
+  trelloUrl?: string;
   [key: string]: unknown;
 }
 
@@ -85,6 +86,7 @@ export function applyTaskInputs(original: FactoryConfig | null, values: {
   file: string[];
   folder: string;
   jira: string;
+  trello: string;
   branch?: string;
   reviewers?: string;
 }): FactoryConfig {
@@ -99,6 +101,7 @@ export function applyTaskInputs(original: FactoryConfig | null, values: {
 
   setOptionalString(config, "taskFolder", values.folder);
   setOptionalString(config, "jiraUrl", values.jira);
+  setOptionalString(config, "trelloUrl", values.trello);
   setOptionalString(run, "query", values.task);
   const files = values.file.filter((path) => path.trim());
   if (files.length) run.filePrompt = files;
@@ -167,7 +170,7 @@ export function parseFactoryConfig(value: unknown): FactoryConfig {
     }
   }
   checkStringList(value.documents, "documents");
-  checkFields(value, ["taskFolder", "jiraUrl"], "string", "Configuration");
+  checkFields(value, ["taskFolder", "jiraUrl", "trelloUrl"], "string", "Configuration");
   if (value.googleDrive !== undefined) {
     requireObject(value.googleDrive, "googleDrive");
     checkStringList(value.googleDrive.files, "googleDrive.files");

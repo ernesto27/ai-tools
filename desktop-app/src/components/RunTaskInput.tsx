@@ -102,6 +102,7 @@ export interface TaskValues {
   file: TaskFile[];
   folder: string;
   jira: string;
+  trello: string;
 }
 
 function TaskFileInput({ value, onChange, kind = "task" }: {
@@ -195,6 +196,16 @@ function JiraUrlInput({ value, onChange }: TaskInputProps) {
   );
 }
 
+function TrelloUrlInput({ value, onChange }: TaskInputProps) {
+  const { t } = useTranslation();
+  return (
+    <Field label={t("trelloCardUrl")}>
+      <Input type="url" mono large placeholder="https://trello.com/c/Ab12Cd34"
+        value={value} onChange={(event) => onChange(event.target.value)} />
+    </Field>
+  );
+}
+
 export type TaskSource = keyof TaskValues;
 type TextSource = Exclude<TaskSource, "file">;
 type TaskView = TaskSource | "images";
@@ -205,6 +216,7 @@ const VIEW_LABELS: Record<TaskView, string> = {
   folder: "folder",
   images: "runImages",
   jira: "jiraUrl",
+  trello: "trelloUrl",
 };
 
 const viewKeys = Object.keys(VIEW_LABELS) as TaskView[];
@@ -213,6 +225,7 @@ const TEXT_INPUTS = {
   task: TaskTextInput,
   folder: TaskFolderInput,
   jira: JiraUrlInput,
+  trello: TrelloUrlInput,
 } as const;
 
 function TextSourceInput({ source, ...props }: TaskInputProps & { source: TextSource }) {

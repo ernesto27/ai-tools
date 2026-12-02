@@ -48,6 +48,8 @@ export async function runLanguageChecks(browser, fixture, artifacts) {
     await (await visible("#language")).selectByAttribute("value", "es-AR");
     await expectLanguage("es-AR");
     await expectText("main h1", "Configuración");
+    await expectText('main section[aria-labelledby="trello-settings"] [role="status"]',
+      "Faltan las credenciales de Trello.");
     assert.equal(await browser.execute((name) => localStorage.getItem(name), key), "es-AR");
     assert.equal(await browser.execute(() => document.documentElement.dataset.theme), theme);
     await browser.saveScreenshot(join(artifacts, "settings-es-AR.png"));
@@ -88,6 +90,12 @@ export async function runLanguageChecks(browser, fixture, artifacts) {
       await expectText("main h1", "Nueva ejecución");
       await expectText('main [role="tablist"][aria-label="Modo"] [role="tab"][aria-selected="true"]', expectedMode);
       await expectText("#config-preview-h", "Vista previa de software-factory.json");
+      if (expectedMode !== "Reanudar") {
+        await click('//main//button[@role="tab" and normalize-space(.)="URL de Trello"]');
+        await expectText("#task-input-required", "Ingresá una URL para el origen de tarea seleccionado.");
+        await expectText("#trello-launch-status",
+          "Guardá tu clave de API y tu token de Trello en Configuración antes de iniciar.");
+      }
     }
 
     await click(nav("Ejecuciones"));

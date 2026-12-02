@@ -461,12 +461,9 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click(taskTab("Task"));
     const taskInput = await visible('main textarea[placeholder="Describe what you want to implement…"]');
     await taskInput.setValue("Desktop navigation fixture task");
-    await text("#task-input-conflict", "Use task text or task files. Clear one to start.");
-    assert.equal(await startButton.isEnabled(), false);
-    await taskInput.click();
-    await browser.keys(["Control", "a"]);
-    await browser.keys("Backspace");
-    assert.equal(await browser.$("#task-input-conflict").isExisting(), false);
+    const taskPreview = JSON.parse(await (await visible("main pre code")).getText());
+    assert.equal(taskPreview.agentSandbox.run.query, "Desktop navigation fixture task");
+    assert.equal(taskPreview.agentSandbox.run.filePrompt, undefined);
     assert.equal(await startButton.isEnabled(), true);
     await branchInput.click();
     await browser.keys(["Control", "a"]);
@@ -486,7 +483,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     const previewBefore = await (await visible("main pre code")).getText();
     const taskTabs = await browser.$$('main [role="tablist"][aria-label="Task source"] [role="tab"]');
     assert.deepEqual(await Promise.all([...taskTabs].map((tab) => tab.getText())),
-      ["Task", "File", "Folder", "Images", "Jira URL"]);
+      ["Task", "File", "Folder", "Images", "Jira URL", "Trello URL"]);
 
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQCm8CAAGyAQRUxrVQAAAAAElFTkSuQmCC",
@@ -607,6 +604,124 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click('//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="Continue"]');
   });
 
+  await screen("Trello task and saved credentials", async () => {
+    await openRuns();
+    await click(navButton("Continue"));
+    const submit = '//main//button[not(@role) and normalize-space(.)="Continue"]';
+    const context = "main pre code";
+    const url = "https://trello.com/c/Ab12Cd34";
+    const urlField = `main input[placeholder="${url}"]`;
+    const settings = 'main section[aria-labelledby="trello-settings"]';
+    const action = (label) => `//main//button[normalize-space(.)="${label}"]`;
+    const modeTab = (label) => `//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="${label}"]`;
+    const taskField = 'main textarea[placeholder="Describe what you want to implement…"]';
+    const runSubmit = action("Start run");
+
+    await click(taskTab("Task"));
+    await (await visible(taskField)).setValue("Keep this draft");
+    await click(taskTab("Trello URL"));
+    await (await visible(urlField)).setValue(url);
+    await text("#trello-launch-status", "Save your Trello API key and token in Settings before launching.");
+    assert.equal(await (await visible(submit)).isEnabled(), false);
+    const preview = JSON.parse(await (await visible(context)).getText());
+    assert.equal(preview.trelloUrl, url);
+    assert.equal(preview.agentSandbox.run?.query, undefined);
+    assert.equal(preview.agentSandbox.run?.filePrompt, undefined);
+    await click(taskTab("Task"));
+    assert.equal(await (await visible(taskField)).getValue(), "Keep this draft");
+    await click(taskTab("Trello URL"));
+    assert.equal(await (await visible(urlField)).getValue(), url);
+    await click(modeTab("Run"));
+    await (await visible('main input[placeholder="feature/my-task"]')).setValue(branch);
+    assert.equal(await (await visible(urlField)).getValue(), url);
+    assert.equal(await (await visible(runSubmit)).isEnabled(), false);
+    await click(modeTab("Continue"));
+    await click(action("Open Settings"));
+    await text(settings + ' [role="status"]', "Trello credentials are missing.");
+    const fields = await browser.$$(settings + ' input[type="password"]');
+    assert.equal(fields.length, 2);
+    assert.equal(await fields[0].getValue(), "");
+    assert.equal(await fields[1].getValue(), "");
+    await fields[0].setValue("fake-key");
+    assert.equal(await (await visible(action("Save credentials"))).isEnabled(), false);
+    await fields[1].setValue("fake-token");
+    await click(action("Save credentials"));
+    await text(settings + ' [role="status"]', "Trello credentials are saved.");
+    assert.equal(await fields[0].getValue(), "");
+    assert.equal(await fields[1].getValue(), "");
+    await click('[data-testid="settings-back"]');
+    await click(taskTab("Trello URL"));
+    assert.equal(await (await visible(submit)).isEnabled(), false);
+    await (await visible(urlField)).setValue(url);
+    await (await visible(submit)).waitForEnabled({ timeout: 15_000 });
+    await click(taskTab("Jira URL"));
+    assert.equal(await (await visible(submit)).isEnabled(), false);
+    await click(taskTab("Task"));
+    await (await visible(submit)).waitForEnabled({ timeout: 15_000 });
+    const branchOnly = JSON.parse(await (await visible(context)).getText());
+    assert.equal(branchOnly.agentSandbox.resume.branch, branch);
+    assert.equal(branchOnly.agentSandbox.run?.query, undefined);
+    assert.equal(branchOnly.agentSandbox.run?.filePrompt, undefined);
+    assert.equal(branchOnly.trelloUrl, undefined);
+    await click(taskTab("Trello URL"));
+    await click(modeTab("Run"));
+    await (await visible('main input[placeholder="feature/my-task"]')).setValue(branch);
+    await (await visible(runSubmit)).waitForEnabled({ timeout: 15_000 });
+
+    await click('[data-testid="nav-settings"]');
+    await text(settings + ' [role="status"]', "Trello credentials are saved.");
+    await click(action("Clear credentials"));
+    await text(settings + ' [role="status"]', "Trello credentials are missing.");
+    await click('[data-testid="settings-back"]');
+  });
+
+  await t.test("Restore saved task sources", async () => {
+    const configPath = join(fixture.repo, "software-factory.json");
+    const original = readFileSync(configPath, "utf8");
+    const config = JSON.parse(original);
+    const url = "https://trello.com/c/Ab12Cd34";
+    const selectedSource = 'main [role="tablist"][aria-label="Task source"] [aria-selected="true"]';
+    const preview = async () => JSON.parse(await (await visible("main pre code")).getText());
+    try {
+      config.agentSandbox.run.query = "Legacy task";
+      config.taskFolder = "task-folder";
+      config.jiraUrl = "https://jira.example/ABC-1";
+      config.trelloUrl = url;
+      writeFileSync(configPath, JSON.stringify(config));
+      await openRuns();
+      await click(navButton("Continue"));
+      await text(selectedSource, "Task");
+      const task = await preview();
+      assert.equal(task.agentSandbox.run.query, "Legacy task");
+      assert.equal(task.agentSandbox.run.filePrompt, undefined);
+      assert.equal(task.taskFolder, undefined);
+      assert.equal(task.jiraUrl, undefined);
+      assert.equal(task.trelloUrl, undefined);
+
+      await click(taskTab("Trello URL"));
+      assert.equal(await (await preview()).trelloUrl, url);
+      await click(taskTab("Folder"));
+      assert.equal(await (await preview()).taskFolder, "task-folder");
+      await click(taskTab("Jira URL"));
+      assert.equal(await (await preview()).jiraUrl, config.jiraUrl);
+      await click(taskTab("File"));
+      assert.deepEqual((await preview()).agentSandbox.run.filePrompt, ["task.txt", "context notes.md"]);
+
+      delete config.agentSandbox.run.query;
+      delete config.agentSandbox.run.filePrompt;
+      delete config.taskFolder;
+      delete config.jiraUrl;
+      writeFileSync(configPath, JSON.stringify(config));
+      await openRuns();
+      await click(navButton("Continue"));
+      await text(selectedSource, "Trello URL");
+      assert.equal(await (await preview()).trelloUrl, url);
+    } finally {
+      writeFileSync(configPath, original);
+      await openRuns();
+    }
+  });
+
   await t.test("Task file configuration schema", async () => {
     const configPath = join(fixture.repo, "software-factory.json");
     const original = readFileSync(configPath, "utf8");
@@ -643,6 +758,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click(navButton("Resume"));
     await mode("Resume", "Pick up an interrupted run from its log folder.");
     assert.equal(await (await browser.$(taskTab("Images"))).isExisting(), false);
+    assert.equal(await (await browser.$(taskTab("Trello URL"))).isExisting(), false);
     await text("#rs-h", "Failed or interrupted runs");
     await text(`//main//label//span[text()="${runId}"]`, runId);
   });

@@ -9,6 +9,7 @@ import { stageLabel, statusClass, statusLabel } from "../runStatus";
 import { RunTaskInput, createTaskFiles, type TaskFile, type TaskSource, type TaskValues } from "../components/RunTaskInput";
 import type { DesktopRuns } from "../hooks/useDesktopRuns";
 import { RUN_MODE, type Navigate, type NewRunMode } from "../router";
+import { getTrelloCredentialsStatus } from "../trelloCredentials";
 import {
   Crumb,
   Field,
@@ -43,6 +44,16 @@ interface Props {
   repoPath: string;
 }
 
+function savedTaskSource(values: TaskValues): TaskSource {
+  if (values.task.trim()) return "task";
+  if (values.file.some(({ path }) => path.trim())) return "file";
+  if (values.folder.trim()) return "folder";
+  if (values.jira.trim()) return "jira";
+  return values.trello.trim() ? "trello" : "task";
+}
+
+type TrelloStatus = "loading" | "ready" | "missing" | "error";
+
 export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: Props) {
   const { t } = useTranslation();
   const [source, setSource] = useState<TaskSource>("task");
@@ -50,7 +61,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
   const [runBranch, setRunBranch] = useState("");
   const [reviewers, setReviewers] = useState("");
   const [taskValues, setTaskValues] = useState<TaskValues>(() => ({
-    task: "", file: createTaskFiles([]), folder: "", jira: "",
+    task: "", file: createTaskFiles([]), folder: "", jira: "", trello: "",
   }));
   const [selectedRunName, setSelectedRunName] = useState<string | null>(null);
   const branchRuns = useBranchRuns(repoPath, branch);
@@ -82,12 +93,15 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
         setLoadedConfig(config);
         setRunBranch(config?.agentSandbox?.branch ?? "");
         setReviewers(config?.agentSandbox?.run?.reviewers?.join(", ") ?? "");
-        setTaskValues({
+        const values: TaskValues = {
           task: config?.agentSandbox?.run?.query ?? "",
           file: createTaskFiles(config?.agentSandbox?.run?.filePrompt ?? []),
           folder: config?.taskFolder ?? "",
           jira: config?.jiraUrl ?? "",
-        });
+          trello: config?.trelloUrl ?? "",
+        };
+        setTaskValues(values);
+        setSource(savedTaskSource(values));
       })
       .catch((error) => {
         if (active) setConfigError(toUiMessage(error));
@@ -101,24 +115,51 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
     };
   }, [repoPath, profileId, loadAttempt]);
 
+  const [trelloStatus, setTrelloStatus] = useState<TrelloStatus>("loading");
+  const choosingTrello = mode !== RUN_MODE.RESUME && source === "trello";
+
+  useEffect(() => {
+    setTrelloStatus("loading");
+    if (!choosingTrello) return;
+    let active = true;
+    void getTrelloCredentialsStatus()
+      .then((present) => { if (active) setTrelloStatus(present ? "ready" : "missing"); })
+      .catch(() => { if (active) setTrelloStatus("error"); });
+    return () => { active = false; };
+  }, [choosingTrello]);
+
+  function selectSource(next: TaskSource) {
+    if (next === "trello" && next !== source) setTrelloStatus("loading");
+    setSource(next);
+    setSaveError(null);
+  }
+
   const targetBranch = mode === RUN_MODE.RUN ? runBranch.trim() : branch;
   const missingRunBranch = mode === RUN_MODE.RUN && !targetBranch;
   const invalidReviewers = mode === RUN_MODE.RUN ? invalidReviewerNames(reviewers) : [];
   const hasInvalidReviewers = invalidReviewers.length > 0;
   const pullRequestsDisabled = loadedConfig?.agentSandbox?.run?.pr === false;
+  const jiraUrl = source === "jira" ? taskValues.jira.trim() : "";
+  const trelloUrl = source === "trello" ? taskValues.trello.trim() : "";
+  const activeTask = {
+    task: source === "task" ? taskValues.task : "",
+    file: source === "file" ? taskValues.file.map(({ path }) => path).filter((path) => path.trim()) : [],
+    folder: source === "folder" ? taskValues.folder : "",
+    jira: jiraUrl,
+    trello: trelloUrl,
+  };
   const inputConfig = applyTaskInputs(loadedConfig, {
-    ...taskValues,
-    file: taskValues.file.map((file) => file.path),
+    ...activeTask,
     ...(mode === RUN_MODE.RUN ? { branch: targetBranch, reviewers } : {}),
   });
-  const runInputs = inputConfig.agentSandbox?.run;
-  const jiraUrl = source === "jira" ? taskValues.jira.trim() : null;
-  const hasConflictingTaskInputs = mode === RUN_MODE.RUN
-    && Boolean(runInputs?.query && runInputs.filePrompt?.length);
+  const missingRemoteUrl = mode !== RUN_MODE.RESUME
+    && ((source === "jira" && !jiraUrl) || (choosingTrello && !trelloUrl));
   const missingTaskInput = mode === RUN_MODE.RUN && !loadingConfig && !configError
-    && !runInputs?.query && !runInputs?.filePrompt?.length && !jiraUrl;
+    && !activeTask.task.trim() && !activeTask.file.length && !activeTask.folder.trim()
+    && !jiraUrl && !trelloUrl;
+  const trelloBlocked = choosingTrello && trelloStatus !== "ready";
   const startDisabled = loadingConfig || !!configError || missingRunBranch
-    || hasInvalidReviewers || hasConflictingTaskInputs || missingTaskInput;
+    || hasInvalidReviewers || missingRemoteUrl || missingTaskInput || trelloBlocked;
 
   const taskConfig = mode === RUN_MODE.CONTINUE
     ? withResumeBranch(inputConfig, branch)
@@ -136,7 +177,8 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
         repo, repoPath, branch: targetBranch, config: taskConfig,
         createConfig: loadedConfig === null && !profileId,
         profileId: profileId || null,
-        jiraUrl,
+        jiraUrl: jiraUrl || null,
+        trelloUrl: trelloUrl || null,
         imagePaths: imageFiles.map((file) => file.path).filter((path) => path.trim()),
       });
       navigate({ screen: "run", repo, branch: targetBranch, runId: id });
@@ -238,7 +280,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
                 )}
                 <RunTaskInput
                   source={source}
-                  onSourceChange={setSource}
+                  onSourceChange={selectSource}
                   values={taskValues}
                   imageFiles={imageFiles}
                   onImageFilesChange={setImageFiles}
@@ -247,15 +289,21 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
                     setSaveError(null);
                   }}
                 />
-                {hasConflictingTaskInputs && (
-                  <p id="task-input-conflict" role="alert" className="text-sm text-bad">
-                    {t("taskInputConflict")}
+                {(missingRemoteUrl || missingTaskInput) && (
+                  <p id="task-input-required" className="text-sm text-muted">
+                    {t(missingRemoteUrl ? "taskSourceUrlRequired" : "taskInputRequired")}
                   </p>
                 )}
-                {missingTaskInput && (
-                  <p id="task-input-required" className="text-sm text-muted">
-                    {t("taskInputRequired")}
-                  </p>
+                {trelloBlocked && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p id="trello-launch-status" role="status" className="text-sm text-muted">
+                      {t(trelloStatus === "loading" ? "trelloCredentialsLoading"
+                        : trelloStatus === "error" ? "trelloCredentialsReadError" : "trelloLaunchNeedsCredentials")}
+                    </p>
+                    {trelloStatus !== "loading" && (
+                      <OutlineButton onClick={() => navigate({ screen: "settings" })}>{t("openSettings")}</OutlineButton>
+                    )}
+                  </div>
                 )}
                 {mode === RUN_MODE.RUN && (
                   <div className="flex flex-col gap-1.5">
@@ -326,9 +374,9 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
             <PrimaryButton
               size="lg"
               className="self-start"
-              disabled={startDisabled || (mode === RUN_MODE.RESUME && resumeDisabled)}
-              aria-describedby={(hasConflictingTaskInputs && "task-input-conflict")
-                || (missingTaskInput && "task-input-required") || undefined}
+              disabled={mode === RUN_MODE.RESUME ? resumeDisabled || loadingConfig || !!configError : startDisabled}
+              aria-describedby={missingRemoteUrl || missingTaskInput ? "task-input-required"
+                : trelloBlocked ? "trello-launch-status" : undefined}
               onClick={mode === RUN_MODE.RESUME ? resumeRun : startRun}
             >
               {t(cta)}

@@ -26,6 +26,7 @@ export interface StartDesktopRun {
   createConfig: boolean;
   profileId: string | null;
   jiraUrl: string | null;
+  trelloUrl: string | null;
   imagePaths: string[];
 }
 
@@ -198,6 +199,7 @@ export function useDesktopRuns(
             runId: id,
             path: input.repoPath,
             jiraUrl: input.jiraUrl,
+            trelloUrl: input.trelloUrl,
             mode: input.mode,
             imagePaths: input.imagePaths,
             profile: input.profileId === null ? null : { id: input.profileId, config: input.config },

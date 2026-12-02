@@ -25,6 +25,8 @@ agent-sandbox --version
 The Software Factory public installer currently supports Linux only. Preparing
 that CLI for macOS is separate from installing the desktop DMG.
 
+Desktop Trello tasks require Software Factory 0.0.40 or later. Save the Trello API key and token in Settings, then select Trello URL in Run or Continue.
+
 | Computer | Download |
 |---|---|
 | Linux x64 | `soft-factory_X.Y.Z_linux_amd64.AppImage` |

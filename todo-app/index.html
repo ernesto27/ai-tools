@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <title>Daymark — make today count</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#today" aria-label="Daymark home">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 16.5 13.1 22 24 10"/><path d="M16 3.5a12.5 12.5 0 1 0 12.5 12.5"/></svg></span>
+        <span>daymark<span class="brand-period">.</span></span>
+      </a>
+
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="primary-nav">
+        <button class="nav-item active" data-view="today"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M8 2.5v4M16 2.5v4M3.5 9.5h17M8 14h3M8 17h6"/></svg></span><span>Today</span><span class="nav-count" id="today-count">0</span></button>
+        <button class="nav-item" data-view="upcoming"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span><span>Upcoming</span></button>
+        <button class="nav-item" data-view="all"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></span><span>All tasks</span></button>
+      </nav>
+
+      <div class="nav-label projects-label">YOUR LISTS <button class="tiny-plus" id="new-list" aria-label="Create list">+</button></div>
+      <nav class="list-nav" id="list-nav"></nav>
+
+      <div class="sidebar-bottom">
+        <div class="focus-card">
+          <div class="focus-sun">✳</div>
+          <p class="focus-title">A little progress<br>goes a long way.</p>
+          <p class="focus-copy">Keep showing up for the things that matter.</p>
+          <div class="focus-line"><span></span></div>
+          <div class="focus-caption"><span>YOUR DAILY RHYTHM</span><span>✦</span></div>
+        </div>
+        <button class="profile-button"><span class="avatar">J</span><span class="profile-meta"><strong>Jamie Parker</strong><small>Free plan</small></span><span class="more-icon">···</span></button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumb"><span>My workspace</span><span class="crumb-slash">/</span><strong id="current-view-label">Today</strong></div>
+        <div class="top-actions"><button class="icon-button search-toggle" id="search-toggle" aria-label="Search tasks"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg></button><button class="icon-button" id="theme-toggle" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg></button><span class="top-divider"></span><button class="help-button" aria-label="Help">?</button></div>
+      </header>
+
+      <section class="content-wrap">
+        <div class="greeting-row"><div><p class="eyebrow" id="date-label">MONDAY, JUNE 10</p><h1 id="page-title">Today<span class="title-spark">✳</span></h1><p class="page-subtitle" id="page-subtitle">A clear mind starts with a clear plan.</p></div><div class="progress-widget"><div class="progress-ring" id="progress-ring"><span id="progress-percent">0%</span></div><div><strong id="progress-summary">0 of 0 done</strong><span>daily progress</span></div></div></div>
+
+        <div class="search-row" id="search-row" hidden><label class="search-field"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg><input id="search-input" type="search" placeholder="Search your tasks…"><button id="close-search" aria-label="Close search">×</button></label></div>
+
+        <section class="task-section">
+          <div class="section-heading"><div class="section-title-wrap"><span class="section-dot"></span><h2 id="task-section-title">Your tasks</h2><span class="task-total" id="task-total">0</span></div><div class="section-tools"><button class="sort-button" id="sort-button"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h13M10 18h10"/></svg><span>Priority</span><svg class="chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button></div></div>
+          <div class="task-list" id="task-list"></div>
+          <form class="add-task" id="add-task-form"><button class="add-circle" type="submit" aria-label="Add task">+</button><input id="task-input" type="text" placeholder="Add a task…" autocomplete="off" aria-label="New task"><button class="add-shortcut" type="submit">↵</button></form>
+          <div class="empty-state" id="empty-state" hidden><div class="empty-illustration"><span class="empty-spark spark-one">✦</span><span class="empty-spark spark-two">✳</span><div class="empty-check">✓</div></div><h3>All caught up</h3><p>Enjoy the space you’ve made for yourself.</p></div>
+        </section>
+
+        <section class="completed-section" id="completed-section"><button class="completed-heading" id="completed-toggle"><span class="completed-chevron">⌄</span><span>Completed</span><span class="completed-count" id="completed-count">0</span></button><div class="completed-list" id="completed-list"></div></section>
+        <div class="bottom-note"><span>✦</span> One thing at a time. You’ve got this.</div>
+      </section>
+    </main>
+  </div>
+  <dialog id="list-dialog"><form method="dialog" id="list-form"><button class="dialog-close" type="button" aria-label="Close">×</button><p class="eyebrow">MAKE IT YOURS</p><h2>Create a list</h2><p class="dialog-copy">Give your tasks a place to live.</p><label class="dialog-label" for="list-name">List name</label><input id="list-name" maxlength="24" placeholder="e.g. Personal" required><div class="color-picker"><span>Choose a color</span><div id="color-options"></div></div><button class="dialog-submit" value="default">Create list <span>→</span></button></form></dialog>
+  <script src="app.js"></script>
+</body>
+</html>

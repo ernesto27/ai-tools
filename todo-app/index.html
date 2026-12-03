@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f7f4" />
+    <title>Daymark — a little more focused</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Main navigation">
+        <a class="brand" href="#today" aria-label="Daymark home">
+          <span class="brand-mark"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7.2 14.2 11.5 18.5 21 9" /></svg></span>
+          <span>daymark<span class="brand-dot">.</span></span>
+        </a>
+
+        <div class="sidebar-label">WORKSPACE</div>
+        <nav class="nav-list" aria-label="Task views">
+          <button class="nav-item active" data-view="today"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M8 3.5v4M16 3.5v4M3.5 10h17"/></svg></span><span>Today</span><span class="nav-count" id="today-count">0</span></button>
+          <button class="nav-item" data-view="upcoming"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3.5 2"/></svg></span><span>Upcoming</span></button>
+          <button class="nav-item" data-view="all"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="18" r=".8"/></svg></span><span>All tasks</span></button>
+          <button class="nav-item" data-view="completed"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/><circle cx="12" cy="12" r="9"/></svg></span><span>Completed</span></button>
+        </nav>
+
+        <div class="sidebar-label lists-label">YOUR LISTS <button class="add-list" aria-label="Add a list" title="Add a list">+</button></div>
+        <nav class="nav-list list-nav" aria-label="Your lists">
+          <button class="nav-item list-item" data-category="Personal"><span class="list-color personal"></span><span>Personal</span><span class="nav-count" data-list-count="Personal">0</span></button>
+          <button class="nav-item list-item" data-category="Work"><span class="list-color work"></span><span>Work</span><span class="nav-count" data-list-count="Work">0</span></button>
+          <button class="nav-item list-item" data-category="Ideas"><span class="list-color ideas"></span><span>Ideas</span><span class="nav-count" data-list-count="Ideas">0</span></button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="focus-card"><div class="focus-top"><span class="focus-spark">✦</span><span>YOUR DAILY FOCUS</span></div><p>A little progress each day adds up to big results.</p><div class="focus-progress"><span id="focus-progress"></span></div><div class="focus-meta"><span id="focus-label">0 of 0 complete</span><span id="focus-percent">0%</span></div></div>
+          <button class="profile"><span class="avatar">A</span><span class="profile-copy"><strong>Alex Morgan</strong><small>Free plan</small></span><span class="profile-more">···</span></button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="view-breadcrumb">Today</strong></div>
+          <div class="topbar-actions">
+            <label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id="search-input" type="search" placeholder="Search tasks" aria-label="Search tasks" /><kbd>⌘ K</kbd></label>
+            <button class="icon-button" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.7 8.7 0 1 0 20.2 15.2Z"/></svg></button>
+            <button class="icon-button notification-button" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i></i></button>
+          </div>
+        </header>
+
+        <div class="content-wrap">
+          <section class="welcome-row"><div><p class="eyebrow" id="current-date">MONDAY, OCTOBER 21</p><h1 id="page-title">Good morning, Alex <span class="wave">✳</span></h1><p class="welcome-subtitle" id="page-subtitle">Make today count. One thing at a time.</p></div><div class="weather-pill"><span class="weather-icon">☀</span><span><strong>72°</strong><small>San Francisco</small></span></div></section>
+
+          <section class="summary-grid" aria-label="Task summary">
+            <article class="summary-card"><div class="summary-icon lavender"><svg viewBox="0 0 24 24"><path d="M8 5h12M8 12h12M8 19h12"/><circle cx="4" cy="5" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="19" r=".8"/></svg></div><div class="summary-copy"><span>To do</span><strong id="summary-todo">0</strong></div><span class="summary-note"><span class="note-dot purple-dot"></span>tasks left</span></article>
+            <article class="summary-card"><div class="summary-icon mint"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/><circle cx="12" cy="12" r="9"/></svg></div><div class="summary-copy"><span>Completed</span><strong id="summary-completed">0</strong></div><span class="summary-note"><span class="note-dot green-dot"></span>you’re on track</span></article>
+            <article class="summary-card progress-card"><div class="summary-icon peach"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7"/></svg></div><div class="summary-copy"><span>Daily progress</span><strong id="summary-progress">0%</strong></div><div class="mini-bars" aria-hidden="true"><i style="height:38%"></i><i style="height:57%"></i><i style="height:43%"></i><i style="height:74%"></i><i style="height:53%"></i><i style="height:88%"></i><i class="bar-today" style="height:34%"></i></div></article>
+          </section>
+
+          <section class="tasks-section">
+            <div class="section-heading"><div class="heading-title"><h2 id="list-heading">My tasks</h2><span class="task-total" id="visible-count">0</span></div><div class="heading-tools"><div class="filter-group" role="group" aria-label="Filter tasks"><button class="filter-chip selected" data-filter="all">All</button><button class="filter-chip" data-filter="active">Active</button><button class="filter-chip" data-filter="completed">Done</button></div><button class="sort-button" id="sort-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h8M8 18h4M4 5v14m0 0-2.5-2.5M4 19l2.5-2.5"/></svg><span>Sort</span></button></div></div>
+            <form class="add-task" id="task-form"><span class="add-plus">+</span><input id="task-input" type="text" placeholder="Add a task, press enter..." maxlength="120" autocomplete="off" aria-label="New task" /><select id="task-category" aria-label="Task list"><option>Personal</option><option>Work</option><option>Ideas</option></select><button type="submit">Add task <span>↵</span></button></form>
+            <div class="task-list" id="task-list" aria-live="polite"></div>
+            <div class="empty-state" id="empty-state" hidden><div class="empty-illustration"><span>✓</span></div><h3>All clear for now</h3><p>Enjoy the breathing room, or add a task to get started.</p></div>
+            <button class="clear-completed" id="clear-completed">Clear completed <span>↗</span></button>
+          </section>
+          <footer class="page-footer"><span>Small steps, every day.</span><span>Made for a little more focus <b>✦</b></span></footer>
+        </div>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

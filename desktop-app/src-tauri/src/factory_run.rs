@@ -361,6 +361,38 @@ mod tests {
             ]
         );
 
+        let unchecked_run =
+            factory.tracked_command(FactoryRunMode::Run, None, &images, None, false);
+        assert_eq!(
+            unchecked_run.get_args().collect::<Vec<_>>(),
+            [
+                "--image",
+                "/tmp/design review.png",
+                "--image",
+                "/tmp/a,b.jpg"
+            ]
+        );
+
+        let unchecked_continuing = factory.tracked_command(
+            FactoryRunMode::Continue,
+            Some(FactoryTaskSource::Jira(jira_url)),
+            &images,
+            None,
+            false,
+        );
+        assert_eq!(
+            unchecked_continuing.get_args().collect::<Vec<_>>(),
+            [
+                "continue",
+                "--jira",
+                jira_url,
+                "--image",
+                "/tmp/design review.png",
+                "--image",
+                "/tmp/a,b.jpg"
+            ]
+        );
+
         let run_without_images =
             factory.tracked_command(FactoryRunMode::Run, None, &[], None, false);
         assert_eq!(run_without_images.get_args().count(), 0);
@@ -380,9 +412,21 @@ mod tests {
         let pair: TrelloCredentials =
             serde_json::from_str(r#"{"apiKey":"fake-key","token":"fake-token"}"#).unwrap();
         let url = "https://trello.com/c/Ab12Cd34";
-        for (mode, prefix) in [
-            (FactoryRunMode::Run, &[][..]),
-            (FactoryRunMode::Continue, &["continue"][..]),
+        for (mode, prefix, no_verification, verification_args) in [
+            (
+                FactoryRunMode::Run,
+                &[][..],
+                true,
+                &["--no-verification"][..],
+            ),
+            (FactoryRunMode::Run, &[][..], false, &[][..]),
+            (
+                FactoryRunMode::Continue,
+                &["continue"][..],
+                true,
+                &["--no-verification"][..],
+            ),
+            (FactoryRunMode::Continue, &["continue"][..], false, &[][..]),
         ] {
             let command = factory.tracked_command(
                 mode,
@@ -392,11 +436,11 @@ mod tests {
                 }),
                 &[],
                 None,
-                true,
+                no_verification,
             );
             assert_eq!(
                 command.get_args().collect::<Vec<_>>(),
-                [prefix, &["--no-verification", "--trello", url]].concat()
+                [prefix, verification_args, &["--trello", url]].concat()
             );
             assert_eq!(
                 command.get_envs().collect::<Vec<_>>(),
@@ -446,7 +490,33 @@ mod tests {
                 config.as_os_str()
             ]
         );
-        for command in [run, continuation, resume] {
+        let checked_run =
+            factory.tracked_command(FactoryRunMode::Run, None, &[], Some(&config), true);
+        let unchecked_continuation =
+            factory.tracked_command(FactoryRunMode::Continue, None, &[], Some(&config), false);
+        assert_eq!(
+            checked_run.get_args().collect::<Vec<_>>(),
+            vec![
+                OsStr::new("--no-verification"),
+                OsStr::new("--config"),
+                config.as_os_str()
+            ]
+        );
+        assert_eq!(
+            unchecked_continuation.get_args().collect::<Vec<_>>(),
+            vec![
+                OsStr::new("continue"),
+                OsStr::new("--config"),
+                config.as_os_str()
+            ]
+        );
+        for command in [
+            run,
+            continuation,
+            resume,
+            checked_run,
+            unchecked_continuation,
+        ] {
             assert_eq!(command.get_current_dir(), Some(repo.path()));
         }
     }

@@ -110,6 +110,10 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
 
   const taskTab = (name) =>
     `//main//*[@role="tablist" and @aria-label="Task source"]//button[normalize-space(.)="${name}"]`;
+  const verificationLabel = '//main//label[normalize-space(.)="Skip verification"]';
+  const verificationCheckbox = `${verificationLabel}/input[@type="checkbox"]`;
+  const newRunModeTab = (name) =>
+    `//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="${name}"]`;
   const imagesPanel = 'main [role="region"][aria-label="Images"]';
   const imageRows = () => browser.$$(`${imagesPanel} input[placeholder="Path to your image"]`);
   const imageValues = async () => Promise.all([...(await imageRows())].map((row) => row.getValue()));
@@ -417,6 +421,8 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await openBranch();
     await click(navButton("New run"));
     assert.equal(await (await visible(picker)).getValue(), "");
+    await (await visible(verificationCheckbox)).waitForEnabled({ timeout: 15_000 });
+    await click(verificationLabel);
     await selectProfile("Profile for tests");
     await mainHasText("Launching saves these changes to the selected profile.");
     await browser.waitUntil(async () => {
@@ -424,8 +430,9 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
       return await preview.isExisting()
         && JSON.parse(await preview.getProperty("textContent")).agentSandbox.effort === effortValue;
     });
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
     for (const name of ["Continue", "Resume", "Run"]) {
-      await click(`//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="${name}"]`);
+      await click(newRunModeTab(name));
       assert.equal(await (await visible(picker)).getValue(), "Profile for tests");
     }
 
@@ -481,6 +488,23 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     const configPath = join(fixture.repo, "software-factory.json");
     const configBefore = readFileSync(configPath, "utf8");
     const previewBefore = await (await visible("main pre code")).getText();
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
+    await click(verificationLabel);
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
+    assert.equal(await (await visible("main pre code")).getText(), previewBefore);
+    assert.equal(readFileSync(configPath, "utf8"), configBefore);
+
+    await click(newRunModeTab("Continue"));
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
+    await click(verificationLabel);
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
+
+    await click(newRunModeTab("Resume"));
+    assert.equal(await (await browser.$(verificationCheckbox)).isExisting(), false);
+    await click(newRunModeTab("Continue"));
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
+    await click(newRunModeTab("Run"));
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
     const taskTabs = await browser.$$('main [role="tablist"][aria-label="Task source"] [role="tab"]');
     assert.deepEqual(await Promise.all([...taskTabs].map((tab) => tab.getText())),
       ["Task", "File", "Folder", "Images", "Jira URL", "Trello URL"]);
@@ -493,7 +517,11 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
       .map((name) => join(fixture.repo, "..", name));
     for (const path of imagePaths) writeFileSync(path, png);
 
+    await click(verificationLabel);
     await click(taskTab("Images"));
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
+    await click(verificationLabel);
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
     await visible(`${imagesPanel} input[placeholder="Path to your image"]`);
     assert.deepEqual(await imageValues(), [""]);
     for (const [index, path] of imagePaths.entries()) {
@@ -522,10 +550,10 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     assert.equal(await (await visible("main pre code")).getText(), previewBefore);
     assert.equal(readFileSync(configPath, "utf8"), configBefore);
 
-    await click('//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="Continue"]');
+    await click(newRunModeTab("Continue"));
     await visible(`${imagesPanel} input[placeholder="Path to your image"]`);
     assert.deepEqual(await imageValues(), [imagePaths[1]]);
-    await click('//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="Run"]');
+    await click(newRunModeTab("Run"));
     await click(taskTab("File"));
 
     const reviewersInput = await visible('main input[placeholder="alice, bob"]');
@@ -596,6 +624,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await openRuns();
     await click(navButton("Continue"));
     await mode("Continue", "Rerun implementation and later stages on the existing resume.branch worktree.");
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
     await click(taskTab("Images"));
     await visible(imagesPanel);
     assert.deepEqual(await imageValues(), [""]);

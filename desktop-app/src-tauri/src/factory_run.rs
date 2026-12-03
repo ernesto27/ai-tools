@@ -57,10 +57,11 @@ impl FactoryRun {
         source: Option<FactoryTaskSource<'_>>,
         image_paths: &[String],
         config_path: Option<&Path>,
+        no_verification: bool,
     ) -> Result<RunOutcome, String> {
         processes.run(
             run_id,
-            self.tracked_command(mode, source, image_paths, config_path),
+            self.tracked_command(mode, source, image_paths, config_path, no_verification),
         )
     }
 
@@ -70,10 +71,14 @@ impl FactoryRun {
         source: Option<FactoryTaskSource<'_>>,
         image_paths: &[String],
         config_path: Option<&Path>,
+        no_verification: bool,
     ) -> Command {
         let mut command = self.command();
         if matches!(mode, FactoryRunMode::Continue) {
             command.arg("continue");
+        }
+        if no_verification {
+            command.arg("--no-verification");
         }
         Self::add_config_path(&mut command, config_path);
         match source {
@@ -322,11 +327,12 @@ mod tests {
         ];
         let jira_url = "https://jira.example/ABC-1";
 
-        let run = factory.tracked_command(FactoryRunMode::Run, None, &images, None);
+        let run = factory.tracked_command(FactoryRunMode::Run, None, &images, None, true);
         assert_eq!(run.get_current_dir(), Some(repository.path()));
         assert_eq!(
             run.get_args().collect::<Vec<_>>(),
             [
+                "--no-verification",
                 "--image",
                 "/tmp/design review.png",
                 "--image",
@@ -339,11 +345,13 @@ mod tests {
             Some(FactoryTaskSource::Jira(jira_url)),
             &images,
             None,
+            true,
         );
         assert_eq!(
             continuing.get_args().collect::<Vec<_>>(),
             [
                 "continue",
+                "--no-verification",
                 "--jira",
                 jira_url,
                 "--image",
@@ -353,11 +361,12 @@ mod tests {
             ]
         );
 
-        let run_without_images = factory.tracked_command(FactoryRunMode::Run, None, &[], None);
+        let run_without_images =
+            factory.tracked_command(FactoryRunMode::Run, None, &[], None, false);
         assert_eq!(run_without_images.get_args().count(), 0);
 
         let continue_without_images =
-            factory.tracked_command(FactoryRunMode::Continue, None, &[], None);
+            factory.tracked_command(FactoryRunMode::Continue, None, &[], None, false);
         assert_eq!(
             continue_without_images.get_args().collect::<Vec<_>>(),
             ["continue"]
@@ -383,10 +392,11 @@ mod tests {
                 }),
                 &[],
                 None,
+                true,
             );
             assert_eq!(
                 command.get_args().collect::<Vec<_>>(),
-                [prefix, &["--trello", url]].concat()
+                [prefix, &["--no-verification", "--trello", url]].concat()
             );
             assert_eq!(
                 command.get_envs().collect::<Vec<_>>(),
@@ -399,7 +409,7 @@ mod tests {
                 ]
             );
         }
-        let local = factory.tracked_command(FactoryRunMode::Run, None, &[], None);
+        let local = factory.tracked_command(FactoryRunMode::Run, None, &[], None, false);
         assert_eq!(local.get_envs().count(), 0);
     }
 
@@ -409,9 +419,9 @@ mod tests {
         let factory = FactoryRun::new(repo.path());
         let config = repo.path().join("profile config.json");
         let run_directory = repo.path().join("logs/run");
-        let run = factory.tracked_command(FactoryRunMode::Run, None, &[], Some(&config));
+        let run = factory.tracked_command(FactoryRunMode::Run, None, &[], Some(&config), false);
         let continuation =
-            factory.tracked_command(FactoryRunMode::Continue, None, &[], Some(&config));
+            factory.tracked_command(FactoryRunMode::Continue, None, &[], Some(&config), true);
         let resume = factory.resume_command(&run_directory, Some(&config));
 
         assert_eq!(
@@ -422,6 +432,7 @@ mod tests {
             continuation.get_args().collect::<Vec<_>>(),
             vec![
                 OsStr::new("continue"),
+                OsStr::new("--no-verification"),
                 OsStr::new("--config"),
                 config.as_os_str()
             ]

@@ -415,6 +415,7 @@ async fn start_tracked_factory_run(
     mode: FactoryRunMode,
     image_paths: Option<Vec<String>>,
     profile: Option<FactoryLaunchProfile>,
+    no_verification: Option<bool>,
 ) -> Result<RunOutcome, FactoryLaunchError> {
     tauri::async_runtime::spawn_blocking(move || {
         let processes = app.state::<RunProcesses>();
@@ -459,6 +460,7 @@ async fn start_tracked_factory_run(
                     source,
                     image_paths.as_deref().unwrap_or_default(),
                     config_path,
+                    no_verification.unwrap_or_default(),
                 )
             },
         )

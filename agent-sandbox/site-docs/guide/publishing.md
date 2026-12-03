@@ -43,6 +43,7 @@ agent-sandbox run -b fix-login -a codex --pr \
 
 `--pr` includes the push; you do not need `--push`. The agent prepares the
 title and body during the same session, using the full branch comparison.
+The body starts with a summary of up to three lines, followed by a checklist.
 A new PR is created ready for review, rather than as a draft.
 Publication requires a successful agent exit and a clean worktree. If there
 are no reviewable differences against the base, the initial run skips both
@@ -63,7 +64,8 @@ records without a stored base cannot use `--pr`.
 
 `resume --pr` requires an existing open PR for the recorded head and base.
 After a successful agent exit with a clean worktree, it pushes and appends a
-checklist of this session's committed changes to the current PR description.
+summary of up to three lines followed by a checklist of this session's committed
+changes to the current PR description.
 Earlier text, the title, draft status, and reviewers are preserved. If the
 agent reports no net session changes, it pushes without editing the description.
 `resume-tui --pr` behaves the same way.
@@ -74,7 +76,7 @@ not saved or replayed on the next resume. See [publication recovery](troubleshoo
 
 ## Verification in pull requests
 
-When creating a new PR or appending a resumed session's checklist, the host
+When creating a new PR or appending a resumed session's description, the host
 collects available files from `.agent-sandbox-verification/` in the worktree.
 Text files (`.txt`, `.log`, `.md`, `.json`) are embedded as collapsible sections
 in the PR description. Supported images and videos are passed to GitHub CLI

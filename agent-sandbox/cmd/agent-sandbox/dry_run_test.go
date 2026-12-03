@@ -55,7 +55,7 @@ func TestDryRunCLI(t *testing.T) {
 			args: []string{"resume", "--dry-run", "-a", "codex", "-b", "task", "--push", "--pr",
 				"--reviewers", "alice"},
 			wantPrompt:    "continue\n",
-			wantDetails:   []string{"Push to origin/task", "Requires an open PR", "append the checklist"},
+			wantDetails:   []string{"Push to origin/task", "Requires an open PR", "prepare a session summary and checklist", "appends the session text"},
 			absentDetails: []string{"alice", "Create or reuse"},
 		},
 		{

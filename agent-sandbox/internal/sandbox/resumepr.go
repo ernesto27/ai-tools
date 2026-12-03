@@ -11,10 +11,10 @@ import (
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/github"
 )
 
-// appendPRChecklist preserves the original body as an exact prefix.
-func appendPRChecklist(existing, checklist string) string {
+// appendPRSessionBody preserves the original body as an exact prefix.
+func appendPRSessionBody(existing, sessionBody string) string {
 	if existing == "" {
-		return checklist
+		return sessionBody
 	}
 	normalized := strings.ReplaceAll(existing, "\r\n", "\n")
 	separator := "\n\n"
@@ -23,7 +23,7 @@ func appendPRChecklist(existing, checklist string) string {
 	} else if strings.HasSuffix(normalized, "\n") {
 		separator = "\n"
 	}
-	return existing + separator + checklist
+	return existing + separator + sessionBody
 }
 
 func publishResumedPR(ctx context.Context, opts Options, record worktreeRecord,
@@ -41,7 +41,7 @@ func publishResumedPR(ctx context.Context, opts Options, record worktreeRecord,
 	}
 	content, err := consumePRContent(ctx, worktree)
 	if err != nil {
-		return fmt.Errorf("reading resume PR checklist before pushing: %w", err)
+		return fmt.Errorf("reading resume PR content before pushing: %w", err)
 	}
 	if content.HasChanges == nil {
 		return fmt.Errorf("resume PR artifact must include a boolean has_changes decision")
@@ -66,7 +66,7 @@ func publishResumedPR(ctx context.Context, opts Options, record worktreeRecord,
 	if err != nil {
 		return fmt.Errorf("collecting verification files after successful push: %w", err)
 	}
-	body := appendPRChecklist(existing, content.Body)
+	body := appendPRSessionBody(existing, content.Body)
 	if err := client.UpdateBody(ctx, opts.prURL, body, attachments...); err != nil {
 		return fmt.Errorf("updating PR description after successful push: %w", err)
 	}

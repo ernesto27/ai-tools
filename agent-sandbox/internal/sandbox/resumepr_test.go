@@ -17,33 +17,34 @@ import (
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/github"
 )
 
-func TestAppendPRChecklist(t *testing.T) {
-	const checklist = "- [x] Fix task validation."
+func TestAppendPRSessionBody(t *testing.T) {
+	const sessionBody = "This session improves task validation.\n\n- [x] Fix task validation."
 	for _, tc := range []struct {
 		name, existing, want string
 	}{
-		{name: "empty description", want: checklist},
-		{name: "existing text", existing: "Original", want: "Original\n\n" + checklist},
-		{name: "one trailing newline", existing: "Original\n", want: "Original\n\n" + checklist},
-		{name: "existing blank line", existing: "Original\n\n", want: "Original\n\n" + checklist},
-		{name: "CRLF preserved", existing: "Original\r\n\r\n", want: "Original\r\n\r\n" + checklist},
-		{name: "whitespace preserved", existing: " Original  \n\n\n", want: " Original  \n\n\n" + checklist},
+		{name: "empty description", want: sessionBody},
+		{name: "existing text", existing: "Original", want: "Original\n\n" + sessionBody},
+		{name: "one trailing newline", existing: "Original\n", want: "Original\n\n" + sessionBody},
+		{name: "existing blank line", existing: "Original\n\n", want: "Original\n\n" + sessionBody},
+		{name: "CRLF preserved", existing: "Original\r\n\r\n", want: "Original\r\n\r\n" + sessionBody},
+		{name: "whitespace preserved", existing: " Original  \n\n\n", want: " Original  \n\n\n" + sessionBody},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, appendPRChecklist(tc.existing, checklist))
+			require.Equal(t, tc.want, appendPRSessionBody(tc.existing, sessionBody))
 		})
 	}
 }
 
 func TestPublishResumedPR(t *testing.T) {
-	const changed = `{"title":"Ignored title","body":"- [x] Fix task validation.","has_changes":true}`
+	const changed = `{"title":"Ignored title","body":"This session improves task validation.\n\n- [x] Fix task validation.","has_changes":true}`
 	const unchanged = `{"title":"Ignored title","body":"- [x] No net file changes.","has_changes":false}`
 	const missingDecision = `{"title":"Ignored title","body":"- [x] Fix task validation."}`
 	for _, tc := range []struct {
 		name, artifact, failure, wantError, wantCalls, wantOutput string
-		dirty, wantPush                                           bool
+		dirty, wantPush, evidence                                 bool
 	}{
 		{name: "append without host comparison", artifact: changed, wantPush: true, wantCalls: "view\nedit\n", wantOutput: "PR description updated"},
+		{name: "attach existing evidence", artifact: changed, evidence: true, wantPush: true, wantCalls: "view\nedit\n", wantOutput: "PR description updated"},
 		{name: "agent reports no changes", artifact: unchanged, wantPush: true, wantOutput: "PR description unchanged"},
 		{name: "missing decision", artifact: missingDecision, wantError: "must include a boolean has_changes"},
 		{name: "dirty worktree", artifact: changed, dirty: true, wantError: "uncommitted changes"},
@@ -73,6 +74,15 @@ func TestPublishResumedPR(t *testing.T) {
 			}
 			artifactPath := filepath.Join(record.Path, prContentFile)
 			require.NoError(t, os.WriteFile(artifactPath, []byte(tc.artifact), 0o600))
+
+			const evidence = "Checks passed in an earlier run"
+			evidenceDir := filepath.Join(record.Path, verificationDir)
+			summaryPath := filepath.Join(evidenceDir, "summary.md")
+			if tc.evidence {
+				require.NoError(t, os.Mkdir(evidenceDir, 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(evidenceDir, ".gitignore"), []byte("*\n"), 0o600))
+				require.NoError(t, os.WriteFile(summaryPath, []byte(evidence), 0o600))
+			}
 
 			const prURL = "https://github.com/owner/repo/pull/1"
 			const original = "Original description with `quotes` and $(literal text)."
@@ -140,7 +150,12 @@ esac
 			require.Equal(t, tc.wantCalls, string(calls))
 			body, err := os.ReadFile(bodyPath)
 			if strings.Contains(tc.wantCalls, "edit\n") {
-				want := original + "\n\n- [x] Fix task validation."
+				want := original + "\n\nThis session improves task validation.\n\n- [x] Fix task validation."
+				if tc.evidence {
+					want += "\n\n<details>\n<summary>summary.md</summary>\n\n<pre>" + evidence + "</pre>\n</details>"
+					require.NoFileExists(t, summaryPath)
+					require.FileExists(t, filepath.Join(evidenceDir, ".gitignore"))
+				}
 				require.NoError(t, err)
 				require.Equal(t, want, string(body))
 			} else {

@@ -163,6 +163,10 @@ to attempt checks appropriate to those changes and save evidence under
 | `desktop.png` and `mobile.png` | Final web UI screenshots at 1280×800 and 390×844. |
 | `demo.webm` | A short recording demonstrating the changed web UI. |
 
+Pass `--no-verification` to omit the automatic verification instructions for
+one invocation of `run`, `resume`, `run-tui`, or `resume-tui`. The instructions
+are included by default. Existing evidence remains eligible for PR attachment.
+
 Non-UI tasks do not require screenshots or video. Missing tools or services
 should be reported as unavailable verification. These are instructions to the
 agent, so files and successful checks are not guaranteed. Failed or unavailable

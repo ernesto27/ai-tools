@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -56,6 +58,40 @@ func TestResumeRequiresBranch(t *testing.T) {
 	cmd.SetArgs([]string{"resume", "-a", "codex", "-q", "continue"})
 
 	assertUsageError(t, cmd.Execute())
+}
+
+func TestNoVerificationExecutionCommands(t *testing.T) {
+	t.Chdir(t.TempDir())
+	stop := errors.New("stop before sandbox execution")
+	for _, name := range []string{"run", "resume", "run-tui", "resume-tui"} {
+		for _, tc := range []struct {
+			name, flag string
+			want       bool
+		}{
+			{name: "default"},
+			{name: "bare flag", flag: "--no-verification", want: true},
+			{name: "explicit false", flag: "--no-verification=false"},
+		} {
+			t.Run(name+"/"+tc.name, func(t *testing.T) {
+				root, _ := newRootCmd()
+				cmd, _, err := root.Find([]string{name})
+				require.NoError(t, err)
+				require.Equal(t, name, cmd.Name())
+				cmd.RunE = func(cmd *cobra.Command, _ []string) error {
+					got, err := cmd.Flags().GetBool("no-verification")
+					require.NoError(t, err)
+					require.Equal(t, tc.want, got)
+					return stop
+				}
+				args := []string{name, "-b", "feature", "-a", "codex", "-q", "inspect"}
+				if tc.flag != "" {
+					args = append(args, tc.flag)
+				}
+				root.SetArgs(args)
+				require.ErrorIs(t, root.Execute(), stop)
+			})
+		}
+	}
 }
 
 func assertUsageError(t *testing.T, err error) {

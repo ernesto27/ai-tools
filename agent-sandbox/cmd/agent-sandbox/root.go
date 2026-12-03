@@ -18,26 +18,27 @@ type commandState struct {
 }
 
 const (
-	flagDryRun        = "dry-run"
-	flagAgent         = "agent"
-	flagAPIKey        = "apiKey"
-	flagReviewers     = "reviewers"
-	flagModel         = "model"
-	flagEffort        = "effort"
-	flagBaseImage     = "baseImage"
-	flagPush          = "push"
-	flagPR            = "pr"
-	flagHostNetwork   = "hn"
-	flagBranch        = "branch"
-	flagQuery         = "query"
-	flagFilePrompt    = "filePrompt"
-	flagCommitMessage = "commitMessage"
-	flagImage         = "image"
-	flagFile          = "file"
-	flagFolder        = "folder"
-	flagCPUs          = "cpus"
-	flagMemory        = "memory"
-	flagTimeout       = "timeout"
+	flagDryRun         = "dry-run"
+	flagAgent          = "agent"
+	flagAPIKey         = "apiKey"
+	flagReviewers      = "reviewers"
+	flagModel          = "model"
+	flagEffort         = "effort"
+	flagBaseImage      = "baseImage"
+	flagPush           = "push"
+	flagPR             = "pr"
+	flagNoVerification = "no-verification"
+	flagHostNetwork    = "hn"
+	flagBranch         = "branch"
+	flagQuery          = "query"
+	flagFilePrompt     = "filePrompt"
+	flagCommitMessage  = "commitMessage"
+	flagImage          = "image"
+	flagFile           = "file"
+	flagFolder         = "folder"
+	flagCPUs           = "cpus"
+	flagMemory         = "memory"
+	flagTimeout        = "timeout"
 )
 
 func newRootCmd() (*cobra.Command, *commandState) {
@@ -153,6 +154,7 @@ func (f *runFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().StringVarP(&f.Prompt, flagQuery, "q", "", "instruction for the agent")
 	cmd.Flags().BoolVarP(&f.Push, flagPush, "p", false, "commit the agent's work and push the branch")
 	cmd.Flags().BoolVar(&f.PR, flagPR, false, "commit, push to origin, and create or reuse a GitHub pull request")
+	cmd.Flags().BoolVar(&f.NoVerification, flagNoVerification, false, "omit automatic verification instructions from the agent prompt")
 	cmd.Flags().StringVarP(&f.CommitMessage, flagCommitMessage, "c", "", "commit message (default: resolved prompt)")
 	cmd.Flags().StringArrayVarP(&f.FilePrompt, flagFilePrompt, "f", nil, "prompt file path (repeatable; contents joined in order)")
 	cmd.Flags().StringArrayVar(&f.Images, flagImage, nil, "image to attach to the initial Codex prompt (repeatable)")

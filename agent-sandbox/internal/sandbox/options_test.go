@@ -44,6 +44,7 @@ func TestFullPromptCommitRules(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		pr       bool
+		resume   bool
 		push     bool
 		message  string
 		want     []string
@@ -51,17 +52,42 @@ func TestFullPromptCommitRules(t *testing.T) {
 	}{
 		{name: "ordinary run", want: []string{"Do not stage, commit, or push"}, unwanted: []string{"Before finishing, stage and commit", prContentFile}},
 		{name: "push commits in container", push: true, want: []string{"Before finishing, stage and commit", "Do not push or create a pull request", "Do not change Git configuration, hooks, refs", "Inspect the staged diff", "Leave no uncommitted changes"}, unwanted: []string{"Do not stage, commit, or push", prContentFile}},
-		{name: "PR chooses message", pr: true, want: []string{"Before finishing, stage and commit", "Choose one short commit message", "Do not push or create a pull request", "/workspace/" + prContentFile, "Do not stage or commit this file", "Leave no other uncommitted changes", "including earlier sessions", "abc123...HEAD", "abc123..HEAD", "status, diff, log, add, and commit"}, unwanted: []string{"Do not stage, commit, or push", "Leave no uncommitted changes"}},
+		{name: "PR chooses message", pr: true, want: []string{"Before finishing, stage and commit", "Choose one short commit message", "Do not push or create a pull request", "/workspace/" + prContentFile, "Do not stage or commit this file", "Leave no other uncommitted changes", "including earlier sessions", "abc123...HEAD", "abc123..HEAD", "status, diff, log, add, and commit", "summary of the PR in at most three lines. Add a blank line, then a short Markdown checklist"}, unwanted: []string{"Do not stage, commit, or push", "Leave no uncommitted changes"}},
 		{name: "PR uses explicit message", pr: true, message: "fix login", want: []string{"Use this exact commit message: \"fix login\""}, unwanted: []string{"Choose one short commit message"}},
+		{name: "resumed PR summarizes the session", pr: true, resume: true, want: []string{"summary of the session in at most three lines. Add a blank line, then a short Markdown checklist", "net changes committed during this session", "- [x] No net file changes."}, unwanted: []string{"including earlier sessions"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			prompt := (Options{Prompt: "implement this", PR: tc.pr, Push: tc.push, CommitMessage: tc.message, prBase: "abc123"}).FullPrompt()
+			prompt := (Options{Prompt: "implement this", PR: tc.pr, Push: tc.push, CommitMessage: tc.message, prBase: "abc123", prResume: tc.resume}).FullPrompt()
 			for _, value := range tc.want {
 				assert.Contains(t, prompt, value)
 			}
 			for _, value := range tc.unwanted {
 				assert.NotContains(t, prompt, value)
 			}
+		})
+	}
+}
+
+func TestFullPromptNoVerification(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		push, pr, resume bool
+	}{
+		{name: "no publication"},
+		{name: "push", push: true},
+		{name: "new PR", pr: true},
+		{name: "resumed PR", pr: true, resume: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := Options{
+				Prompt: "implement this", Files: []string{"notes.md"}, Folders: []string{"context"},
+				Push: tc.push, PR: tc.pr, prResume: tc.resume, prBase: "abc123",
+			}
+			enabled := opts.FullPrompt()
+			require.Equal(t, 1, strings.Count(enabled, verificationInstructions))
+
+			opts.NoVerification = true
+			require.Equal(t, strings.Replace(enabled, verificationInstructions, "", 1), opts.FullPrompt())
 		})
 	}
 }

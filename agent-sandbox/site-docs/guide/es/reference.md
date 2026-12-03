@@ -36,6 +36,7 @@ La tabla indica qué opciones se aplican también a los comandos con interfaz de
 | Opción | Significado |
 | --- | --- |
 | `--dry-run` | Muestra la configuración efectiva, la publicación prevista y el prompt del usuario. Solo para `run` y `resume`. Consulta [cómo previsualizar un comando](running.md#preview-a-sandbox-command). |
+| `--no-verification` | Omite las instrucciones de verificación automática en esta ejecución. Se aplica a los cuatro comandos de ejecución. Consulta [las evidencias de verificación](running.md#review-verification-evidence). |
 | `-b`, `--branch` | Rama de la tarea. Se genera en tareas nuevas si se omite; es obligatoria para continuar. |
 | `-a`, `--agent` | `codex`, `claude`, `opencode` o `pi`; obligatorio salvo que lo indique el JSON. |
 | `--apiKey <key>` | Clave del proveedor para Codex o Claude Code; reemplaza la de la sección JSON. `--apiKey=""` usa la autenticación del equipo. Sin abreviatura. |
@@ -49,7 +50,7 @@ La tabla indica qué opciones se aplican también a los comandos con interfaz de
 | `--file` | Monta un archivo regular de solo lectura para cualquier agente; repite para varios. Consulta [archivos de referencia](environment.md#mount-reference-files). |
 | `--folder` | Monta un directorio existente de solo lectura para cualquier agente; repite para varios. Solo CLI. Consulta [carpetas de referencia](environment.md#mount-reference-folders). |
 | `-p`, `--push` | Pide al agente crear el commit y luego publica desde el equipo. |
-| `--pr` | Crea el commit y publica desde el equipo. La ejecución inicial crea o reutiliza un PR; las continuaciones requieren uno abierto y agregan una lista de la sesión. |
+| `--pr` | Crea el commit y publica desde el equipo. La ejecución inicial crea o reutiliza un PR. Las continuaciones requieren uno abierto y agregan un resumen y una lista de la sesión. |
 | `-c`, `--commitMessage` | Mensaje exacto del commit con `--push` o `--pr`. |
 | `--hn` | Comparte la red del equipo con el contenedor. |
 

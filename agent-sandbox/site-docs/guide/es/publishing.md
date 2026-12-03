@@ -43,8 +43,9 @@ agent-sandbox run -b fix-login -a codex --pr \
 ```
 
 `--pr` incluye el push; no necesitas `--push`. El agente prepara el título y el
-cuerpo en la misma sesión usando la comparación completa entre ramas. Un PR
-nuevo se crea listo para revisión, no como borrador.
+cuerpo en la misma sesión usando la comparación completa entre ramas. El cuerpo
+empieza con un resumen de hasta tres líneas seguido de una lista de
+comprobación. Un PR nuevo se crea listo para revisión, no como borrador.
 Para publicar, el agente debe terminar correctamente y el worktree debe estar
 limpio. Si no hay diferencias revisables con la base, la ejecución inicial
 omite tanto el push como la creación del PR.
@@ -64,9 +65,10 @@ tarea partió de un HEAD separado o si el registro antiguo no tiene una base gua
 
 `resume --pr` requiere un PR abierto para la rama y la base registradas.
 Si el agente termina correctamente y deja el worktree limpio, publica y agrega
-a la descripción actual una lista de comprobación de los cambios confirmados de
-esta sesión. Conserva el texto anterior, el título, el estado de borrador y los
-revisores. Si el agente informa que no hubo cambios netos en la sesión, publica
+a la descripción actual un resumen de hasta tres líneas seguido de una lista de
+comprobación de los cambios confirmados de esta sesión. Conserva el texto
+anterior, el título, el estado de borrador y los revisores. Si el agente informa
+que no hubo cambios netos en la sesión, publica
 sin editar la descripción. `resume-tui --pr` se comporta igual.
 
 Si falla la creación del PR o la actualización de la descripción después del
@@ -76,7 +78,7 @@ Consulta [recuperación de la publicación](troubleshooting.md#push-or-pr-creati
 
 ## Verificación en los pull requests {#verification-in-pull-requests}
 
-Al crear un PR o agregar la lista de una sesión continuada, el equipo recopila
+Al crear un PR o agregar la descripción de una sesión continuada, el equipo recopila
 los archivos disponibles en `.agent-sandbox-verification/` del worktree.
 Los archivos de texto (`.txt`, `.log`, `.md`, `.json`) se incluyen en secciones
 desplegables de la descripción. Las imágenes y los videos compatibles se pasan

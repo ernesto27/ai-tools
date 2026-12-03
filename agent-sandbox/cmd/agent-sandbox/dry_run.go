@@ -75,9 +75,9 @@ func writeDryRun(out io.Writer, input sandbox.Options, resume bool) error {
 	preview.WriteString("\nPlanned publication\n")
 	switch {
 	case opts.PR && resume:
-		preview.WriteString("  Agent             Commit changes and prepare a session checklist\n")
+		preview.WriteString("  Agent             Commit changes and prepare a session summary and checklist\n")
 		fmt.Fprintf(&preview, "  Host              Push to origin/%s\n", branch)
-		preview.WriteString("  Pull request      Requires an open PR into <base branch>; append the checklist if the session has net changes\n")
+		preview.WriteString("  Pull request      Requires an open PR into <base branch> and appends the session text if there are net changes\n")
 		preview.WriteString("  Conditions        Successful agent exit and clean worktree\n")
 	case opts.PR:
 		preview.WriteString("  Agent             Commit changes and prepare PR text\n")

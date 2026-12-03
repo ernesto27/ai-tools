@@ -160,6 +160,11 @@ pide al agente intentar comprobaciones adecuadas y guardar evidencias en
 | `desktop.png` y `mobile.png` | Capturas finales de la interfaz web a 1280×800 y 390×844. |
 | `demo.webm` | Una grabación breve que demuestra los cambios en la interfaz web. |
 
+Usa `--no-verification` para omitir las instrucciones de verificación automática
+en una ejecución de `run`, `resume`, `run-tui` o `resume-tui`. Las instrucciones
+se incluyen de forma predeterminada. Las evidencias existentes se pueden adjuntar
+al PR.
+
 Las tareas sin interfaz no requieren capturas ni video. Las herramientas o
 servicios ausentes deben informarse como verificación no disponible. Son
 instrucciones al agente: no se garantizan los archivos ni las comprobaciones

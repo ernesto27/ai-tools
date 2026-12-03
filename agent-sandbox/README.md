@@ -99,8 +99,8 @@ check service health. Without `--json`, the colored text report is unchanged.
 Browse the public OpenRouter model catalog with `agent-sandbox models`.
 
 ```text
-agent-sandbox run [--dry-run] [-b <branch>] -a <codex|claude|opencode|pi> [--apiKey <key>] [--reviewers <username>]... [-m <model>] [--effort <value>] [-i <image>] [--image <file>]... [--file <path>]... [--hn] [-p] [--pr] [-c <commitMessage>] (-q <query> | -f <prompt-file>...)
-agent-sandbox resume [--dry-run] -b <branch> -a <codex|claude|opencode|pi> [options] (-q <query> | -f <prompt-file>...)
+agent-sandbox run [--dry-run] [--no-verification] [-b <branch>] -a <codex|claude|opencode|pi> [--apiKey <key>] [--reviewers <username>]... [-m <model>] [--effort <value>] [-i <image>] [--image <file>]... [--file <path>]... [--hn] [-p] [--pr] [-c <commitMessage>] (-q <query> | -f <prompt-file>...)
+agent-sandbox resume [--dry-run] [--no-verification] -b <branch> -a <codex|claude|opencode|pi> [options] (-q <query> | -f <prompt-file>...)
 ```
 
 | Parameter | Description |
@@ -117,6 +117,7 @@ agent-sandbox resume [--dry-run] -b <branch> -a <codex|claude|opencode|pi> [opti
 | `--memory <size>` | Optional. Container memory limit, for example `2GiB`. Minimum `6MiB`. `0` clears the limit. |
 | `--timeout <duration>` | Optional. Agent execution limit, for example `30m`. `0` clears the limit. |
 | `--dry-run` | Preview effective settings, planned publication, and the user prompt for `run` or `resume`. CLI only. |
+| `--no-verification` | Omit the automatic verification instructions for this invocation of `run`, `resume`, `run-tui`, or `resume-tui`. The instructions are included by default. Existing evidence remains eligible for PR attachment. |
 | `-p`, `--push` | The agent creates the commit inside the container. If it finishes successfully and leaves the worktree clean, the host runs `git push --set-upstream origin <branch>` without creating a PR. |
 | `--pr` | Commit and publish a PR. `run` creates or reuses one; `resume` appends to an existing open PR. Includes `--push`; see "GitHub pull requests". |
 | `-q`, `--query` | Instructions for the agent. |
@@ -237,14 +238,17 @@ agent-sandbox resume -b fix-login -a codex --pr -q "add a regression test for th
 
 Publication requires a successful agent exit and a clean worktree.
 
-With `run --pr`, the same agent session generates a title and checklist from the
-full branch comparison. Without reviewable changes, nothing is published.
+With `run --pr`, the same agent session generates a title and a description from
+the full branch comparison. The description starts with a summary of up to
+three lines, followed by a checklist. Without reviewable changes, nothing is
+published.
 Otherwise, the host pushes and creates a PR ready for review or reuses an open
 PR for the same head and base without changing its metadata.
 
-`resume --pr` requires a matching open PR. It pushes and appends a checklist of
-this session's committed changes, preserving earlier text, the title, draft
-status, and reviewers. If the agent reports no net changes, the host pushes
+`resume --pr` requires a matching open PR. It pushes and appends a summary of up
+to three lines followed by a checklist of this session's committed changes,
+preserving earlier text, the title, draft status, and reviewers. If the agent
+reports no net changes, the host pushes
 without editing the description. The TUI commands behave the same way.
 
 If PR creation or editing fails after pushing, the error is reported and the

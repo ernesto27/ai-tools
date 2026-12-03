@@ -19,26 +19,27 @@ const DefaultEffort = "high"
 
 // Options is one invocation of the sandbox.
 type Options struct {
-	Branch        string
-	AgentName     string
-	Agent         agent.Agent
-	APIKey        string
-	Model         string
-	Effort        string
-	BaseImage     string
-	Push          bool
-	PR            bool
-	Reviewers     []string
-	Prompt        string
-	CommitMessage string
-	FilePrompt    []string
-	Images        []string
-	Files         []string
-	Folders       []string
-	HostNetwork   bool
-	NanoCPUs      int64
-	MemoryBytes   int64
-	Timeout       time.Duration
+	Branch         string
+	AgentName      string
+	Agent          agent.Agent
+	APIKey         string
+	Model          string
+	Effort         string
+	BaseImage      string
+	Push           bool
+	PR             bool
+	NoVerification bool
+	Reviewers      []string
+	Prompt         string
+	CommitMessage  string
+	FilePrompt     []string
+	Images         []string
+	Files          []string
+	Folders        []string
+	HostNetwork    bool
+	NanoCPUs       int64
+	MemoryBytes    int64
+	Timeout        time.Duration
 
 	// prBase is a fetched remote snapshot supplied by execution, not a CLI option.
 	prBase   string
@@ -178,7 +179,9 @@ func AgentNames() []string {
 func (o Options) FullPrompt() string {
 	o.Prompt += fileAttachments.manifest(o.Files)
 	o.Prompt += folderAttachments.manifest(o.Folders)
-	o.Prompt += verificationInstructions
+	if !o.NoVerification {
+		o.Prompt += verificationInstructions
+	}
 	if o.PR || o.Push {
 		message := "Choose one short commit message based on the actual changes."
 		if o.CommitMessage != "" {
@@ -190,8 +193,9 @@ func (o Options) FullPrompt() string {
 After committing, inspect the complete PR comparison with git diff --no-ext-diff --no-textconv %s...HEAD -- and git log --format=%%B %s..HEAD.
 Write exactly one JSON object with string fields "title" and "body" to /workspace/%s.
 The title must be concise, nonempty, and a single line describing the resulting change.
-The body must be a short Markdown checklist, with each item starting with "- [x] ". Use one brief item per meaningful change; a simple task needs only one item.
-Summarize the resulting changes from the full branch comparison, including earlier sessions, not only the latest instruction or commit. Be direct and concise, without headings or introductory paragraphs.
+Start the body with a plain-text summary of the PR in at most three lines. Add a blank line, then a short Markdown checklist without a heading.
+Start each checklist item with "- [x] ". Use one brief item per meaningful change; a simple task needs only one item.
+Base the summary and checklist on the full branch comparison, including earlier sessions. Be direct and concise.
 Do not mention base SHAs, HEAD, comparison ranges, commit counts, absent changes, or earlier-history bookkeeping in the body.
 Include a brief validation item only for tests or functional checks actually performed. Reading Git diffs or logs is not validation evidence and must not appear as a validation item.
 Do not invent tests, successful checks, issue references, or outcomes.
@@ -206,10 +210,9 @@ At the beginning of the task, record the current commit using git log -1 --forma
 After committing, inspect this session with git diff --no-ext-diff --no-textconv <starting-commit> HEAD -- and git log --format=%%B <starting-commit>..HEAD, substituting the commit you recorded.
 Write exactly one JSON object with string fields "title" and "body" and a boolean field "has_changes" to /workspace/%s.
 The title must be concise, nonempty, and a single line. The host will preserve the existing PR title.
-Summarize only the net changes committed during this session, including work that was uncommitted when the session began and was committed now.
-Do not repeat changes from earlier commits or summarize the full branch.
-The body must be a short Markdown checklist. Each item must start with "- [x] " followed by meaningful text.
-Use one brief item per meaningful change, without headings or introductory paragraphs.
+If this session produced net file changes, start the body with a plain-text summary of the session in at most three lines. Add a blank line, then a short Markdown checklist without a heading.
+Start each checklist item with "- [x] ". Use one brief item per meaningful change.
+Base the summary and checklist on the net changes committed during this session, including work that was uncommitted when the session began and was committed now.
 Set "has_changes" to true if this session produced net file changes.
 If there are no net file changes, set "has_changes" to false and use the body "- [x] No net file changes.". The host will skip appending it.
 Include a validation item only for tests or functional checks actually performed during this session. Reading Git diffs or logs is not validation evidence.

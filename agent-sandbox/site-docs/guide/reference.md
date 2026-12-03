@@ -36,6 +36,7 @@ The table shows which flags also apply to the TUI commands.
 | Flag | Meaning |
 | --- | --- |
 | `--dry-run` | Preview effective settings, planned publication, and the user prompt. Plain `run` and `resume` only. See [preview a sandbox command](running.md#preview-a-sandbox-command). |
+| `--no-verification` | Omit automatic verification instructions for this invocation. Applies to all four execution commands. See [verification evidence](running.md#review-verification-evidence). |
 | `-b`, `--branch` | Task branch. Generated for new tasks if omitted; required for resumes. |
 | `-a`, `--agent` | `codex`, `claude`, `opencode`, or `pi`; required unless supplied by JSON. |
 | `--apiKey <key>` | Provider API key for Codex or Claude Code; overrides the section's JSON key. `--apiKey=""` selects host authentication. No shorthand. |
@@ -49,7 +50,7 @@ The table shows which flags also apply to the TUI commands.
 | `--file` | Mount a regular file read-only for any agent; repeat for multiple files. See [reference files](environment.md#mount-reference-files). |
 | `--folder` | Mount an existing directory read-only for any agent; repeat for multiple folders. CLI only. See [reference folders](environment.md#mount-reference-folders). |
 | `-p`, `--push` | Ask the agent to commit, then push from the host. |
-| `--pr` | Commit and publish from the host. Initial runs create or reuse a PR; resumes require an open PR and append a session checklist. |
+| `--pr` | Commit and publish from the host. Initial runs create or reuse a PR. Resumes require an open PR and append a session summary and checklist. |
 | `-c`, `--commitMessage` | Exact commit message to use with `--push` or `--pr`. |
 | `--hn` | Share the host's network with the container. |
 

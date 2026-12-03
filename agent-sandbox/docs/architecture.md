@@ -160,7 +160,9 @@ For `--pr`, preflight validates GitHub authentication, origin URLs, and a named
 recorded base branch. Execution fetches a base snapshot before the agent runs.
 The same agent session writes title and body to the untracked
 `.agent-sandbox-pr.json` artifact after committing, using the complete branch
-comparison. [prcontent.go](../internal/sandbox/prcontent.go) validates and
+comparison. The PR body starts with a summary of up to three lines followed by
+a checklist. A resumed session appends this format for its own committed changes.
+[prcontent.go](../internal/sandbox/prcontent.go) validates and
 consumes that artifact before publication. The host checks for reviewable
 differences against the snapshot, pushes, and reuses an open PR for the same
 head and base or creates a PR ready for review. Combining `--push` and `--pr`
@@ -231,7 +233,9 @@ interruption still uses its shutdown grace and reports exit `130`.
 ## Automatic verification evidence
 
 [verification.go](../internal/sandbox/verification.go) contains instructions
-appended by `Options.FullPrompt` for all agents and plain/TUI run/resume commands.
+that `Options.FullPrompt` appends by default for all agents and plain/TUI
+run/resume commands. `--no-verification` omits the block for one invocation.
+Existing evidence remains eligible for PR publication.
 The agent attempts task-appropriate checks, creates
 `/workspace/.agent-sandbox-verification/`, and saves a `summary.md` containing
 checks, commands, exit codes, results, and limitations; one `verification.log`

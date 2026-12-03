@@ -11,6 +11,7 @@ import type { DesktopRuns } from "../hooks/useDesktopRuns";
 import { RUN_MODE, type Navigate, type NewRunMode } from "../router";
 import { getTrelloCredentialsStatus } from "../trelloCredentials";
 import {
+  Checkbox,
   Crumb,
   Field,
   Input,
@@ -60,6 +61,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
   const [imageFiles, setImageFiles] = useState<TaskFile[]>(() => createTaskFiles([]));
   const [runBranch, setRunBranch] = useState("");
   const [reviewers, setReviewers] = useState("");
+  const [verification, setVerification] = useState({ mode, skip: false });
   const [taskValues, setTaskValues] = useState<TaskValues>(() => ({
     task: "", file: createTaskFiles([]), folder: "", jira: "", trello: "",
   }));
@@ -134,6 +136,11 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
     setSaveError(null);
   }
 
+  const noVerification = verification.mode === mode && verification.skip;
+  if (verification.mode !== mode) {
+    setVerification({ mode, skip: false });
+  }
+
   const targetBranch = mode === RUN_MODE.RUN ? runBranch.trim() : branch;
   const missingRunBranch = mode === RUN_MODE.RUN && !targetBranch;
   const invalidReviewers = mode === RUN_MODE.RUN ? invalidReviewerNames(reviewers) : [];
@@ -180,6 +187,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
         jiraUrl: jiraUrl || null,
         trelloUrl: trelloUrl || null,
         imagePaths: imageFiles.map((file) => file.path).filter((path) => path.trim()),
+        noVerification,
       });
       navigate({ screen: "run", repo, branch: targetBranch, runId: id });
     } catch (error) {
@@ -327,6 +335,12 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
                     )}
                   </div>
                 )}
+                <Checkbox
+                  checked={noVerification}
+                  onChange={(event) => setVerification({ mode, skip: event.target.checked })}
+                >
+                  {t("skipVerification")}
+                </Checkbox>
               </fieldset>
             </div>
           )}

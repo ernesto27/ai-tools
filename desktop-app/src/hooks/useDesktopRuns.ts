@@ -28,6 +28,7 @@ export interface StartDesktopRun {
   jiraUrl: string | null;
   trelloUrl: string | null;
   imagePaths: string[];
+  noVerification: boolean;
 }
 
 export interface ResumeDesktopRun {
@@ -202,6 +203,7 @@ export function useDesktopRuns(
             trelloUrl: input.trelloUrl,
             mode: input.mode,
             imagePaths: input.imagePaths,
+            noVerification: input.noVerification,
             profile: input.profileId === null ? null : { id: input.profileId, config: input.config },
           },
         );

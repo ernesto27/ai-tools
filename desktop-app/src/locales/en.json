@@ -192,6 +192,7 @@
   "fullWorkflowImplementReviewClassifyRiskExplain": "Full workflow: implement, review, classify risk, explain.",
   "rerunImplementationAndLaterStagesOnTheExistingResumeBranchWorktree": "Rerun implementation and later stages on the existing resume.branch worktree.",
   "pickUpAnInterruptedRunFromItsLogFolder": "Pick up an interrupted run from its log folder.",
+  "skipVerification": "Skip verification",
   "startRun": "Start run",
   "mode": "Mode",
   "noConfigurationFoundConfigureThisRepositoryBeforeResumingARun": "No configuration found. Configure this repository before resuming a run.",

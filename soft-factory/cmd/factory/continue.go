@@ -27,6 +27,7 @@ func newContinueCmd(run func(workflowOptions) error) *cobra.Command {
 	}
 	addConfigFlag(cmd)
 	addDetachFlag(cmd)
+	addNoVerificationFlag(cmd)
 	addImageFlag(cmd, &images)
 	return cmd
 }

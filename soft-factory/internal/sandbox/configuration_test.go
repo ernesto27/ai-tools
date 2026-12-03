@@ -3,6 +3,7 @@ package sandbox
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -472,4 +473,70 @@ func TestSandboxAPIKeyFallback(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, []string{"resume", "--agent", "codex"}, readPromptCapture(t, capturePath).Args)
+}
+
+func TestSandboxNoVerificationArgs(t *testing.T) {
+	for _, mode := range []string{"run", "resume"} {
+		for _, enabled := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/%t", mode, enabled), func(t *testing.T) {
+				got, _ := sandboxArgs(ExecuteOptions{Config: decodeConfig(t, `{}`), Args: []string{mode}, NoVerification: enabled})
+				want := []string{mode}
+				if enabled {
+					want = append(want, "--no-verification")
+				}
+				require.Equal(t, want, got)
+			})
+		}
+	}
+	cfg := decodeConfig(t, `{}`)
+	cfg.Stages.SecurityReview.SaveFindings = true
+	got, _ := sandboxArgs(ExecuteOptions{Config: cfg, Stage: config.StageSecurityReview, Args: []string{"resume", "-f", "p"}, NoVerification: true})
+	require.Equal(t, []string{"resume", "-f", "p", "--no-verification", "--push=false", "--pr=false"}, got)
+}
+
+func TestNoVerificationAcrossStages(t *testing.T) {
+	for _, stage := range []string{"implementation", "implementation-resume", "codeReview", "securityReview", "securityReview-findings", "riskClassification", "reviewChanges"} {
+		for _, enabled := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/%t", stage, enabled), func(t *testing.T) {
+				capture := preparePromptSandbox(t)
+				stages := `{}`
+				if stage == "securityReview-findings" {
+					stages = `{"securityReview":{"saveFindings":true}}`
+				}
+				data := `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":` + stages + `}`
+				require.NoError(t, os.WriteFile("software-factory.json", []byte(data), 0600))
+				cfg, err := config.Load("software-factory.json")
+				require.NoError(t, err)
+				input := TaskContext{Config: cfg, Branch: "main", Continue: stage == "implementation-resume", NoVerification: enabled}
+				switch stage {
+				case "implementation", "implementation-resume":
+					err = Run(input)
+				case "codeReview":
+					_, err = Review(input)
+				case "securityReview", "securityReview-findings":
+					_, err = SecurityReview(input)
+				case "riskClassification":
+					err = RiskClassification(input, nil, nil)
+				case "reviewChanges":
+					input.Log, err = executionlog.NewRun("main", executionlog.CommandRun, nil)
+					require.NoError(t, err)
+					t.Cleanup(func() { input.Log.Finish(nil) })
+					err = ReviewChanges(input)
+				}
+				require.NoError(t, err)
+				got := readPromptCapture(t, capture)
+				want := 0
+				if enabled {
+					want = 1
+				}
+				count := 0
+				for _, arg := range got.Args {
+					if strings.HasPrefix(arg, "--no-verification") {
+						count++
+					}
+				}
+				require.Equal(t, want, count, "args: %q", got.Args)
+			})
+		}
+	}
 }

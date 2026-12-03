@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -139,6 +140,62 @@ exit "$status"
 			stored, err := os.ReadFile(configPath)
 			require.NoError(t, err)
 			require.Equal(t, settings, string(stored))
+		})
+	}
+}
+
+func TestWorkflowForwardsNoVerification(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		args        []string
+		wantFlagged bool
+	}{
+		{"default omitted", nil, false},
+		{"default enabled", []string{"--no-verification"}, true},
+		{"default explicit false", []string{"--no-verification=false"}, false},
+		{"continue enabled", []string{"continue", "--no-verification"}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			project := t.TempDir()
+			t.Chdir(project)
+			t.Setenv("HOME", t.TempDir())
+			output, err := exec.Command("git", "init", "-q", "-b", "factory-test").CombinedOutput()
+			require.NoError(t, err, "%s", output)
+			output, err = exec.Command("git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+				"-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "initial").CombinedOutput()
+			require.NoError(t, err, "%s", output)
+
+			bin := t.TempDir()
+			capture := filepath.Join(t.TempDir(), "invocations")
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("SOFT_FACTORY_TEST_CAPTURE", capture)
+			const fakeSandbox = `#!/bin/sh
+set -e
+if [ -f "$SOFT_FACTORY_TEST_CAPTURE" ]; then status=23; else status=0; fi
+flagged=false
+for arg in "$@"; do
+  if [ "$arg" = --no-verification ]; then flagged=true; fi
+done
+printf '%s %s\n' "$1" "$flagged" >> "$SOFT_FACTORY_TEST_CAPTURE"
+exit "$status"
+`
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "agent-sandbox"), []byte(fakeSandbox), 0700))
+			require.NoError(t, os.WriteFile(factoryConfigFile, []byte(`{"agentSandbox":{"branch":"factory-test","run":{"filePrompt":["task.txt"]}}}`), 0600))
+			require.NoError(t, os.WriteFile("task.txt", []byte("Implement the task"), 0600))
+
+			cmd := newRootCmd(runWorkflow)
+			cmd.SetArgs(tt.args)
+			var exitErr *exec.ExitError
+			require.ErrorAs(t, cmd.Execute(), &exitErr)
+			require.Equal(t, 23, exitErr.ExitCode())
+
+			got, err := os.ReadFile(capture)
+			require.NoError(t, err)
+			lines := strings.Split(strings.TrimSpace(string(got)), "\n")
+			require.Len(t, lines, 2)
+			for _, line := range lines {
+				require.True(t, strings.HasSuffix(line, fmt.Sprintf(" %t", tt.wantFlagged)), "invocation %q", line)
+			}
 		})
 	}
 }

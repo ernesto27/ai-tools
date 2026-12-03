@@ -39,6 +39,11 @@ func TestRootCmdRouting(t *testing.T) {
 		{name: "blank trello", args: []string{"--trello", " "}, wantErr: true},
 		{name: "unknown command", args: []string{"extra"}, wantErr: true},
 		{name: "removed review command", args: []string{"review"}, wantErr: true},
+		{name: "no verification", args: []string{"--no-verification"}, want: workflowOptions{NoVerification: true}, wantRun: true},
+		{name: "explicit false no verification", args: []string{"--no-verification=false"}, want: workflowOptions{}, wantRun: true},
+		{name: "continue no verification", args: []string{"continue", "--no-verification"}, want: workflowOptions{Continue: true, NoVerification: true}, wantRun: true},
+		{name: "continue explicit false no verification", args: []string{"continue", "--no-verification=false"}, want: workflowOptions{Continue: true}, wantRun: true},
+		{name: "audit rejects no verification", args: []string{"audit", "--log", "run.log", "--no-verification"}, wantErr: true},
 		{name: "help", args: []string{"--help"}},
 	}
 	for _, tt := range tests {
@@ -130,6 +135,24 @@ func TestHelpShowsConfigFlags(t *testing.T) {
 			require.NoError(t, cmd.Execute())
 			require.Contains(t, output.String(), "-c, --config")
 			require.Contains(t, output.String(), factoryConfigFile)
+		})
+	}
+}
+
+func TestHelpShowsNoVerificationFlag(t *testing.T) {
+	for _, args := range [][]string{{"--help"}, {"continue", "--help"}, {"resume", "--help"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			var output bytes.Buffer
+			cmd := newRootCmd(func(workflowOptions) error {
+				require.FailNow(t, "help invoked the workflow")
+				return nil
+			})
+			cmd.SetArgs(args)
+			cmd.SetOut(&output)
+			cmd.SetErr(io.Discard)
+			require.NoError(t, cmd.Execute())
+			require.Contains(t, output.String(), "--no-verification")
+			require.Contains(t, output.String(), "Skip automatic Agent Sandbox verification instructions.")
 		})
 	}
 }

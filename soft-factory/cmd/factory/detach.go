@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+
+	"soft-factory/internal/sandbox"
 )
 
 const startupPipeEnv = "SOFT_FACTORY_STARTUP_PIPE"
@@ -36,6 +38,9 @@ func detachedArgs(opts workflowOptions) []string {
 	}
 	for _, image := range opts.Images {
 		args = append(args, "--image="+image)
+	}
+	if opts.NoVerification {
+		args = append(args, sandbox.NoVerificationFlag)
 	}
 	return args
 }

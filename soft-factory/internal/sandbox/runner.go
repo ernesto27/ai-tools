@@ -35,6 +35,8 @@ type ExecuteOptions struct {
 	Log               *executionlog.Run
 	ChangeSummaryFile string
 	RiskResultFile    string
+	// NoVerification forwards --no-verification to Agent Sandbox.
+	NoVerification bool
 }
 
 // ProjectSkill holds a project skill loaded during workflow setup.
@@ -63,6 +65,8 @@ type TaskContext struct {
 	BranchSet    bool
 	Continue     bool
 	Config       config.Config
+	// NoVerification skips automatic Agent Sandbox verification instructions.
+	NoVerification bool
 }
 
 func Run(input TaskContext) error {
@@ -118,6 +122,7 @@ func Run(input TaskContext) error {
 		Context:           input.Context,
 		Log:               input.Log,
 		ChangeSummaryFile: changesFilename,
+		NoVerification:    input.NoVerification,
 	})
 
 	return err
@@ -210,15 +215,16 @@ func ReviewChanges(input TaskContext) error {
 	input.Log.Details(agent, model, provider)
 
 	_, err = execute(ExecuteOptions{
-		Config:      input.Config,
-		BranchSet:   input.BranchSet,
-		Stage:       config.StageReviewChanges,
-		StageConfig: input.Config.Stages.ReviewChanges,
-		Args:        args,
-		Branch:      input.Branch,
-		Prompt:      prompt,
-		Context:     input.Context,
-		Log:         nil,
+		Config:         input.Config,
+		BranchSet:      input.BranchSet,
+		Stage:          config.StageReviewChanges,
+		StageConfig:    input.Config.Stages.ReviewChanges,
+		Args:           args,
+		Branch:         input.Branch,
+		Prompt:         prompt,
+		Context:        input.Context,
+		Log:            nil,
+		NoVerification: input.NoVerification,
 	})
 	resolvedSource, locateErr := executionlog.StageReportPath(input.Context, input.Branch, filepath.Base(source))
 	if locateErr != nil {
@@ -319,6 +325,7 @@ func review(input TaskContext, stage config.Stage, skillPath, additionalSkill st
 		Context:           input.Context,
 		Log:               input.Log,
 		ChangeSummaryFile: changesFilename,
+		NoVerification:    input.NoVerification,
 	}
 	_, runErr := execute(options)
 	if runErr == nil && input.Log != nil {
@@ -743,6 +750,7 @@ func RiskClassification(input TaskContext, reportFiles []string, disabledReviews
 		Context:        input.Context,
 		Log:            input.Log,
 		RiskResultFile: resultFilename,
+		NoVerification: input.NoVerification,
 	}
 	if input.Log == nil {
 		options.ReportName = string(config.StageRiskClassification)

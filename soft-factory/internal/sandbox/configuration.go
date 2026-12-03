@@ -9,6 +9,10 @@ import (
 	"soft-factory/internal/config"
 )
 
+// Agent Sandbox omits automatic verification instructions with this flag;
+// Factory exposes the same flag on workflow commands.
+const NoVerificationFlag = "--no-verification"
+
 // sandboxArgs returns the merged arguments and the agent selected by Factory.
 func sandboxArgs(options ExecuteOptions) ([]string, string) {
 	shared := options.Config.AgentSandbox
@@ -97,6 +101,9 @@ func sandboxArgs(options ExecuteOptions) ([]string, string) {
 	addList("image", nil, section.Image)
 	if options.Args[0] == "run" {
 		addList("reviewers", section.Reviewers, nil)
+	}
+	if options.NoVerification {
+		args = append(args, NoVerificationFlag)
 	}
 	if options.Stage == config.StageSecurityReview && options.Config.Stages.SecurityReview.SaveFindings {
 		// In the pinned sandbox, FullPrompt requests commits when PR OR Push

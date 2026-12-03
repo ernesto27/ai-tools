@@ -22,6 +22,7 @@ Run workflow commands from your project directory.
 | `--file PATH` | Run the default workflow with one local prompt file and a new branch. |
 | `--image PATH` | Append an image for implementation only; repeat for the default workflow or `continue`. |
 | `--detach` | Start the default workflow, `continue`, or `resume` in the background on Linux or macOS. |
+| `--no-verification` | Skip automatic Agent Sandbox verification instructions for the default workflow, `continue`, or `resume`. Existing verification files can still be attached to a PR. |
 | `-c`, `--config PATH` | Read this configuration file instead of `software-factory.json`; available for the default workflow, `continue`, `resume`, and `audit`. |
 | `-v`, `--version` | Print the release tag, or `dev` for a local build. |
 | `-h`, `--help` | Show command help. |

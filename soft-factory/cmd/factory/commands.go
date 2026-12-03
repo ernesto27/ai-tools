@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"soft-factory/internal/sandbox"
 )
 
 // newRootCmd builds the CLI command tree. run executes the selected workflow;
@@ -51,6 +53,7 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	root.PersistentFlags().String("trello", "", "Trello card URL to use instead of agentSandbox.run.filePrompt")
 	addConfigFlag(root)
 	addDetachFlag(root)
+	addNoVerificationFlag(root)
 	addImageFlag(root, &images)
 
 	root.AddCommand(newDoctorCmd())
@@ -84,6 +87,16 @@ func configPathFrom(cmd *cobra.Command) (string, error) {
 		return "", fmt.Errorf("--config requires a non-empty file path")
 	}
 	return path, nil
+}
+
+// addNoVerificationFlag registers --no-verification on a workflow command.
+func addNoVerificationFlag(cmd *cobra.Command) {
+	cmd.Flags().Bool(noVerificationFlagName(), false, "Skip automatic Agent Sandbox verification instructions.")
+}
+
+// noVerificationFlagName returns the Cobra flag name without its leading dashes.
+func noVerificationFlagName() string {
+	return strings.TrimPrefix(sandbox.NoVerificationFlag, "--")
 }
 
 func addImageFlag(cmd *cobra.Command, paths *[]string) {
@@ -122,5 +135,9 @@ func optionsFrom(cmd *cobra.Command) (workflowOptions, error) {
 	if err != nil {
 		return workflowOptions{}, err
 	}
-	return workflowOptions{JiraURL: issueURL, TrelloURL: trelloURL, ConfigPath: configPath}, nil
+	noVerification, err := flags.GetBool(noVerificationFlagName())
+	if err != nil {
+		return workflowOptions{}, err
+	}
+	return workflowOptions{JiraURL: issueURL, TrelloURL: trelloURL, ConfigPath: configPath, NoVerification: noVerification}, nil
 }

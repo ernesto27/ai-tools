@@ -52,6 +52,7 @@ func securityFindings(input TaskContext) (string, error) {
 		Config: input.Config, BranchSet: input.BranchSet, Stage: config.StageSecurityReview,
 		StageConfig: settings, Args: appendStageArgs([]string{"resume", "-f", path}, settings),
 		Branch: input.Branch, Prompt: prompt, Context: input.Context, Log: input.Log,
+		NoVerification: input.NoVerification,
 	})
 	// Collect only this attempt's dedicated final report, including on failure.
 	// Collection errors warn and never change execution or re-enable corrections.

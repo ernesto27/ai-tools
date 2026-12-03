@@ -53,5 +53,6 @@ func newResumeCmd(run func(workflowOptions) error) *cobra.Command {
 	}
 	addConfigFlag(cmd)
 	addDetachFlag(cmd)
+	addNoVerificationFlag(cmd)
 	return cmd
 }

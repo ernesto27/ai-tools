@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -25,12 +26,46 @@ func TestDetachedArgs(t *testing.T) {
 			[]string{"resume", "/tmp/old run"}},
 		{"resume with trello", workflowOptions{Continue: true, ResumePath: "/tmp/old run", TrelloURL: "https://trello.com/c/Ab12Cd34/fix-login"},
 			[]string{"resume", "/tmp/old run", "--trello=https://trello.com/c/Ab12Cd34/fix-login"}},
+		{"start no verification", workflowOptions{NoVerification: true}, []string{"--no-verification"}},
+		{"continue no verification", workflowOptions{Continue: true, NoVerification: true}, []string{"continue", "--no-verification"}},
+		{"resume no verification", workflowOptions{Continue: true, ResumePath: "/tmp/old run", NoVerification: true},
+			[]string{"resume", "/tmp/old run", "--no-verification"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := detachedArgs(tt.opts); !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("detachedArgs() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDetachedArgsRoundTripNoVerification(t *testing.T) {
+	resumePath := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(resumePath, executionlog.StageStatusFilename), []byte("codeReview,FAILED\n"), 0600))
+	for _, tt := range []struct {
+		name string
+		opts workflowOptions
+	}{
+		{"start", workflowOptions{}},
+		{"continue", workflowOptions{Continue: true}},
+		{"resume", workflowOptions{Continue: true, ResumePath: resumePath}},
+	} {
+		for _, enabled := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/%t", tt.name, enabled), func(t *testing.T) {
+				opts := tt.opts
+				opts.NoVerification = enabled
+				var got workflowOptions
+				cmd := newRootCmd(func(parsed workflowOptions) error {
+					got = parsed
+					return nil
+				})
+				cmd.SetArgs(detachedArgs(opts))
+				require.NoError(t, cmd.Execute())
+				require.Equal(t, enabled, got.NoVerification)
+				require.Equal(t, opts.Continue, got.Continue)
+				require.Equal(t, opts.ResumePath, got.ResumePath)
+			})
+		}
 	}
 }
 

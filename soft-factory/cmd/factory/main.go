@@ -50,15 +50,16 @@ func main() {
 
 // workflowOptions holds the parsed command-line inputs for one workflow run.
 type workflowOptions struct {
-	JiraURL    string
-	TrelloURL  string
-	TaskFile   string
-	Images     []string
-	ConfigPath string
-	Continue   bool
-	ResumePath string
-	StartStage config.Stage
-	Branch     string
+	JiraURL        string
+	TrelloURL      string
+	TaskFile       string
+	Images         []string
+	ConfigPath     string
+	Continue       bool
+	ResumePath     string
+	StartStage     config.Stage
+	Branch         string
+	NoVerification bool
 
 	reportStartup func(error)
 }
@@ -183,15 +184,16 @@ func runWorkflow(opts workflowOptions) error {
 			return err
 		}
 		input := sandbox.TaskContext{
-			TaskOverride: taskOverride,
-			Documents:    documents,
-			CustomSkills: loadedSkills,
-			Context:      ctx,
-			Log:          runLog,
-			Branch:       branch,
-			BranchSet:    branchSet,
-			Continue:     opts.Continue,
-			Config:       cfg,
+			TaskOverride:   taskOverride,
+			Documents:      documents,
+			CustomSkills:   loadedSkills,
+			Context:        ctx,
+			Log:            runLog,
+			Branch:         branch,
+			BranchSet:      branchSet,
+			Continue:       opts.Continue,
+			Config:         cfg,
+			NoVerification: opts.NoVerification,
 		}
 
 		if shouldRun(config.StageImplementation) {

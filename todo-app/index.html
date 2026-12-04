@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6fb">
+    <meta name="description" content="A simple, private todo list that saves tasks in your browser.">
+    <title>Daylist · My tasks</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="shell header-content">
+        <div class="wordmark"><span class="brand-icon" aria-hidden="true"></span>Daylist</div>
+        <p id="storage-status" class="storage-status" role="status">Saved locally</p>
+      </div>
+    </header>
+
+    <main class="shell main-content">
+      <section class="overview" aria-labelledby="page-title">
+        <div class="overview-heading">
+          <time id="today" class="today"></time>
+          <h1 id="page-title">My tasks</h1>
+        </div>
+        <div class="completion">
+          <div id="progress-ring" class="progress-ring" aria-hidden="true">
+            <span id="progress-percent">0%</span>
+          </div>
+          <div class="completion-copy">
+            <p class="completion-label">Progress</p>
+            <p id="progress-count" class="completion-count">0 of 0 tasks complete</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="task-panel" aria-label="Task list">
+        <form id="add-form" class="add-form">
+          <label for="new-task" class="sr-only">New task</label>
+          <input id="new-task" placeholder="What needs to be done?" autocomplete="off"
+                 required pattern=".*\S.*" maxlength="180">
+          <button type="submit" class="primary-button">
+            <span class="icon icon-plus" aria-hidden="true"></span>Add task
+          </button>
+        </form>
+
+        <div class="toolbar">
+          <div class="filters" role="group" aria-label="Filter tasks">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="active" aria-pressed="false">Active</button>
+            <button type="button" data-filter="completed" aria-pressed="false">Completed</button>
+          </div>
+          <button id="clear-completed" type="button" class="clear-button" disabled>Clear completed</button>
+        </div>
+
+        <ul id="tasks" class="task-list"></ul>
+        <div id="empty-state" class="empty-state">
+          <div class="empty-icon" aria-hidden="true"><span></span></div>
+          <h2 id="empty-title">No tasks yet</h2>
+          <p id="empty-message">Add a task above to get started.</p>
+        </div>
+        <p id="announcement" class="sr-only" role="status"></p>
+      </section>
+      <noscript><p>Enable JavaScript to manage your tasks.</p></noscript>
+    </main>
+
+    <template id="task-template">
+      <li class="task-row">
+        <label class="task-label">
+          <input class="task-toggle" type="checkbox">
+          <span class="task-title"></span>
+        </label>
+        <div class="task-actions">
+          <button type="button" class="icon-button edit-task" title="Edit task">
+            <span class="icon icon-pencil" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="icon-button delete-task" title="Delete task">
+            <span class="icon icon-trash" aria-hidden="true"></span>
+          </button>
+        </div>
+      </li>
+    </template>
+
+    <dialog id="edit-dialog" aria-labelledby="edit-heading">
+      <form id="edit-form" class="edit-form">
+        <h2 id="edit-heading">Edit task</h2>
+        <label for="edit-title" class="sr-only">Task name</label>
+        <input id="edit-title" autocomplete="off" required pattern=".*\S.*" maxlength="180" autofocus>
+        <div class="dialog-actions">
+          <button id="cancel-edit" type="button" class="secondary-button">Cancel</button>
+          <button type="submit" class="primary-button">Save changes</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

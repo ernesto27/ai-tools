@@ -6,7 +6,7 @@ export const cx = (...classes: (string | false | null | undefined)[]) => classes
 // ---------- Text ----------
 
 export function Title({ children }: { children: ReactNode }) {
-  return <h1 className="text-3xl font-semibold leading-tight tracking-[-0.035em] text-ink-strong">{children}</h1>;
+  return <h1 className="font-display text-[length:calc(36px*var(--font-scale))] font-semibold leading-[1.05] tracking-[-0.005em] text-ink-strong">{children}</h1>;
 }
 
 export function Crumb({ children }: { children: ReactNode }) {
@@ -29,7 +29,7 @@ export function PrimaryButton({ size = "md", className, ...props }: ComponentPro
     <button
       type="button"
       className={cx(
-        "primary-button inline-flex justify-center items-center gap-2 rounded-md bg-accent font-medium text-on-accent enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40",
+        "primary-button inline-flex justify-center items-center gap-2 rounded-[4px] bg-accent font-display font-semibold tracking-[0.08em] uppercase text-on-accent enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40",
         size === "lg" ? "min-h-10 px-[18px]" : "min-h-9 px-3.5",
         className,
       )}
@@ -42,7 +42,7 @@ export function OutlineButton({ className, ...props }: ComponentProps<"button">)
   return (
     <button
       type="button"
-      className={cx("min-h-10 rounded-md border border-field-line bg-field px-3.5 text-md font-medium text-ink enabled:hover:border-muted disabled:cursor-not-allowed disabled:opacity-40", className)}
+      className={cx("min-h-10 rounded-[4px] border border-field-line bg-field px-3.5 font-display text-md font-semibold tracking-[0.08em] uppercase text-ink enabled:hover:border-muted disabled:cursor-not-allowed disabled:opacity-40", className)}
       {...props}
     />
   );

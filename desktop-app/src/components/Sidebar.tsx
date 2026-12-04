@@ -155,7 +155,7 @@ export function Sidebar({ hidden = false, repos, branchesByPath, onRefreshBranch
     <nav id="main-sidebar" hidden={hidden} data-testid="main-nav" aria-label={t("main")} className="app-sidebar flex w-nav flex-none flex-col overflow-hidden border-r border-line px-4 py-6 text-base">
       <div className="flex shrink-0 items-center gap-3 px-2 pb-7">
         <img src={appIcon} alt="" width={36} height={36} className="size-9 shrink-0" />
-        <span className="text-xl font-semibold tracking-[-0.04em]">soft·factory</span>
+        <span className="font-display text-2xl font-bold tracking-[0.01em] text-ink-strong">soft·factory</span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         <NavItem tall aria-current={route.screen === "addRepo" ? "page" : undefined} onClick={() => navigate({ screen: "addRepo" })}>
@@ -163,7 +163,7 @@ export function Sidebar({ hidden = false, repos, branchesByPath, onRefreshBranch
           {t("addRepository")}
         </NavItem>
 
-        <span className="flex items-center justify-between px-2 pt-7 pb-3 text-xs font-medium text-muted">
+        <span className="flex items-center justify-between px-2 pt-7 pb-3 font-display text-xs font-bold tracking-[0.14em] text-muted uppercase">
           {t("repositories")}
           <span className="text-faint tabular-nums">{repos.length}</span>
         </span>

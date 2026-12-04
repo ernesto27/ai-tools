@@ -400,7 +400,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
 
           {saveError && <p role="alert" className="text-sm whitespace-pre-wrap break-words text-bad">{messageText(saveError, t)}</p>}
 
-          <div className="flex border-t border-line pt-4">
+          <div className="flex border-t border-line pt-4 pb-12">
             <PrimaryButton
               size="lg"
               className="self-start"

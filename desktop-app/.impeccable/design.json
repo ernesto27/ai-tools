@@ -1,0 +1,446 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T14:40:52+00:00",
+  "title": "Design System: Soft Factory Desktop",
+  "extensions": {
+    "colorMeta": {
+      "flap-white": {
+        "role": "primary",
+        "displayName": "Flap White",
+        "cssVar": "--color-accent",
+        "canonical": "#ecece8",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#82827f",
+          "#a5a5a2",
+          "#c9c9c7",
+          "#eeeeed"
+        ],
+        "daylight": "#141517 (Board Black primary)"
+      },
+      "departure-amber": {
+        "role": "secondary",
+        "displayName": "Departure Amber",
+        "cssVar": "--color-lamp / --color-info",
+        "canonical": "#f5b400",
+        "tonalRamp": [
+          "#140900",
+          "#362000",
+          "#5d3a00",
+          "#875600",
+          "#b27500",
+          "#ce9c30",
+          "#eac37b",
+          "#ffebba"
+        ],
+        "daylight": "#f5b400 lamp; #7a4f00 for amber text and focus"
+      },
+      "alarm-red": {
+        "role": "tertiary",
+        "displayName": "Alarm Red",
+        "cssVar": "--color-alarm",
+        "canonical": "#d3392c",
+        "tonalRamp": [
+          "#1b0302",
+          "#460f0a",
+          "#751f17",
+          "#a93025",
+          "#dd4637",
+          "#f67b6b",
+          "#ffac9d",
+          "#ffdbd0"
+        ]
+      },
+      "go-green": {
+        "role": "tertiary",
+        "displayName": "Go Green",
+        "cssVar": "--color-go",
+        "canonical": "#4fc27f",
+        "tonalRamp": [
+          "#000f05",
+          "#022e17",
+          "#064f2b",
+          "#0d7442",
+          "#1e9a5b",
+          "#65ba85",
+          "#9cdab0",
+          "#d0fbdd"
+        ]
+      },
+      "concourse-canvas": {
+        "role": "neutral",
+        "displayName": "Concourse Canvas",
+        "cssVar": "--color-canvas",
+        "canonical": "#1d1f22",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414244",
+          "#5f6164",
+          "#808286",
+          "#a3a5a8",
+          "#c7c9cc",
+          "#edeef0"
+        ],
+        "daylight": "#e9ecee"
+      },
+      "steel-shell": {
+        "role": "neutral",
+        "displayName": "Steel Shell",
+        "cssVar": "--color-steel",
+        "canonical": "#2a2d30",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#404244",
+          "#5f6264",
+          "#7f8386",
+          "#a2a5a8",
+          "#c7c9cc",
+          "#edeff0"
+        ],
+        "daylight": "#d9dde1"
+      },
+      "board": {
+        "role": "neutral",
+        "displayName": "Board Black",
+        "cssVar": "--color-board",
+        "canonical": "#121212",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ],
+        "daylight": "#dce0e3"
+      },
+      "flap-face": {
+        "role": "neutral",
+        "displayName": "Flap Face",
+        "cssVar": "--color-flap",
+        "canonical": "#0c0d0e",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#414243",
+          "#606162",
+          "#818284",
+          "#a4a5a6",
+          "#c8c9ca",
+          "#eeeeef"
+        ],
+        "daylight": "#0c0d0e (unchanged)"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "cssVar": "--color-ink",
+        "canonical": "#e4e5e3",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424241",
+          "#616160",
+          "#828381",
+          "#a4a5a4",
+          "#c9c9c8",
+          "#eeeeee"
+        ],
+        "daylight": "#1d2024"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "cssVar": "--color-muted",
+        "canonical": "#a2a7ad",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#232527",
+          "#404245",
+          "#5e6266",
+          "#7e8388",
+          "#a1a5aa",
+          "#c6c9cd",
+          "#eceff1"
+        ],
+        "daylight": "#4e545b"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "cssVar": "--color-line",
+        "canonical": "#303338",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404245",
+          "#5f6166",
+          "#7f8288",
+          "#a2a5aa",
+          "#c7c9cd",
+          "#edeef1"
+        ],
+        "daylight": "#cfd4d8"
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Signal Red",
+        "cssVar": "--color-bad",
+        "canonical": "#f2594b",
+        "tonalRamp": [
+          "#1b0302",
+          "#450f0b",
+          "#751f19",
+          "#a83128",
+          "#dc473b",
+          "#f57c6d",
+          "#ffac9e",
+          "#ffdbd1"
+        ],
+        "daylight": "#b3261e"
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Success Green",
+        "cssVar": "--color-ok",
+        "canonical": "#63c58c",
+        "tonalRamp": [
+          "#010f06",
+          "#082d19",
+          "#144e30",
+          "#227248",
+          "#349862",
+          "#6eb88b",
+          "#a1d9b5",
+          "#d3fae0"
+        ],
+        "daylight": "#1d7040"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Screen title, e.g. the branch name. Base 36px x --font-scale 1.25."
+      },
+      "board-time": {
+        "displayName": "Board Time",
+        "purpose": "Start time in each board row; tabular figures."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads such as the run count; wordmark at the same size."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default reading text and inputs (Barlow)."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Sidebar navigation and legend definitions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Board column heads, date under the time, sidebar group head with count. Never an eyebrow above a title."
+      },
+      "flap": {
+        "displayName": "Flap",
+        "purpose": "Stage codes and status words on split-flap tiles."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Primary and outline buttons, uppercase 0.08em."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Run ids, worktree paths, branch names. Never prose."
+      }
+    },
+    "shadows": [
+      {
+        "name": "flap-hinge",
+        "value": "linear-gradient(to bottom, rgb(255 255 255 / 0.07) calc(50% - 0.5px), rgb(0 0 0 / 0.7) calc(50% - 0.5px) calc(50% + 0.5px), rgb(0 0 0 / 0.12) calc(50% + 0.5px))",
+        "purpose": "Background image on every flap tile: the fold seam across the face. The world's only lighting effect; no drop shadows."
+      },
+      {
+        "name": "lamp-ring",
+        "value": "inset 0 0 0 2px var(--color-lamp)",
+        "purpose": "Interrupted or unfinished run lamp: amber ring on a transparent lamp."
+      }
+    ],
+    "motion": [
+      {
+        "name": "flap-fold",
+        "value": "180ms steps(3, end) forwards; rotateX(0deg -> -90deg), opacity 1 -> 0 on the tile's upper half (transform-origin 50% 100%, perspective 120px)",
+        "purpose": "A tile flips once when its state changes; never on load, refresh or navigation. Reduced motion: no animation, instant swap."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stacked",
+        "value": "760px",
+        "purpose": "At or below: sidebar stacks on top (max 36dvh), board head hides, stages move to a second row."
+      }
+    ],
+    "fontScale": {
+      "name": "--font-scale",
+      "value": "1.25",
+      "purpose": "Multiplies every text size and the fixed board/sidebar column widths; frontmatter sizes are rendered values at 1.25."
+    },
+    "themes": {
+      "default": "dark (@theme in src/index.css)",
+      "daylight": ":root[data-theme=\"light\"] overrides ground, board body, ink and lines; flap face, edge, ink, dim, lamp, alarm and go are theme-independent",
+      "switch": "Settings screen only"
+    },
+    "coverage": {
+      "carriesWorld": [
+        "App shell (sidebar, shared primitives in src/components/ui.tsx)",
+        "Branch runs"
+      ],
+      "inheritsTokensOnly": [
+        "Add repository",
+        "New run",
+        "Run detail",
+        "Config",
+        "Schedules",
+        "Settings",
+        "Dependency setup"
+      ]
+    },
+    "adaptations": [
+      "No 'Updated hh:mm:ss' timestamp (user decision; no logic change).",
+      "Theme switch stays in Settings, not the sidebar (user decision).",
+      "No task, agent/model, risk or duration columns: the backend does not provide them for Branch runs.",
+      "Side stripes banned; running and selected states use fills, washes and lamps (user decision).",
+      "Go green (#4fc27f) marks succeeded (user request).",
+      "Tiles flip only when their state changes.",
+      "Design work changes only React markup and CSS; logic changes need the user's approval first."
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action per header (New run). Flap-white fill in dark, board-black in daylight.",
+      "html": "<button class=\"ds-btn-primary\">New run</button>",
+      "css": ":host{--color-accent:#ecece8;--color-accent-hover:#ffffff;--color-on-accent:#121314;--color-field:#17191b;--color-field-line:#474b51;--color-ink:#e4e5e3;--color-ink-strong:#f6f6f3;--color-muted:#a2a7ad;--color-faint:#93989e;--color-info:#f5b400;--color-hover:#2a2d31;--color-selected:#363a40;--color-steel:#2a2d30;--color-board:#121212;--color-board-head:#0b0b0c;--color-board-rule:#000000;--color-board-line:#26282b;--color-board-hover:#1a1b1d;--color-flap:#0c0d0e;--color-flap-edge:#2f3337;--color-flap-ink:#f2f2ef;--color-flap-dim:#868b91;--color-lamp:#f5b400;--color-lamp-ink:#121314;--color-alarm:#d3392c;--color-go:#4fc27f;--font-sans:'Barlow',system-ui,sans-serif;--font-display:'Barlow Condensed','Barlow',system-ui,sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--font-scale:1.25;}.ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding-inline:18px;border:0;border-radius:4px;background:var(--color-accent);color:var(--color-on-accent);font-family:var(--font-display);font-size:calc(14px*var(--font-scale));font-weight:600;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;}.ds-btn-primary:hover{background:var(--color-accent-hover);}.ds-btn-primary:focus-visible{outline:2px solid var(--color-info);outline-offset:2px;}.ds-btn-primary:disabled{opacity:0.4;cursor:not-allowed;}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary header actions (Refresh, Continue).",
+      "html": "<button class=\"ds-btn-outline\">Refresh</button>",
+      "css": ":host{--color-accent:#ecece8;--color-accent-hover:#ffffff;--color-on-accent:#121314;--color-field:#17191b;--color-field-line:#474b51;--color-ink:#e4e5e3;--color-ink-strong:#f6f6f3;--color-muted:#a2a7ad;--color-faint:#93989e;--color-info:#f5b400;--color-hover:#2a2d31;--color-selected:#363a40;--color-steel:#2a2d30;--color-board:#121212;--color-board-head:#0b0b0c;--color-board-rule:#000000;--color-board-line:#26282b;--color-board-hover:#1a1b1d;--color-flap:#0c0d0e;--color-flap-edge:#2f3337;--color-flap-ink:#f2f2ef;--color-flap-dim:#868b91;--color-lamp:#f5b400;--color-lamp-ink:#121314;--color-alarm:#d3392c;--color-go:#4fc27f;--font-sans:'Barlow',system-ui,sans-serif;--font-display:'Barlow Condensed','Barlow',system-ui,sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--font-scale:1.25;}.ds-btn-outline{min-height:40px;padding-inline:14px;border:1px solid var(--color-field-line);border-radius:4px;background:var(--color-field);color:var(--color-ink);font-family:var(--font-display);font-size:calc(13px*var(--font-scale));font-weight:600;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;}.ds-btn-outline:hover{border-color:var(--color-muted);}.ds-btn-outline:focus-visible{outline:2px solid var(--color-info);outline-offset:2px;}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Shared input: field fill, field-line stroke, amber focus outline.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search repositories and branches\">",
+      "css": ":host{--color-accent:#ecece8;--color-accent-hover:#ffffff;--color-on-accent:#121314;--color-field:#17191b;--color-field-line:#474b51;--color-ink:#e4e5e3;--color-ink-strong:#f6f6f3;--color-muted:#a2a7ad;--color-faint:#93989e;--color-info:#f5b400;--color-hover:#2a2d31;--color-selected:#363a40;--color-steel:#2a2d30;--color-board:#121212;--color-board-head:#0b0b0c;--color-board-rule:#000000;--color-board-line:#26282b;--color-board-hover:#1a1b1d;--color-flap:#0c0d0e;--color-flap-edge:#2f3337;--color-flap-ink:#f2f2ef;--color-flap-dim:#868b91;--color-lamp:#f5b400;--color-lamp-ink:#121314;--color-alarm:#d3392c;--color-go:#4fc27f;--font-sans:'Barlow',system-ui,sans-serif;--font-display:'Barlow Condensed','Barlow',system-ui,sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--font-scale:1.25;}.ds-input{min-height:38px;padding-inline:10px;border:1px solid var(--color-field-line);border-radius:6px;background:var(--color-field);color:var(--color-ink);font-family:var(--font-sans);font-size:calc(14px*var(--font-scale));}.ds-input::placeholder{color:var(--color-faint);}.ds-input:focus-visible{border-color:var(--color-accent);outline:2px solid var(--color-info);outline-offset:2px;}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Steel shell with a condensed group head and muted items; current page filled, no stripes.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-nav-head\">Repositories <span>1</span></span><button class=\"ds-nav-item\">Config</button><button class=\"ds-nav-item\">New run</button><button class=\"ds-nav-item\" aria-current=\"page\">Runs</button></nav>",
+      "css": ":host{--color-accent:#ecece8;--color-accent-hover:#ffffff;--color-on-accent:#121314;--color-field:#17191b;--color-field-line:#474b51;--color-ink:#e4e5e3;--color-ink-strong:#f6f6f3;--color-muted:#a2a7ad;--color-faint:#93989e;--color-info:#f5b400;--color-hover:#2a2d31;--color-selected:#363a40;--color-steel:#2a2d30;--color-board:#121212;--color-board-head:#0b0b0c;--color-board-rule:#000000;--color-board-line:#26282b;--color-board-hover:#1a1b1d;--color-flap:#0c0d0e;--color-flap-edge:#2f3337;--color-flap-ink:#f2f2ef;--color-flap-dim:#868b91;--color-lamp:#f5b400;--color-lamp-ink:#121314;--color-alarm:#d3392c;--color-go:#4fc27f;--font-sans:'Barlow',system-ui,sans-serif;--font-display:'Barlow Condensed','Barlow',system-ui,sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--font-scale:1.25;}.ds-nav{display:flex;flex-direction:column;gap:2px;width:calc(220px*var(--font-scale));padding:16px;background:var(--color-steel);font-family:var(--font-sans);font-size:calc(13.5px*var(--font-scale));}.ds-nav-head{display:flex;justify-content:space-between;padding:0 8px 12px;font-family:var(--font-display);font-size:calc(12px*var(--font-scale));font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--color-muted);}.ds-nav-head span{color:var(--color-faint);}.ds-nav-item{min-height:32px;padding-inline:8px;border:0;border-radius:6px;background:transparent;color:var(--color-muted);text-align:left;font:inherit;cursor:pointer;}.ds-nav-item:hover{background:var(--color-hover);color:var(--color-ink);}.ds-nav-item[aria-current=page]{background:var(--color-selected);color:var(--color-ink);font-weight:500;}.ds-nav-item:focus-visible{outline:2px solid var(--color-info);outline-offset:2px;}"
+    },
+    {
+      "name": "Stage Flap Tiles",
+      "kind": "custom",
+      "refersTo": "flap-tile",
+      "description": "Five split-flap stage tiles with two-letter codes; face colored by state; flips once on state change.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-flap\" data-state=\"SUCCEEDED\">IM</span><span class=\"ds-flap\" data-state=\"RUNNING\" data-flip>CR</span><span class=\"ds-flap\" data-state=\"PENDING\">SR</span><span class=\"ds-flap\" data-state=\"FAILED\">RK</span><span class=\"ds-flap\" data-state=\"SKIPPED\">RV</span></div>",
+      "css": ":host{--color-accent:#ecece8;--color-accent-hover:#ffffff;--color-on-accent:#121314;--color-field:#17191b;--color-field-line:#474b51;--color-ink:#e4e5e3;--color-ink-strong:#f6f6f3;--color-muted:#a2a7ad;--color-faint:#93989e;--color-info:#f5b400;--color-hover:#2a2d31;--color-selected:#363a40;--color-steel:#2a2d30;--color-board:#121212;--color-board-head:#0b0b0c;--color-board-rule:#000000;--color-board-line:#26282b;--color-board-hover:#1a1b1d;--color-flap:#0c0d0e;--color-flap-edge:#2f3337;--color-flap-ink:#f2f2ef;--color-flap-dim:#868b91;--color-lamp:#f5b400;--color-lamp-ink:#121314;--color-alarm:#d3392c;--color-go:#4fc27f;--font-sans:'Barlow',system-ui,sans-serif;--font-display:'Barlow Condensed','Barlow',system-ui,sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--font-scale:1.25;}.ds-flap{display:inline-grid;place-items:center;min-width:calc(30px*var(--font-scale));height:calc(28px*var(--font-scale));padding-inline:6px;border:1px solid var(--color-flap-edge);border-radius:3px;background-color:var(--color-flap);background-image:linear-gradient(to bottom,rgb(255 255 255 / 0.07) calc(50% - 0.5px),rgb(0 0 0 / 0.7) calc(50% - 0.5px) calc(50% + 0.5px),rgb(0 0 0 / 0.12) calc(50% + 0.5px));color:var(--color-flap-ink);font-family:var(--font-display);font-size:calc(13px*var(--font-scale));font-weight:700;letter-spacing:0.06em;line-height:1;text-transform:uppercase;position:relative;perspective:120px;}.ds-flap::before{content:'';position:absolute;inset:0 0 50% 0;border-radius:2px 2px 0 0;background:inherit;transform-origin:50% 100%;opacity:0;pointer-events:none;}.ds-flap[data-flip]::before{animation:ds-flap-fold 180ms steps(3,end) forwards;}@keyframes ds-flap-fold{from{transform:rotateX(0deg);opacity:1;}to{transform:rotateX(-90deg);opacity:0;}}@media (prefers-reduced-motion:reduce){.ds-flap[data-flip]::before{animation:none;}}.ds-row{display:flex;gap:6px;padding:14px 16px;background:var(--color-board);}.ds-flap[data-state=SUCCEEDED]{color:var(--color-go);}.ds-flap[data-state=RUNNING]{border-color:var(--color-lamp);background-color:var(--color-lamp);color:var(--color-lamp-ink);}.ds-flap[data-state=FAILED]{border-color:var(--color-alarm);background-color:var(--color-alarm);color:#ffffff;}.ds-flap[data-state=PENDING]{color:var(--color-flap-dim);}.ds-flap[data-state=SKIPPED]{border-style:dashed;background:transparent;color:var(--color-faint);}"
+    },
+    {
+      "name": "Status Flap",
+      "kind": "chip",
+      "refersTo": "flap-status",
+      "description": "Wide flap tile carrying only the status word; stays on the dark face.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-flap ds-flap-wide\" data-state=\"RUNNING\">Running</span><span class=\"ds-flap ds-flap-wide\" data-state=\"FAILED\">Failed</span><span class=\"ds-flap ds-flap-wide\" data-state=\"SUCCEEDED\">Succeeded</span></div>",
+      "css": ":host{--color-accent:#ecece8;--color-accent-hover:#ffffff;--color-on-accent:#121314;--color-field:#17191b;--color-field-line:#474b51;--color-ink:#e4e5e3;--color-ink-strong:#f6f6f3;--color-muted:#a2a7ad;--color-faint:#93989e;--color-info:#f5b400;--color-hover:#2a2d31;--color-selected:#363a40;--color-steel:#2a2d30;--color-board:#121212;--color-board-head:#0b0b0c;--color-board-rule:#000000;--color-board-line:#26282b;--color-board-hover:#1a1b1d;--color-flap:#0c0d0e;--color-flap-edge:#2f3337;--color-flap-ink:#f2f2ef;--color-flap-dim:#868b91;--color-lamp:#f5b400;--color-lamp-ink:#121314;--color-alarm:#d3392c;--color-go:#4fc27f;--font-sans:'Barlow',system-ui,sans-serif;--font-display:'Barlow Condensed','Barlow',system-ui,sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--font-scale:1.25;}.ds-flap{display:inline-grid;place-items:center;min-width:calc(30px*var(--font-scale));height:calc(28px*var(--font-scale));padding-inline:6px;border:1px solid var(--color-flap-edge);border-radius:3px;background-color:var(--color-flap);background-image:linear-gradient(to bottom,rgb(255 255 255 / 0.07) calc(50% - 0.5px),rgb(0 0 0 / 0.7) calc(50% - 0.5px) calc(50% + 0.5px),rgb(0 0 0 / 0.12) calc(50% + 0.5px));color:var(--color-flap-ink);font-family:var(--font-display);font-size:calc(13px*var(--font-scale));font-weight:700;letter-spacing:0.06em;line-height:1;text-transform:uppercase;position:relative;perspective:120px;}.ds-flap::before{content:'';position:absolute;inset:0 0 50% 0;border-radius:2px 2px 0 0;background:inherit;transform-origin:50% 100%;opacity:0;pointer-events:none;}.ds-flap[data-flip]::before{animation:ds-flap-fold 180ms steps(3,end) forwards;}@keyframes ds-flap-fold{from{transform:rotateX(0deg);opacity:1;}to{transform:rotateX(-90deg);opacity:0;}}@media (prefers-reduced-motion:reduce){.ds-flap[data-flip]::before{animation:none;}}.ds-row{display:flex;gap:8px;padding:14px 16px;background:var(--color-board);}.ds-flap-wide{min-width:calc(104px*var(--font-scale));letter-spacing:0.14em;}.ds-flap-wide[data-state=RUNNING]{color:var(--color-lamp);}.ds-flap-wide[data-state=FAILED]{color:#ff7a6b;}.ds-flap-wide[data-state=SUCCEEDED]{border-color:color-mix(in srgb,var(--color-go) 55%,var(--color-flap-edge));color:var(--color-go);}"
+    },
+    {
+      "name": "Departure Board",
+      "kind": "card",
+      "refersTo": "board",
+      "description": "Branch runs board: fixed columns (lamp, start, stages, status), head strip with 2px rule, amber wash on the running row.",
+      "html": "<div class=\"ds-board\"><div class=\"ds-brow ds-bhead\"><span></span><span>Start</span><span>Stages</span><span class=\"ds-end\">Status</span></div><div class=\"ds-brow ds-entry\" data-state=\"RUNNING\"><span class=\"ds-lampcell\"><i class=\"ds-lamp\" data-state=\"RUNNING\"></i></span><span class=\"ds-start\"><b>12:00</b><small>Nov 01, 2026</small></span><span class=\"ds-mid\">IM CR SR RK RV</span><span class=\"ds-end\">Running</span></div><div class=\"ds-brow ds-entry\" data-state=\"SUCCEEDED\"><span class=\"ds-lampcell\"><i class=\"ds-lamp\" data-state=\"SUCCEEDED\"></i></span><span class=\"ds-start\"><b>09:41</b><small>Oct 31, 2026</small></span><span class=\"ds-mid\">IM CR SR RK RV</span><span class=\"ds-end\">Succeeded</span></div></div>",
+      "css": ":host{--color-accent:#ecece8;--color-accent-hover:#ffffff;--color-on-accent:#121314;--color-field:#17191b;--color-field-line:#474b51;--color-ink:#e4e5e3;--color-ink-strong:#f6f6f3;--color-muted:#a2a7ad;--color-faint:#93989e;--color-info:#f5b400;--color-hover:#2a2d31;--color-selected:#363a40;--color-steel:#2a2d30;--color-board:#121212;--color-board-head:#0b0b0c;--color-board-rule:#000000;--color-board-line:#26282b;--color-board-hover:#1a1b1d;--color-flap:#0c0d0e;--color-flap-edge:#2f3337;--color-flap-ink:#f2f2ef;--color-flap-dim:#868b91;--color-lamp:#f5b400;--color-lamp-ink:#121314;--color-alarm:#d3392c;--color-go:#4fc27f;--font-sans:'Barlow',system-ui,sans-serif;--font-display:'Barlow Condensed','Barlow',system-ui,sans-serif;--font-mono:'Geist Mono',ui-monospace,monospace;--font-scale:1.25;}.ds-board{overflow:hidden;border:1px solid var(--color-board-line);border-radius:4px;background:var(--color-board);color:var(--color-ink);font-family:var(--font-sans);font-variant-numeric:tabular-nums;}.ds-brow{display:grid;grid-template-columns:40px calc(132px*var(--font-scale)) minmax(0,1fr) calc(148px*var(--font-scale));}.ds-brow>span{display:flex;align-items:center;padding:14px 16px;}.ds-brow>span+span+span{border-left:1px solid var(--color-board-line);}.ds-bhead{border-bottom:2px solid var(--color-board-rule);background:var(--color-board-head);font-family:var(--font-display);font-size:calc(12px*var(--font-scale));font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--color-muted);}.ds-bhead>span{padding-block:9px;}.ds-entry{border-bottom:1px solid var(--color-board-line);cursor:pointer;}.ds-entry:last-child{border-bottom:0;}.ds-entry:hover{background:var(--color-board-hover);}.ds-entry[data-state=RUNNING]{background:color-mix(in srgb,var(--color-lamp) 8%,var(--color-board));}.ds-lampcell{justify-content:center;padding-inline:0 !important;}.ds-lamp{width:9px;height:9px;border-radius:999px;background:var(--color-field-line);}.ds-lamp[data-state=RUNNING]{background:var(--color-lamp);}.ds-lamp[data-state=SUCCEEDED]{background:var(--color-go);}.ds-start{flex-direction:column;align-items:flex-start !important;gap:6px;}.ds-start b{font-family:var(--font-display);font-size:calc(22px*var(--font-scale));font-weight:600;line-height:1;color:var(--color-ink-strong);}.ds-start small{font-family:var(--font-display);font-size:calc(12px*var(--font-scale));font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-muted);}.ds-mid{font-family:var(--font-display);font-weight:700;letter-spacing:0.06em;}.ds-end{justify-content:flex-end;font-family:var(--font-display);font-weight:700;letter-spacing:0.14em;text-transform:uppercase;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Departure Board",
+    "overview": "Runs are departures. A branch's runs sit on a matte black split-flap board, ranked by start time, in fixed columns that never move; only the tiles change. Each pipeline stage is a split-flap tile carrying its two-letter code (IM, CR, SR, RK, RV), and the run's status sits in a wider tile of the same face. A single lamp at the left edge of each row says, from across the room, which run is moving now (amber), which failed (red), which finished (green), and which never ran (grey). The shell around the board is the station concourse: a steel-grey sidebar and a quiet steel ground, so the board is the darkest, most legible object on screen.\n\nThe board is an instrument, not a dashboard. Density is moderate and tabular; numbers are tabular figures; Barlow Condensed speaks in the board's fixed cells (times, stage codes, statuses, column heads, buttons, titles) while Barlow carries reading text and Geist Mono carries ids and worktree paths. Daylight (the light theme) is the same board under station lighting: the ground and panels go pale steel, but flap faces stay dark. The system deliberately refuses the category default of a neutral dark list with pastel status badges.\n\nAs built, the world lives fully in the app shell (sidebar, buttons, fields, tokens) and the Branch runs screen. New run, Run detail, Config, Schedules, Settings, Add repository and Dependency setup inherit the tokens, fonts and shared primitives but have not yet been redesigned into the world; their legacy rounded cards (10-12px), dashed empty states and markdown styling predate it and are not rules.",
+    "keyCharacteristics": [
+      "Matte flap-black board on a steel concourse, in both themes.",
+      "Split-flap tiles with a hinge line across the face for stage and status.",
+      "One amber lamp per moving run; red, green and grey lamps for the rest.",
+      "Fixed board columns; state changes flip a tile once, never re-layout.",
+      "Condensed uppercase for board cells and controls, plain Barlow for reading.",
+      "Flat: depth comes from tone and hairline rules, not shadows."
+    ],
+    "rules": [
+      {
+        "name": "The Amber Means Moving Rule",
+        "body": "Amber marks a run or stage in progress, plus the instrument's own attention marks (focus, caret, selection). It never decorates, never labels a category, never fills a button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dark Face Rule",
+        "body": "Flap faces, flap edges and flap ink are theme-independent. Daylight changes the ground and the board body, never the tiles.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lamp, Not Stripe Rule",
+        "body": "Running and selected states are shown with fills, washes (8% of the lamp color into the board) and the round lamp. No colored side stripe on rows, cards or nav items.",
+        "section": "colors"
+      },
+      {
+        "name": "The Board Voice Rule",
+        "body": "Condensed uppercase is reserved for what would be painted or flapped on a board: fixed cells, codes, statuses, column heads and buttons. Sentences, descriptions and error reasons are Barlow in sentence case.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Board Rule",
+        "body": "The board sets `font-variant-numeric: tabular-nums` so times and counts never shift width.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Board Rule",
+        "body": "Surfaces never lift. State shows as a fill, a wash or a lamp, never as elevation.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep flap faces (#0c0d0e), edges (#2f3337) and ink (#f2f2ef) identical in both themes; change only the ground and board body for daylight.",
+      "Do mark a moving run with the amber lamp, an amber tile face and an 8% amber row wash; mark failure with red, success with green (#4fc27f).",
+      "Do keep board columns fixed and let state changes show only as a single 180ms stepped flip on the tile that changed.",
+      "Do use Barlow Condensed uppercase for board cells, codes, statuses, column heads and buttons, and Barlow sentence case for everything a person reads as prose.",
+      "Do put ids, paths and branch names in Geist Mono.",
+      "Do honor reduced motion by swapping tile states instantly.",
+      "Do keep design work to markup and CSS; a change that needs new data or logic (for example a column the backend does not provide) waits for the user's approval."
+    ],
+    "donts": [
+      "Don't use colored side stripes to mark running, selected or current items; use fills, washes and lamps.",
+      "Don't use amber for decoration, categories or buttons; amber means in progress, plus focus, caret and selection.",
+      "Don't add drop shadows or elevation; the board is flat.",
+      "Don't render statuses as pastel rounded badges; statuses are flap tiles.",
+      "Don't flip tiles on load, refresh or navigation; only a real state change flips.",
+      "Don't add an \"Updated hh:mm:ss\" timestamp or a sidebar theme switch; both were declined.",
+      "Don't put a condensed uppercase label above a title as an eyebrow."
+    ]
+  }
+}

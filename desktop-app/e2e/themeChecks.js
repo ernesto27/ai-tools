@@ -31,7 +31,7 @@ export async function runThemeChecks(browser, artifacts) {
     const toggle = await browser.$('[data-testid="theme-toggle"]');
     assert.equal(await toggle.getAttribute("aria-checked"), String(theme === "dark"));
     assert.equal((await state()).background,
-      theme === "dark" ? "rgb(17, 17, 16)" : "rgb(255, 255, 255)");
+      theme === "dark" ? "rgb(29, 31, 34)" : "rgb(233, 236, 238)");
   };
   try {
     await ready();

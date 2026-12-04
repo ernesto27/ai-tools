@@ -507,8 +507,9 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
 
   await screen("Branch runs", async () => {
     await openRuns();
-    await text("main article h3", runId);
-    await text("main article dd", "FAILED");
+    await (await browser.$(`main button[aria-label="Open run ${runId}"]`)).waitForExist({ timeout: 15_000 });
+    await text('main [role="rowgroup"] .board-time', "12:00");
+    await text('main [role="rowgroup"] .flap-wide', "FAILED");
   });
 
   await screen("New run Run", async () => {

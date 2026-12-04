@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 .stage-activity {
   display: flex;
@@ -169,29 +170,47 @@
 }
 
 @theme {
-  --font-sans: "Geist", system-ui, sans-serif;
+  /* Departure Board world: Barlow for reading, Barlow Condensed for the board's fixed cells. */
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
 
   /* Only the design's palette is available as utilities (bg-panel, text-muted, border-line…). */
   --color-*: initial;
-  --color-canvas: #111110;
-  --color-accent: #5479e0;
-  --color-accent-hover: #4369d1;
-  --color-on-accent: #ffffff;
-  --color-ink: #edece8;
-  --color-ink-strong: #ffffff;
-  --color-muted: #9b9a95;
-  --color-faint: #5e5d59;
-  --color-line: #262624;
-  --color-field-line: #363531;
-  --color-field: #171716;
-  --color-panel: #1a1a19;
-  --color-selected: #1f1f1d;
-  --color-hover: #181817;
-  --color-ok: #5bbf85;
-  --color-bad: #f07a6e;
-  --color-warn: #e0a94a;
-  --color-info: #7fa8f5;
+  --color-canvas: #1d1f22;
+  --color-accent: #ecece8;
+  --color-accent-hover: #ffffff;
+  --color-on-accent: #121314;
+  --color-ink: #e4e5e3;
+  --color-ink-strong: #f6f6f3;
+  --color-muted: #a2a7ad;
+  --color-faint: #93989e;
+  --color-line: #303338;
+  --color-field-line: #474b51;
+  --color-field: #17191b;
+  --color-panel: #17191b;
+  --color-selected: #363a40;
+  --color-hover: #2a2d31;
+  --color-ok: #63c58c;
+  --color-bad: #f2594b;
+  --color-warn: #f5b400;
+  --color-info: #f5b400;
+
+  /* The board itself: flap faces stay dark in both themes; amber is the row lamp. */
+  --color-steel: #2a2d30;
+  --color-board: #121212;
+  --color-board-head: #0b0b0c;
+  --color-board-rule: #000000;
+  --color-board-line: #26282b;
+  --color-board-hover: #1a1b1d;
+  --color-flap: #0c0d0e;
+  --color-flap-edge: #2f3337;
+  --color-flap-ink: #f2f2ef;
+  --color-flap-dim: #868b91;
+  --color-lamp: #f5b400;
+  --color-lamp-ink: #121314;
+  --color-alarm: #d3392c;
+  --color-go: #4fc27f;
 
   /* The design's type scale (px at scale 1), all multiplied by --font-scale. */
   --text-*: initial;
@@ -218,24 +237,31 @@
 }
 
 :root[data-theme="light"] {
-  --color-canvas: #ffffff;
-  --color-accent: #365ccb;
-  --color-accent-hover: #294bb1;
-  --color-on-accent: #ffffff;
-  --color-ink: #242424;
-  --color-ink-strong: #111110;
-  --color-muted: #626262;
-  --color-faint: #686868;
-  --color-line: #dedede;
-  --color-field-line: #828282;
+  /* The same board in daylight: pale steel ground, dark flap faces. */
+  --color-canvas: #e9ecee;
+  --color-accent: #141517;
+  --color-accent-hover: #2c2e31;
+  --color-on-accent: #f2f2ef;
+  --color-ink: #1d2024;
+  --color-ink-strong: #0c0d0e;
+  --color-muted: #4e545b;
+  --color-faint: #5f656c;
+  --color-line: #cfd4d8;
+  --color-field-line: #858b92;
   --color-field: #ffffff;
-  --color-panel: #f5f5f5;
-  --color-selected: #e8e8e8;
-  --color-hover: #f0f0f0;
-  --color-ok: #247346;
-  --color-bad: #b33328;
-  --color-warn: #875800;
-  --color-info: #285db0;
+  --color-panel: #e1e5e8;
+  --color-selected: #d3d8dc;
+  --color-hover: #dfe3e6;
+  --color-ok: #1d7040;
+  --color-bad: #b3261e;
+  --color-warn: #7a4f00;
+  --color-info: #7a4f00;
+  --color-steel: #d9dde1;
+  --color-board: #dce0e3;
+  --color-board-head: #c9ced3;
+  --color-board-rule: #2c3035;
+  --color-board-line: #bfc5ca;
+  --color-board-hover: #d2d7db;
 }
 
 @layer base {
@@ -268,10 +294,6 @@
 }
 
 /* Layout shared by the repository chooser and every application screen. */
-.app-sidebar {
-  background: var(--color-field);
-}
-
 .app-sidebar[hidden] {
   display: none;
 }
@@ -281,8 +303,8 @@
   padding-top: 40px;
 }
 
-.nav-item[aria-current="page"] {
-  box-shadow: inset 3px 0 var(--color-accent);
+.app-sidebar {
+  background: var(--color-steel);
 }
 
 .repository-list {
@@ -382,4 +404,213 @@
     margin-left: 0;
     padding-left: 12px;
   }
+}
+
+/* ---------- Browser surfaces in the board's palette ---------- */
+::selection {
+  background: color-mix(in srgb, var(--color-lamp) 35%, transparent);
+  color: var(--color-ink-strong);
+}
+
+:root {
+  caret-color: var(--color-lamp);
+  scrollbar-color: var(--color-field-line) transparent;
+}
+
+/* ---------- Departure board (Branch runs) ---------- */
+.board {
+  overflow: hidden;
+  border: 1px solid var(--color-board-line);
+  border-radius: 4px;
+  background: var(--color-board);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 40px calc(132px * var(--font-scale)) minmax(0, 1fr) calc(148px * var(--font-scale));
+  align-items: stretch;
+  padding-right: 4px;
+}
+
+/* Fixed columns, each a cell with its own rule: the columns never move, only their flaps. */
+.board-cell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: 14px 16px;
+}
+
+.board-cell + .board-cell + .board-cell {
+  border-left: 1px solid var(--color-board-line);
+}
+
+.board-cell-lamp {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.board-cell-start {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+}
+
+.board-cell-status {
+  justify-content: flex-end;
+}
+
+.board-head {
+  border-bottom: 2px solid var(--color-board-rule);
+  background: var(--color-board-head);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.board-head > .board-cell {
+  padding-block: 9px;
+}
+
+.board-entry {
+  position: relative;
+  border-bottom: 1px solid var(--color-board-line);
+}
+
+.board-entry:last-child {
+  border-bottom: 0;
+}
+
+.board-entry:hover,
+.board-entry:focus-within {
+  background: var(--color-board-hover);
+}
+
+.board-entry[data-state="RUNNING"],
+.board-entry[data-state="STARTED"] {
+  background: color-mix(in srgb, var(--color-lamp) 8%, var(--color-board));
+}
+
+.board-entry[data-state="FAILED"] {
+  background: color-mix(in srgb, var(--color-alarm) 8%, var(--color-board));
+}
+
+.board-time {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-ink-strong);
+}
+
+.board-lamp {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--color-field-line);
+}
+
+.board-lamp[data-state="RUNNING"],
+.board-lamp[data-state="STARTED"] { background: var(--color-lamp); }
+.board-lamp[data-state="FAILED"] { background: var(--color-alarm); }
+.board-lamp[data-state="SUCCEEDED"] { background: var(--color-go); }
+.board-lamp[data-state="INTERRUPTED"],
+.board-lamp[data-state="UNFINISHED"] { background: transparent; box-shadow: inset 0 0 0 2px var(--color-lamp); }
+
+.board-reason {
+  margin: 0 20px 0 56px;
+  padding-bottom: 14px;
+  color: var(--color-bad);
+}
+
+/* A split-flap tile: dark face, flap-white letters, the hinge across the middle drawn behind them. */
+.flap {
+  display: inline-grid;
+  min-width: calc(30px * var(--font-scale));
+  height: calc(28px * var(--font-scale));
+  place-items: center;
+  border: 1px solid var(--color-flap-edge);
+  border-radius: 3px;
+  background-color: var(--color-flap);
+  background-image: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.07) calc(50% - 0.5px),
+    rgb(0 0 0 / 0.7) calc(50% - 0.5px) calc(50% + 0.5px),
+    rgb(0 0 0 / 0.12) calc(50% + 0.5px)
+  );
+  padding-inline: 6px;
+  color: var(--color-flap-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  position: relative;
+  perspective: 120px;
+}
+
+.flap::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 50% 0;
+  border-radius: 2px 2px 0 0;
+  background: inherit;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flap[data-flip]::before {
+  animation: flap-fold 180ms steps(3, end) forwards;
+}
+
+.flap[data-state="SUCCEEDED"] { color: var(--color-go); }
+.flap[data-state="RUNNING"],
+.flap[data-state="STARTED"] { border-color: var(--color-lamp); background-color: var(--color-lamp); color: var(--color-lamp-ink); }
+.flap[data-state="FAILED"] { border-color: var(--color-alarm); background-color: var(--color-alarm); color: #ffffff; }
+.flap[data-state="INTERRUPTED"],
+.flap[data-state="UNFINISHED"] { border-color: var(--color-lamp); color: var(--color-lamp); }
+.flap[data-state="PENDING"] { color: var(--color-flap-dim); }
+.flap[data-state="SKIPPED"] { border-style: dashed; background: transparent; color: var(--color-faint); }
+
+.flap-wide {
+  min-width: calc(104px * var(--font-scale));
+  letter-spacing: 0.14em;
+}
+
+/* Status flaps that only carry a word keep the board face, coloured by state. */
+.flap-wide[data-state="RUNNING"],
+.flap-wide[data-state="STARTED"] { background-color: var(--color-flap); color: var(--color-lamp); }
+.flap-wide[data-state="FAILED"] { background-color: var(--color-flap); color: #ff7a6b; }
+.flap-wide[data-state="SUCCEEDED"] { border-color: color-mix(in srgb, var(--color-go) 55%, var(--color-flap-edge)); color: var(--color-go); }
+
+@keyframes flap-fold {
+  from { transform: rotateX(0deg); opacity: 1; }
+  to { transform: rotateX(-90deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flap[data-flip]::before { animation: none; }
+}
+
+@media (max-width: 760px) {
+  .board-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+
+  .board-cell + .board-cell + .board-cell { border-left: 0; }
+
+  .board-row > .board-stages {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .board-head { display: none; }
+  .board-reason { margin-left: 44px; }
+  .board-cell-stages { padding-top: 0; }
 }

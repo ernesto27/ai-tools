@@ -81,8 +81,8 @@ export async function runLanguageChecks(browser, fixture, artifacts) {
     await openBranch();
     await click(nav("Ejecuciones"));
     await expectText("#runs-heading", "1 ejecución");
-    await expectText("main article h3", fixture.runId);
-    await expectText("main article dd", "Fallida");
+    await expectText('main [role="rowgroup"] .board-time', "12:00");
+    await expectText('main [role="rowgroup"] .flap-wide', "FALLIDA");
 
     for (const [label, expectedMode] of [["Nueva ejecución", "Ejecutar"],
       ["Continuar", "Continuar"], ["Reanudar", "Reanudar"]]) {

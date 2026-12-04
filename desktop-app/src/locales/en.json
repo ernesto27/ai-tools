@@ -361,5 +361,14 @@
   "desktopUpdateAvailable": "Soft Factory {{version}} is available.",
   "updateAndRestart": "Update and restart",
   "updatingDesktop": "Updating desktop…",
-  "later": "Later"
+  "later": "Later",
+  "stageCodeImplementation": "IM",
+  "stageCodeCodeReview": "CR",
+  "stageCodeSecurityReview": "SR",
+  "stageCodeRiskClassification": "RK",
+  "stageCodeReviewChanges": "RV",
+  "boardStart": "Start",
+  "boardStages": "Stages",
+  "boardStatus": "Status",
+  "stageTileLabel": "{{stage}}: {{status}}"
 }

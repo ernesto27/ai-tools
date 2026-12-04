@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f0">
+  <title>Little List — your day, in order</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Little List home"><span class="brand-mark">l.</span> little list</a>
+      <div class="today-label"><span class="sun-icon" aria-hidden="true">✳</span><span id="today"></span></div>
+    </header>
+
+    <section class="welcome" aria-labelledby="welcome-title">
+      <p class="eyebrow">A LITTLE SPACE TO THINK</p>
+      <h1 id="welcome-title">Make room for<br><span>what matters.</span></h1>
+      <p class="welcome-copy">One thing at a time. You’ve got this.</p>
+    </section>
+
+    <section class="list-card" aria-label="Your tasks">
+      <form id="todo-form" class="todo-form">
+        <label class="sr-only" for="todo-input">Add a task</label>
+        <span class="add-icon" aria-hidden="true">+</span>
+        <input id="todo-input" name="task" type="text" maxlength="160" placeholder="What needs doing?" autocomplete="off" required>
+        <button type="submit">Add task <span aria-hidden="true">↗</span></button>
+      </form>
+
+      <div class="list-toolbar">
+        <div class="filters" role="group" aria-label="Filter tasks">
+          <button class="filter active" type="button" data-filter="all" aria-pressed="true">All <span id="all-count">0</span></button>
+          <button class="filter" type="button" data-filter="active" aria-pressed="false">To do</button>
+          <button class="filter" type="button" data-filter="completed" aria-pressed="false">Done</button>
+        </div>
+        <button id="clear-completed" class="clear-button" type="button" hidden>Clear completed</button>
+      </div>
+
+      <ul id="todo-list" class="todo-list" aria-live="polite" aria-relevant="additions removals text"></ul>
+      <div id="empty-state" class="empty-state">
+        <div class="empty-doodle" aria-hidden="true">✦</div>
+        <p class="empty-title">A fresh page.</p>
+        <p>Your list is clear. Add a task to get started.</p>
+      </div>
+
+      <footer class="list-footer"><span id="remaining-count">0 tasks left</span><span>Small steps count <span class="heart" aria-hidden="true">♥</span></span></footer>
+    </section>
+
+    <p class="page-note">TAKE IT AT YOUR OWN PACE <span aria-hidden="true">✿</span></p>
+  </main>
+</body>
+</html>

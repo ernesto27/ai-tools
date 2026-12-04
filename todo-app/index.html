@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A simple personal task list.">
+  <title>Daylist</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <span class="brand-mark" aria-hidden="true">✓</span>
+    Daylist
+  </header>
+  <main>
+    <header class="page-header">
+      <p id="date"></p>
+      <h1>My tasks</h1>
+    </header>
+
+    <section class="card" aria-label="Task list">
+      <form id="new-task" class="task-form">
+        <label class="visually-hidden" for="task-title">New task</label>
+        <input id="task-title" name="title" placeholder="What needs to get done?" maxlength="200" required>
+        <button class="primary" type="submit"><span aria-hidden="true">+</span> Add task</button>
+      </form>
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Filter tasks">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="active" aria-pressed="false">Active</button>
+          <button type="button" data-filter="completed" aria-pressed="false">Completed</button>
+        </div>
+      </div>
+      <ul id="tasks" aria-label="Tasks"></ul>
+      <div id="empty" class="empty">
+        <span class="empty-mark" aria-hidden="true">✓</span>
+        <p id="empty-title"></p>
+        <p id="empty-detail"></p>
+      </div>
+      <footer class="list-footer">
+        <span id="count" role="status"></span>
+        <button id="clear" type="button" disabled>Clear completed</button>
+      </footer>
+    </section>
+    <p id="storage-warning" role="status" hidden>Browser storage is unavailable. Changes may be lost when you close or reload this page.</p>
+  </main>
+
+  <template id="task-row">
+    <li class="task-row">
+      <label class="task-label">
+        <input type="checkbox">
+        <span class="task-text"></span>
+      </label>
+      <div class="row-actions">
+        <button type="button" data-action="edit">Edit</button>
+        <button type="button" data-action="delete">Delete</button>
+      </div>
+    </li>
+  </template>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-heading">
+    <form id="edit-form">
+      <h2 id="edit-heading">Edit task</h2>
+      <label for="edit-title">Task name</label>
+      <input id="edit-title" name="title" maxlength="200" required autofocus>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-edit">Cancel</button>
+        <button type="submit" class="primary">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

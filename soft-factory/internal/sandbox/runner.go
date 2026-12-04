@@ -54,7 +54,7 @@ type ProjectSkills struct {
 }
 
 // TaskContext carries a task override and supporting documents through all stages.
-// An empty override retains the configured filePrompt behavior.
+// An empty override uses the configured task source.
 type TaskContext struct {
 	TaskOverride string
 	Documents    string
@@ -78,14 +78,16 @@ func Run(input TaskContext) error {
 
 	var prompt string
 	var changesFilename string
-	if input.TaskOverride != "" || input.Documents != "" || input.Log != nil || input.Continue || input.CustomSkills.Implementation != nil {
+	run := input.Config.AgentSandbox.Run
+	hasFileOnlyPrompt := run != nil && run.FilePrompt != nil && len(*run.FilePrompt) > 0 && run.Query == nil
+	if !hasFileOnlyPrompt || input.TaskOverride != "" || input.Documents != "" || input.Log != nil || input.Continue || input.CustomSkills.Implementation != nil {
 		var err error
 		if input.TaskOverride != "" || input.Documents != "" {
 			prompt, err = buildTaskPrompt(input)
 		} else {
 			// Snapshot the source before launch so later edits cannot change the
 			// executed prompt independently of the saved log.
-			prompt, err = readTaskFile(input.Config.AgentSandbox)
+			prompt, err = readConfiguredTask(input.Config.AgentSandbox)
 		}
 		if err != nil {
 			return err
@@ -344,7 +346,7 @@ func buildTaskPrompt(input TaskContext) (string, error) {
 	task := input.TaskOverride
 	if task == "" {
 		var err error
-		task, err = readTaskFile(input.Config.AgentSandbox)
+		task, err = readConfiguredTask(input.Config.AgentSandbox)
 		if err != nil {
 			return "", err
 		}
@@ -363,12 +365,16 @@ func buildTaskPrompt(input TaskContext) (string, error) {
 	return prompt, nil
 }
 
-func readTaskFile(settings sandboxconfig.Config) (string, error) {
-	if settings.Run == nil || settings.Run.FilePrompt == nil || len(*settings.Run.FilePrompt) == 0 {
-		return "", fmt.Errorf("read software-factory.json: agentSandbox.run.filePrompt must contain at least one path")
+func readConfiguredTask(settings sandboxconfig.Config) (string, error) {
+	run := settings.Run
+	if run == nil || run.FilePrompt == nil || len(*run.FilePrompt) == 0 {
+		if run != nil && run.Query != nil && strings.TrimSpace(*run.Query) != "" {
+			return *run.Query, nil
+		}
+		return "", fmt.Errorf("read software-factory.json: agentSandbox.run.filePrompt must contain at least one path or agentSandbox.run.query must contain task text")
 	}
 
-	paths := *settings.Run.FilePrompt
+	paths := *run.FilePrompt
 	contents := make([]string, 0, len(paths))
 	for i, path := range paths {
 		task, err := os.ReadFile(path)

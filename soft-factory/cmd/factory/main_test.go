@@ -77,6 +77,73 @@ exit 23
 	require.NotEqual(t, branches["configured prompt"], branches["missing run section"])
 }
 
+func TestWorkflowConfiguredTaskSources(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs Git and a controlled Agent Sandbox subprocess")
+	}
+	for _, tc := range []struct {
+		name, run, want string
+	}{
+		{"text only", `{"query":"  desktop task\nsecond line  "}`, "  desktop task\nsecond line  "},
+		{"file only", `{"filePrompt":["task.txt"]}`, "configured file task"},
+		{"both", `{"filePrompt":["task.txt"],"query":"discarded query"}`, "configured file task"},
+		{"neither", `{}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			t.Setenv("HOME", t.TempDir())
+			out, err := exec.Command("git", "init", "-q", "-b", "main").CombinedOutput()
+			require.NoError(t, err, "%s", out)
+			out, err = exec.Command("git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+				"-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "initial").CombinedOutput()
+			require.NoError(t, err, "%s", out)
+
+			bin := t.TempDir()
+			capture := filepath.Join(t.TempDir(), "prompt")
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("SOFT_FACTORY_TEST_CAPTURE", capture)
+			const fakeSandbox = `#!/bin/sh
+set -e
+: > "$SOFT_FACTORY_TEST_CAPTURE.started"
+[ "$1" = run ]
+shift
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --query|--filePrompt) exit 23 ;;
+    -f) cat "$2" > "$SOFT_FACTORY_TEST_CAPTURE"; shift ;;
+  esac
+  shift
+done
+test -f "$SOFT_FACTORY_TEST_CAPTURE"
+`
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "agent-sandbox"), []byte(fakeSandbox), 0700))
+			if strings.Contains(tc.run, `"filePrompt"`) {
+				require.NoError(t, os.WriteFile("task.txt", []byte("configured file task"), 0600))
+			}
+			settings := `{"agentSandbox":{"branch":"main","run":` + tc.run + `},"stages":{` +
+				`"codeReview":{"disabled":true},"securityReview":{"disabled":true},` +
+				`"riskClassification":{"disabled":true},"reviewChanges":{"disabled":true}}}`
+			require.NoError(t, os.WriteFile(factoryConfigFile, []byte(settings), 0600))
+
+			cmd := newRootCmd(runWorkflow)
+			cmd.SetArgs([]string{})
+			err = cmd.Execute()
+			if tc.want == "" {
+				require.ErrorContains(t, err, "agentSandbox.run.filePrompt")
+				require.ErrorContains(t, err, "agentSandbox.run.query")
+				_, statErr := os.Stat(capture + ".started")
+				require.ErrorIs(t, statErr, os.ErrNotExist)
+				return
+			}
+			require.NoError(t, err)
+			prompt, err := os.ReadFile(capture)
+			require.NoError(t, err)
+			require.Contains(t, string(prompt), tc.want)
+			require.NotContains(t, string(prompt), "discarded query")
+		})
+	}
+}
+
 func TestWorkflowImplementationImages(t *testing.T) {
 	for _, tt := range []struct {
 		mode, sandboxMode, configuredImage string

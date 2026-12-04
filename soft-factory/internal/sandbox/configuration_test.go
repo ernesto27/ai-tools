@@ -205,7 +205,7 @@ func TestMissingUnifiedTaskPath(t *testing.T) {
 			if strings.Contains(settings, "missing task.txt") {
 				require.ErrorIs(t, err, os.ErrNotExist)
 			} else {
-				require.ErrorContains(t, err, "must contain at least one path")
+				require.ErrorContains(t, err, "or agentSandbox.run.query must contain task text")
 			}
 			require.NotContains(t, err.Error(), "legacy task.txt")
 		})

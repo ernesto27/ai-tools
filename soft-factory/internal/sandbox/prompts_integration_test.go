@@ -423,6 +423,33 @@ func TestMultipleTaskFilesIntegration(t *testing.T) {
 	}
 }
 
+func TestInlineTaskStageIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs Git and a controlled Agent Sandbox subprocess")
+	}
+	capturePath := preparePromptSandbox(t)
+	const task = "  inline task {{literal}}\nsecond line  "
+	cfg := decodeConfig(t, `{"run":{"query":"  inline task {{literal}}\nsecond line  "},`+
+		`"resume":{"query":"unexpected resume query","filePrompt":["missing-resume.txt"]}}`)
+	input := TaskContext{Config: cfg, Branch: "main"}
+
+	for _, continuing := range []bool{false, true} {
+		input.Continue = continuing
+		require.NoError(t, Run(input))
+		got := readPromptCapture(t, capturePath)
+		require.Equal(t, task, got.Prompt)
+		require.NotContains(t, got.Args, "--query")
+		require.NotContains(t, got.Args, "--filePrompt")
+	}
+
+	_, err := Review(input)
+	require.NoError(t, err)
+	got := readPromptCapture(t, capturePath)
+	require.Contains(t, got.Prompt, task)
+	require.NotContains(t, got.Args, "--query")
+	require.NotContains(t, got.Args, "--filePrompt")
+}
+
 func TestMissingTaskFileStopsGeneratedStage(t *testing.T) {
 	capturePath := preparePromptSandbox(t)
 	cfg := decodeConfig(t, `{"run":{"filePrompt":["task.txt","missing.txt"]}}`)

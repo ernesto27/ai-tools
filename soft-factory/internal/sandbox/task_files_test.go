@@ -37,7 +37,7 @@ func TestReadTaskFiles(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			paths := tc.paths
 			cfg := sandboxconfig.Config{Run: &sandboxconfig.Section{FilePrompt: &paths}}
-			got, err := readTaskFile(cfg)
+			got, err := readConfiguredTask(cfg)
 			if tc.wantError != "" {
 				require.ErrorContains(t, err, tc.wantError)
 				require.Empty(t, got)
@@ -50,4 +50,39 @@ func TestReadTaskFiles(t *testing.T) {
 			require.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestReadConfiguredTaskSources(t *testing.T) {
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.WriteFile("task.txt", []byte("file task\n"), 0600))
+
+	for _, tc := range []struct {
+		name, settings, want string
+	}{
+		{"text only", `{"run":{"query":"  inline\ntext  "}}`, "  inline\ntext  "},
+		{"null paths", `{"run":{"filePrompt":null,"query":"inline"}}`, "inline"},
+		{"empty paths", `{"run":{"filePrompt":[],"query":"inline"}}`, "inline"},
+		{"file only", `{"run":{"filePrompt":["task.txt"]}}`, "file task\n"},
+		{"both", `{"run":{"filePrompt":["task.txt"],"query":"inline"}}`, "file task\n"},
+		{"neither", `{"run":{}}`, ""},
+		{"empty text", `{"run":{"filePrompt":[],"query":""}}`, ""},
+		{"whitespace only", `{"run":{"query":" \t\n "}}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := readConfiguredTask(decodeConfig(t, tc.settings).AgentSandbox)
+			if tc.want == "" {
+				require.ErrorContains(t, err, "agentSandbox.run.filePrompt")
+				require.ErrorContains(t, err, "agentSandbox.run.query")
+				require.Empty(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+
+	cfg := decodeConfig(t, `{"run":{"filePrompt":["missing.txt"],"query":"inline"}}`)
+	_, err := readConfiguredTask(cfg.AgentSandbox)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	require.ErrorContains(t, err, `filePrompt[0] "missing.txt"`)
 }

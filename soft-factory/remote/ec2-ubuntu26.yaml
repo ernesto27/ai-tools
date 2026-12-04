@@ -1,0 +1,65 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Soft Factory host on Ubuntu Server 26.04 LTS
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+
+  PublicSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: An existing subnet in the selected VPC with a route to an internet gateway.
+
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+
+  UbuntuAmi:
+    Type: 'AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>'
+    Default: /aws/service/canonical/ubuntu/server/resolute/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+  SshSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH from any IPv4 address
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0
+
+  SoftFactoryHost:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t3.medium
+      ImageId: !Ref UbuntuAmi
+      KeyName: !Ref KeyName
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref PublicSubnetId
+          GroupSet:
+            - !Ref SshSecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 40
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: soft-factory-ubuntu26
+
+Outputs:
+  InstanceId:
+    Value: !Ref SoftFactoryHost
+
+  PublicIp:
+    Value: !GetAtt SoftFactoryHost.PublicIp
+
+  SshTarget:
+    Value: !Sub 'ubuntu@${SoftFactoryHost.PublicIp}'

@@ -1,6 +1,6 @@
 import { toggleThemeInSettings } from "./themeChecks.js";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runModelAutocompleteChecks } from "./modelAutocompleteChecks.js";
 import { runSkillAutocompleteChecks } from "./skillAutocompleteChecks.js";
@@ -418,6 +418,23 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click(button("Save"));
     await mainHasText("Profile saved.");
 
+    const profileRoot = join(fixture.environment.XDG_DATA_HOME, "com.ernesto.desktop-app", "factory-profiles");
+    const profileEntry = readdirSync(profileRoot, { recursive: true, withFileTypes: true })
+      .find((entry) => entry.isFile() && entry.name === "Profile for tests.json");
+    assert.ok(profileEntry);
+    const profilePath = join(profileEntry.parentPath, profileEntry.name);
+    const profile = JSON.parse(readFileSync(profilePath, "utf8"));
+    const savedSources = {
+      taskFolder: "saved-task-folder",
+      jiraUrl: "https://jira.example/TEST-1",
+      trelloUrl: "https://trello.com/c/Ab12Cd34",
+    };
+    Object.assign(profile, savedSources, { desktopTaskSource: "jira" });
+    profile.agentSandbox.run.reviewers = ["alice"];
+    // The installed CLI rejects this during config loading, before any stage runs.
+    profile.audit = "invalid audit configuration";
+    writeFileSync(profilePath, JSON.stringify(profile));
+
     await openBranch();
     await click(navButton("New run"));
     assert.equal(await (await visible(picker)).getValue(), "");
@@ -425,16 +442,52 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click(verificationLabel);
     await selectProfile("Profile for tests");
     await mainHasText("Launching saves these changes to the selected profile.");
-    await browser.waitUntil(async () => {
-      const preview = await browser.$("main pre code");
-      return await preview.isExisting()
-        && JSON.parse(await preview.getProperty("textContent")).agentSandbox.effort === effortValue;
-    });
+    const checkBlankProfileInputs = async () => {
+      const code = await browser.$("main pre code");
+      const readPreview = async () => JSON.parse(await code.getProperty("textContent"));
+      await browser.waitUntil(async () => await code.isExisting()
+        && (await readPreview()).agentSandbox.effort === effortValue);
+      const preview = await readPreview();
+      assert.equal(preview.agentSandbox.branch, undefined);
+      assert.equal(preview.agentSandbox.run.filePrompt, undefined);
+      assert.deepEqual(preview.agentSandbox.run.reviewers, ["alice"]);
+      for (const [key, value] of Object.entries(savedSources)) assert.equal(preview[key], value);
+      assert.equal(await (await visible('main input[placeholder="feature/my-task"]')).getValue(), "");
+      assert.equal(await (await visible('main textarea[placeholder="Describe what you want to implement…"]')).getValue(), "");
+      assert.equal(await (await visible('main input[placeholder="alice, bob"]')).getValue(), "");
+      await click(taskTab("File"));
+      assert.equal(await (await visible('main input[placeholder="Path to your task file"]')).getValue(), "");
+    };
+    await checkBlankProfileInputs();
     assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
     for (const name of ["Continue", "Resume", "Run"]) {
       await click(newRunModeTab(name));
       assert.equal(await (await visible(picker)).getValue(), "Profile for tests");
     }
+
+    await click(navButton("Continue"));
+    await mode("Continue", "Rerun implementation and later stages on the existing resume.branch worktree.");
+    await selectProfile("Profile for tests");
+    await text('main [role="tablist"][aria-label="Task source"] [aria-selected="true"]', "Jira URL");
+    await click(newRunModeTab("Run"));
+    await selectProfile("Repository default");
+    await selectProfile("Profile for tests");
+    await checkBlankProfileInputs();
+
+    await (await visible('main input[placeholder="feature/my-task"]')).setValue("profile-input-check");
+    await (await visible('main input[placeholder="Path to your task file"]')).setValue("task.txt");
+    await click(button("Start run"));
+    await text("main h1", "Failed run");
+    const saved = JSON.parse(readFileSync(profilePath, "utf8"));
+    assert.equal(saved.desktopTaskSource, "file");
+    assert.deepEqual(saved.agentSandbox.run.filePrompt, ["task.txt"]);
+    assert.deepEqual(saved.agentSandbox.run.reviewers, ["alice"]);
+    for (const [key, value] of Object.entries(savedSources)) assert.equal(saved[key], value);
+
+    await openBranch();
+    await click(navButton("Continue"));
+    await selectProfile("Profile for tests");
+    await text('main [role="tablist"][aria-label="Task source"] [aria-selected="true"]', "File");
 
     await click(navButton("Config"));
     await selectProfile("Profile for tests");
@@ -464,9 +517,17 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await mode("Run", "Full workflow: implement, review, classify risk, explain.");
     const branchInput = await visible('main input[placeholder="feature/my-task"]');
     const startButton = await visible('//main//button[normalize-space(.)="Start run"]');
-    await startButton.waitForEnabled({ timeout: 15_000 });
-    await click(taskTab("Task"));
+    const initialPreview = JSON.parse(await (await visible("main pre code")).getText());
+    assert.equal(initialPreview.agentSandbox.agent, "codex");
+    assert.equal(initialPreview.agentSandbox.branch, undefined);
+    assert.equal(initialPreview.agentSandbox.run.query, undefined);
+    assert.equal(initialPreview.agentSandbox.run.filePrompt, undefined);
+    assert.equal(await branchInput.getValue(), "");
+    assert.equal(await startButton.isEnabled(), false);
     const taskInput = await visible('main textarea[placeholder="Describe what you want to implement…"]');
+    assert.equal(await taskInput.getValue(), "");
+    await branchInput.setValue(branch);
+    assert.equal(await startButton.isEnabled(), false);
     await taskInput.setValue("Desktop navigation fixture task");
     const taskPreview = JSON.parse(await (await visible("main pre code")).getText());
     assert.equal(taskPreview.agentSandbox.run.query, "Desktop navigation fixture task");
@@ -483,6 +544,14 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await branchInput.setValue(branch);
     assert.equal(await startButton.isEnabled(), true);
 
+    await click(taskTab("File"));
+    const blankFile = await visible('main input[placeholder="Path to your task file"]');
+    assert.equal(await blankFile.getValue(), "");
+    assert.equal(await startButton.isEnabled(), false);
+    await blankFile.setValue("task.txt");
+    await click('//main//button[normalize-space(.)="Add task file"]');
+    const fileRows = await browser.$$('main input[placeholder="Path to your task file"]');
+    await fileRows[1].setValue("context notes.md");
     await checkTaskFiles();
 
     const configPath = join(fixture.repo, "software-factory.json");
@@ -574,6 +643,13 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     assert.equal(await (await browser.$("#pr-reviewers-error")).isExisting(), false);
     assert.equal(await previewReviewers(), undefined);
     assert.equal(await startButton.isEnabled(), true);
+
+    await click(verificationLabel);
+    await click(navButton("New run"));
+    await visible("main pre code");
+    assert.equal(await (await visible('main input[placeholder="feature/my-task"]')).getValue(), "");
+    assert.equal(await (await visible('main textarea[placeholder="Describe what you want to implement…"]')).getValue(), "");
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
   });
 
   async function checkTaskFiles() {

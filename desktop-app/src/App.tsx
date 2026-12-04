@@ -55,6 +55,7 @@ function MainApp({ theme, toggleTheme, updater }: {
   const { t } = useTranslation();
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [route, setRoute] = useState<Route>(HOME);
+  const nextRunDraftId = useRef(0);
   const lastBranchRoute = useRef<Route>(HOME);
   const settingsReturnRoute = useRef<Route>(HOME);
   const mainRef = useRef<HTMLElement>(null);
@@ -144,7 +145,9 @@ function MainApp({ theme, toggleTheme, updater }: {
   const navigate = (next: Route) => {
     if (next.screen === "settings" && route.screen !== "settings") settingsReturnRoute.current = route;
     if (route.screen !== "addRepo" && route.screen !== "config" && route.screen !== "settings") lastBranchRoute.current = route;
-    setRoute(next);
+    setRoute(next.screen === "newRun" && next.draftId === undefined
+      ? { ...next, draftId: ++nextRunDraftId.current }
+      : next);
     mainRef.current?.scrollTo({ top: 0 });
   };
 
@@ -313,11 +316,12 @@ function Screen({
       return repoPath ? (
         <NewRun
           desktopRuns={desktopRuns}
-          key={`${repoPath}:${route.branch}`}
+          key={`${repoPath}:${route.branch}:${route.draftId}`}
           repo={route.repo}
           repoPath={repoPath}
           branch={route.branch}
           mode={route.mode}
+          onModeChange={(mode) => navigate({ ...route, mode })}
           navigate={navigate}
         />
       ) : (

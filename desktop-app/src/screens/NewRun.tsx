@@ -41,11 +41,15 @@ interface Props {
   repo: string;
   branch: string;
   mode: NewRunMode;
+  onModeChange: (mode: NewRunMode) => void;
   navigate: Navigate;
   repoPath: string;
 }
 
-function savedTaskSource(values: TaskValues): TaskSource {
+function savedTaskSource(values: TaskValues, configured: unknown): TaskSource {
+  const savedSource = (["task", "file", "folder", "jira", "trello"] as const)
+    .find((source) => source === configured);
+  if (savedSource) return savedSource;
   if (values.task.trim()) return "task";
   if (values.file.some(({ path }) => path.trim())) return "file";
   if (values.folder.trim()) return "folder";
@@ -55,12 +59,13 @@ function savedTaskSource(values: TaskValues): TaskSource {
 
 type TrelloStatus = "loading" | "ready" | "missing" | "error";
 
-export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: Props) {
+export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, desktopRuns }: Props) {
   const { t } = useTranslation();
+  const [loadSavedInputs, setLoadSavedInputs] = useState(mode !== RUN_MODE.RUN);
   const [source, setSource] = useState<TaskSource>("task");
   const [imageFiles, setImageFiles] = useState<TaskFile[]>(() => createTaskFiles([]));
   const [runBranch, setRunBranch] = useState("");
-  const [reviewers, setReviewers] = useState("");
+  const [reviewerEdit, setReviewerEdit] = useState<string | null>(null);
   const [verification, setVerification] = useState({ mode, skip: false });
   const [taskValues, setTaskValues] = useState<TaskValues>(() => ({
     task: "", file: createTaskFiles([]), folder: "", jira: "", trello: "",
@@ -93,17 +98,18 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
         if (!active) return;
 
         setLoadedConfig(config);
-        setRunBranch(config?.agentSandbox?.branch ?? "");
-        setReviewers(config?.agentSandbox?.run?.reviewers?.join(", ") ?? "");
+        const defaults = loadSavedInputs ? config : null;
+        setRunBranch(defaults?.agentSandbox?.branch ?? "");
+        setReviewerEdit(null);
         const values: TaskValues = {
-          task: config?.agentSandbox?.run?.query ?? "",
-          file: createTaskFiles(config?.agentSandbox?.run?.filePrompt ?? []),
-          folder: config?.taskFolder ?? "",
-          jira: config?.jiraUrl ?? "",
-          trello: config?.trelloUrl ?? "",
+          task: defaults?.agentSandbox?.run?.query ?? "",
+          file: createTaskFiles(defaults?.agentSandbox?.run?.filePrompt ?? []),
+          folder: defaults?.taskFolder ?? "",
+          jira: defaults?.jiraUrl ?? "",
+          trello: defaults?.trelloUrl ?? "",
         };
         setTaskValues(values);
-        setSource(savedTaskSource(values));
+        setSource(savedTaskSource(values, defaults?.desktopTaskSource));
       })
       .catch((error) => {
         if (active) setConfigError(toUiMessage(error));
@@ -115,7 +121,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
     return () => {
       active = false;
     };
-  }, [repoPath, profileId, loadAttempt]);
+  }, [repoPath, profileId, loadAttempt, loadSavedInputs]);
 
   const [trelloStatus, setTrelloStatus] = useState<TrelloStatus>("loading");
   const choosingTrello = mode !== RUN_MODE.RESUME && source === "trello";
@@ -143,7 +149,11 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
 
   const targetBranch = mode === RUN_MODE.RUN ? runBranch.trim() : branch;
   const missingRunBranch = mode === RUN_MODE.RUN && !targetBranch;
-  const invalidReviewers = mode === RUN_MODE.RUN ? invalidReviewerNames(reviewers) : [];
+  const savedReviewers = loadedConfig?.agentSandbox?.run?.reviewers?.join(", ") ?? "";
+  const reviewers = reviewerEdit ?? (loadSavedInputs ? savedReviewers : "");
+  const preserveProfileInputs = profileId !== "";
+  const effectiveReviewers = reviewerEdit ?? (preserveProfileInputs ? savedReviewers : reviewers);
+  const invalidReviewers = mode === RUN_MODE.RUN ? invalidReviewerNames(effectiveReviewers) : [];
   const hasInvalidReviewers = invalidReviewers.length > 0;
   const pullRequestsDisabled = loadedConfig?.agentSandbox?.run?.pr === false;
   const jiraUrl = source === "jira" ? taskValues.jira.trim() : "";
@@ -157,7 +167,13 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
   };
   const inputConfig = applyTaskInputs(loadedConfig, {
     ...activeTask,
-    ...(mode === RUN_MODE.RUN ? { branch: targetBranch, reviewers } : {}),
+    folder: preserveProfileInputs && source !== "folder" ? undefined : activeTask.folder,
+    jira: preserveProfileInputs && source !== "jira" ? undefined : activeTask.jira,
+    trello: preserveProfileInputs && source !== "trello" ? undefined : activeTask.trello,
+    ...(mode === RUN_MODE.RUN ? {
+      branch: targetBranch,
+      reviewers: preserveProfileInputs ? reviewerEdit ?? undefined : reviewers,
+    } : {}),
   });
   const missingRemoteUrl = mode !== RUN_MODE.RESUME
     && ((source === "jira" && !jiraUrl) || (choosingTrello && !trelloUrl));
@@ -168,9 +184,10 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
   const startDisabled = loadingConfig || !!configError || missingRunBranch
     || hasInvalidReviewers || missingRemoteUrl || missingTaskInput || trelloBlocked;
 
+  const launchConfig = preserveProfileInputs ? { ...inputConfig, desktopTaskSource: source } : inputConfig;
   const taskConfig = mode === RUN_MODE.CONTINUE
-    ? withResumeBranch(inputConfig, branch)
-    : inputConfig;
+    ? withResumeBranch(launchConfig, branch)
+    : launchConfig;
 
   const resumeConfig = withResumeBranch(loadedConfig, branch);
 
@@ -211,8 +228,6 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
     }
   }
 
-  const setMode = (m: NewRunMode) => navigate({ screen: "newRun", repo, branch, mode: m });
-
   const resumeDisabled = !loadedConfig || !selectedRun || branchRuns.loading || !!branchRuns.error;
   const cta = mode === RUN_MODE.RUN ? "startRun" : mode === RUN_MODE.CONTINUE ? "continue" : "resume";
 
@@ -225,10 +240,10 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
         <Title>{t("newRun")}</Title>
       </header>
 
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-8 @min-[1040px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 items-start gap-8 @min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-8">
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <Tabs label={t("mode")} items={MODES.map(([key, label]) => [key, t(label)] as const)} value={mode} onChange={setMode} />
+            <Tabs label={t("mode")} items={MODES.map(([key, label]) => [key, t(label)] as const)} value={mode} onChange={onModeChange} />
           </fieldset>
           <p className="-mt-3 text-base text-muted">{t(MODE_DESC[mode])}</p>
 
@@ -239,6 +254,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
                   onChange={(id) => {
                     if (id === profileId) return;
                     setLoadingConfig(true);
+                    if (mode === RUN_MODE.RUN) setLoadSavedInputs(false);
                     setSource("task");
                     setImageFiles(createTaskFiles([]));
                     setProfileId(id);
@@ -321,7 +337,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
                         aria-invalid={hasInvalidReviewers || undefined}
                         aria-describedby={hasInvalidReviewers ? "pr-reviewers-error" : undefined}
                         onChange={(event) => {
-                          setReviewers(event.target.value);
+                          setReviewerEdit(event.target.value);
                           setSaveError(null);
                         }} />
                     </Field>
@@ -399,7 +415,7 @@ export function NewRun({ repo, repoPath, branch, mode, navigate, desktopRuns }: 
         </div>
 
         {!loadingConfig && !configError && (
-          <section aria-labelledby="config-preview-h" className="flex h-[70dvh] min-h-[320px] min-w-0 flex-col gap-3 @min-[1040px]:h-full @min-[1040px]:min-h-0">
+          <section aria-labelledby="config-preview-h" className="flex h-[70dvh] min-h-[320px] min-w-0 flex-col gap-3 @min-[900px]:h-full @min-[900px]:min-h-0">
             <SectionHeading id="config-preview-h" plain>{t("softwareFactoryJsonPreview")}</SectionHeading>
             <pre className="min-h-0 flex-1 overflow-auto rounded-md bg-panel p-4 font-mono text-md whitespace-pre-wrap break-words">
               <code>{JSON.stringify(mode === RUN_MODE.RESUME ? resumeConfig : taskConfig, null, 2)}</code>

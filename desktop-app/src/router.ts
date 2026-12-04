@@ -17,7 +17,7 @@ export type Route =
   | { screen: "run"; repo: string; branch: string; runId: string }
   | { screen: "config"; repoPath: string }
   | { screen: "schedules"; repoPath: string }
-  | { screen: "newRun"; repo: string; branch: string; mode: NewRunMode }
+  | { screen: "newRun"; repo: string; branch: string; mode: NewRunMode; draftId?: number }
   | { screen: "addRepo" };
 
 export type Navigate = (route: Route) => void;

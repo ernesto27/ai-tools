@@ -84,9 +84,9 @@ export function invalidReviewerNames(value: string): string[] {
 export function applyTaskInputs(original: FactoryConfig | null, values: {
   task: string;
   file: string[];
-  folder: string;
-  jira: string;
-  trello: string;
+  folder?: string;
+  jira?: string;
+  trello?: string;
   branch?: string;
   reviewers?: string;
 }): FactoryConfig {
@@ -94,7 +94,8 @@ export function applyTaskInputs(original: FactoryConfig | null, values: {
   const agentSandbox = { ...original?.agentSandbox };
   const run = { ...agentSandbox.run };
 
-  function setOptionalString(target: JsonObject, key: string, value: string) {
+  function setOptionalString(target: JsonObject, key: string, value: string | undefined) {
+    if (value === undefined) return;
     if (value.trim()) target[key] = value;
     else delete target[key];
   }

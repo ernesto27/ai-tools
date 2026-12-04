@@ -1,0 +1,93 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f6f0;
+  --white: #fffefa;
+  --ink: #24271c;
+  --muted: #626656;
+  --olive: #454e2c;
+  --line: #e2e2d6;
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, input:focus-visible, .task-check:focus-visible + .checkmark {
+  outline: 2px solid #6d783a;
+  outline-offset: 3px;
+}
+
+.frame { width: min(880px, calc(100% - 48px)); margin-inline: auto; }
+.masthead { border-bottom: 1px solid var(--line); }
+.header-inner { min-height: 73px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 19px; letter-spacing: -.04em; }
+.brand-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 9px; background: var(--olive); color: white; font-size: 17px; }
+#today { font-size: 13px; font-weight: 600; color: var(--muted); text-align: end; }
+
+main { padding-bottom: 44px; }
+.intro { margin: 48px 0 28px; display: grid; grid-template-columns: 1fr 280px; align-items: center; gap: 28px; }
+h1, h2, p { margin: 0; }
+h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(45px, 7vw, 76px); line-height: .99; letter-spacing: -.065em; }
+h1 span { color: #778145; }
+.intro p { margin-top: 15px; color: var(--muted); font-size: 16px; }
+.progress-card { padding: 20px; border-radius: 16px; background: #e9ecd9; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.progress-copy { display: grid; gap: 3px; }
+.progress-label { font-size: 10px; font-weight: 750; letter-spacing: .12em; color: #515a39; }
+.progress-copy strong { font-family: Georgia, serif; font-size: 34px; font-weight: 400; line-height: 1.1; }
+#progress-detail { font-size: 12px; color: #515a39; }
+.progress-ring { width: 66px; aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--olive) var(--progress, 0%), #cfd5b9 0); }
+.progress-ring span { display: grid; place-items: center; width: 54px; aspect-ratio: 1; border-radius: 50%; background: #e9ecd9; font-size: 13px; font-weight: 750; }
+
+.composer { display: flex; gap: 10px; padding: 9px; background: var(--white); border: 1px solid var(--line); border-radius: 13px; }
+.composer input, .edit-input { min-width: 0; width: 100%; padding: 10px 12px; color: var(--ink); border: 0; background: transparent; border-radius: 6px; }
+.composer input::placeholder { color: var(--muted); }
+.primary { flex: none; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 43px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--olive); color: white; font-size: 14px; font-weight: 650; }
+.primary span { font-size: 20px; font-weight: 400; line-height: 1; }
+.primary:hover { background: #333c1d; }
+
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 13px; }
+h2 { font-family: Georgia, serif; font-size: 30px; font-weight: 400; letter-spacing: -.04em; }
+.filters { display: flex; gap: 2px; padding: 4px; background: #eeeee5; border-radius: 9px; }
+.filters button, .list-footer button, .task-action { border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; }
+.filters button { min-height: 33px; padding: 0 11px; border-radius: 6px; }
+.filters button[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: 0 1px 3px #24271c19; }
+.filters button:hover, .list-footer button:hover:not(:disabled), .task-action:hover { color: var(--ink); }
+
+.task-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.task-row { display: flex; align-items: center; gap: 12px; min-height: 55px; padding: 5px 12px; background: var(--white); border: 1px solid var(--line); border-radius: 9px; }
+.task-label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; align-self: stretch; cursor: pointer; }
+.task-text { overflow-wrap: anywhere; padding-block: 7px; }
+.checkmark { flex: none; display: grid; place-items: center; width: 21px; height: 21px; border: 1px solid #929982; border-radius: 6px; color: white; font-size: 14px; }
+.task-check:checked + .checkmark { background: var(--olive); border-color: var(--olive); }
+.task-check:checked + .checkmark::before { content: "✓"; }
+.task-check:checked ~ .task-text { text-decoration: line-through; color: var(--muted); }
+.task-action { min-width: 34px; min-height: 36px; padding: 0 5px; border-radius: 6px; }
+.task-action:hover { background: #eeeee5; }
+.task-action.delete { font-size: 20px; }
+.edit-input { flex: 1; border: 1px solid var(--line); }
+.empty { padding: 34px 12px; text-align: center; color: var(--muted); background: var(--white); border: 1px dashed var(--line); border-radius: 9px; }
+.list-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 15px; color: var(--muted); font-size: 13px; }
+.list-footer button { padding: 8px 0 8px 8px; }
+.list-footer button:disabled { opacity: .55; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 620px) {
+  .frame { width: calc(100% - 32px); }
+  .header-inner { min-height: 59px; }
+  .intro { display: grid; grid-template-columns: 1fr; margin-top: 32px; gap: 19px; margin-bottom: 18px; }
+  .intro p { margin-top: 9px; }
+  .progress-card { padding: 12px 15px; }
+  .progress-ring { width: 50px; }
+  .progress-ring span { width: 40px; font-size: 11px; }
+  .progress-copy strong { font-size: 26px; }
+  .composer { padding: 6px; gap: 5px; }
+  .composer input { padding-inline: 7px; font-size: 16px; }
+  .primary { padding-inline: 10px; }
+  .toolbar { margin-top: 19px; }
+  .filters button { padding-inline: 8px; }
+  .task-row { gap: 5px; padding-inline: 9px; }
+}

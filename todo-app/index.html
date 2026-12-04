@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f0">
+  <title>Daylist — To-do list</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame header-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">✓</span> Daylist</div>
+      <time id="today"></time>
+    </div>
+  </header>
+
+  <main class="frame">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">My to-do list<span>.</span></h1>
+        <p>Make room for what matters.</p>
+      </div>
+      <div class="progress-card">
+        <div class="progress-copy">
+          <span class="progress-label">LIST PROGRESS</span>
+          <strong id="progress-count"></strong>
+          <span id="progress-detail">tasks completed</span>
+        </div>
+        <div class="progress-ring" aria-hidden="true"><span id="percent"></span></div>
+      </div>
+    </section>
+
+    <section class="workspace" aria-labelledby="tasks-title">
+      <form id="add-form" class="composer">
+        <label class="sr-only" for="new-task">New task</label>
+        <input id="new-task" name="task" placeholder="What needs to be done?" maxlength="160" required>
+        <button class="primary" type="submit"><span aria-hidden="true">+</span> Add task</button>
+      </form>
+
+      <div class="toolbar">
+        <h2 id="tasks-title">Tasks</h2>
+        <div class="filters" role="group" aria-label="Filter tasks">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="active" aria-pressed="false">Active</button>
+          <button type="button" data-filter="completed" aria-pressed="false">Completed</button>
+        </div>
+      </div>
+
+      <ul id="task-list" class="task-list"></ul>
+      <p id="empty" class="empty" hidden></p>
+
+      <footer class="list-footer">
+        <span id="remaining" role="status"></span>
+        <button id="clear-completed" type="button">Clear completed</button>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

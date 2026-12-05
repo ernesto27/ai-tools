@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="Daymark is a personal task list that saves your tasks in your browser.">
+  <title>Daymark · To-do list</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>Daymark<span class="brand-period">.</span></span>
+    </div>
+    <nav class="navigation" aria-label="Task views">
+      <div class="nav-group">
+        <p class="nav-label">Views</p>
+        <button class="nav-button" type="button" data-filter="all" aria-pressed="true">
+          <span class="icon icon-list" aria-hidden="true"></span> All tasks <span class="nav-count" aria-hidden="true"></span>
+        </button>
+        <button class="nav-button" type="button" data-filter="active" aria-pressed="false">
+          <span class="icon icon-active" aria-hidden="true"></span> Active <span class="nav-count" aria-hidden="true"></span>
+        </button>
+        <button class="nav-button" type="button" data-filter="completed" aria-pressed="false">
+          <span class="icon icon-completed" aria-hidden="true"></span> Completed <span class="nav-count" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">Categories</p>
+        <button class="nav-button" type="button" data-filter="work" aria-pressed="false">
+          <span class="category-dot work" aria-hidden="true"></span> Work
+        </button>
+        <button class="nav-button" type="button" data-filter="personal" aria-pressed="false">
+          <span class="category-dot personal" aria-hidden="true"></span> Personal
+        </button>
+        <button class="nav-button" type="button" data-filter="errands" aria-pressed="false">
+          <span class="category-dot errands" aria-hidden="true"></span> Errands
+        </button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="local-icon" aria-hidden="true"></span>
+      Saved on this device
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <div class="workspace-inner">
+      <header class="page-heading">
+        <h1 id="view-title" tabindex="-1">All tasks</h1>
+        <div class="date-label">
+          <span class="icon icon-calendar" aria-hidden="true"></span>
+          <time id="today"></time>
+        </div>
+      </header>
+
+      <section class="progress-card" aria-labelledby="progress-title">
+        <div class="progress-copy">
+          <h2 id="progress-title">Task progress</h2>
+          <p id="progress-summary">0 of 0 tasks complete</p>
+        </div>
+        <div class="progress-ring" aria-hidden="true">
+          <span id="progress-percent">0%</span>
+        </div>
+      </section>
+
+      <form id="add-form" class="composer">
+        <span class="composer-icon" aria-hidden="true">+</span>
+        <label class="visually-hidden" for="task-title">New task</label>
+        <input id="task-title" name="title" placeholder="What needs to be done?" required maxlength="160">
+        <label class="visually-hidden" for="task-category">Task category</label>
+        <div class="select-wrap">
+          <select id="task-category" name="category">
+            <option value="">No category</option>
+            <option value="work">Work</option>
+            <option value="personal">Personal</option>
+            <option value="errands">Errands</option>
+          </select>
+        </div>
+        <button type="submit" class="primary-button add-button">Add task</button>
+      </form>
+      <p id="storage-message" class="storage-message" role="status" hidden></p>
+      <p id="task-status" class="visually-hidden" role="status"></p>
+
+      <section class="task-section" id="active-section" aria-labelledby="active-title" hidden>
+        <h2 id="active-title">To do <span id="active-count" class="section-count"></span></h2>
+        <ul id="active-list" class="task-list"></ul>
+      </section>
+
+      <section class="task-section" id="completed-section" aria-labelledby="completed-title" hidden>
+        <h2 id="completed-title">Completed <span id="completed-count" class="section-count"></span></h2>
+        <ul id="completed-list" class="task-list"></ul>
+      </section>
+
+      <div id="empty-state" class="empty-state" hidden>
+        <div class="empty-mark" aria-hidden="true"><span class="icon icon-list"></span></div>
+        <p id="empty-title"></p>
+        <p id="empty-description"></p>
+      </div>
+      <noscript><p class="storage-message">Enable JavaScript to manage tasks.</p></noscript>
+    </div>
+  </main>
+
+  <template id="task-template">
+    <li class="task">
+      <label class="task-label">
+        <input class="task-toggle" type="checkbox">
+        <span class="task-name"></span>
+      </label>
+      <span class="category-tag" hidden></span>
+      <div class="task-actions">
+        <button class="icon-button edit-task" type="button" title="Edit task">
+          <span class="icon icon-edit" aria-hidden="true"></span>
+        </button>
+        <button class="icon-button delete-task" type="button" title="Delete task">
+          <span class="icon icon-delete" aria-hidden="true"></span>
+        </button>
+      </div>
+    </li>
+  </template>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form">
+      <h2 id="edit-title">Edit task</h2>
+      <label for="edit-task-title">Task</label>
+      <input id="edit-task-title" name="title" required maxlength="160" autofocus>
+      <label for="edit-task-category">Category</label>
+      <div class="select-wrap">
+        <select id="edit-task-category" name="category">
+          <option value="">No category</option>
+          <option value="work">Work</option>
+          <option value="personal">Personal</option>
+          <option value="errands">Errands</option>
+        </select>
+      </div>
+      <div class="dialog-actions">
+        <button id="cancel-edit" class="secondary-button" type="button">Cancel</button>
+        <button class="primary-button" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

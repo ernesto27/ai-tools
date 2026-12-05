@@ -189,16 +189,39 @@ fn prepare(command: &mut Command) {
     {
         use std::os::unix::process::CommandExt;
 
-        // SAFETY: setsid is async-signal-safe; this hook does not allocate or lock.
+        // SAFETY: This hook uses async-signal-safe calls and does not allocate
+        // or lock.
         unsafe {
             command.pre_exec(|| {
                 if libc::setsid() == -1 {
                     return Err(std::io::Error::last_os_error());
                 }
-                Ok(())
+
+                // Ignored dispositions and blocked signals survive exec.
+                // Allow the CLI and its children to receive group interrupts.
+                if libc::signal(libc::SIGINT, libc::SIG_DFL) == libc::SIG_ERR {
+                    return Err(std::io::Error::last_os_error());
+                }
+                change_interrupt_mask(libc::SIG_UNBLOCK)
             });
         }
     }
+}
+
+#[cfg(unix)]
+fn change_interrupt_mask(how: libc::c_int) -> std::io::Result<()> {
+    let mut signals = std::mem::MaybeUninit::<libc::sigset_t>::uninit();
+
+    // SAFETY: sigemptyset initializes signals before either subsequent call
+    // reads it. These functions are async-signal-safe after fork.
+    if unsafe {
+        libc::sigemptyset(signals.as_mut_ptr()) == -1
+            || libc::sigaddset(signals.as_mut_ptr(), libc::SIGINT) == -1
+            || libc::sigprocmask(how, signals.as_ptr(), std::ptr::null_mut()) == -1
+    } {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -228,18 +251,52 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn tracked_run_can_be_interrupted() {
+    fn stop_interrupts_the_process_group_with_inherited_signal_settings() {
+        use std::os::unix::process::CommandExt;
         use std::time::{Duration, Instant};
 
         let processes = RunProcesses::default();
-        let run_id = "stop-test";
+        let run_id = "audit:stop-test";
+        let directory = tempfile::tempdir().unwrap();
+        let ready = directory.path().join("ready");
 
-        let mut command = Command::new("sleep");
-        command.arg("5");
+        let mut command = Command::new("sh");
+        // The outer process reports whether its foreground child was interrupted.
+        command
+            .args([
+                "-c",
+                r#"
+                trap ':' INT
+                sh -c 'touch "$1"; exec sleep 5' audit-worker "$1"
+                if [ "$?" -gt 128 ]; then exit 42; fi
+                exit 0
+                "#,
+                "audit-cli",
+            ])
+            .arg(&ready);
+        // SAFETY: These async-signal-safe calls emulate inherited settings in
+        // the forked child without changing the test runner.
+        unsafe {
+            command.pre_exec(|| {
+                if libc::signal(libc::SIGINT, libc::SIG_IGN) == libc::SIG_ERR {
+                    return Err(std::io::Error::last_os_error());
+                }
+                change_interrupt_mask(libc::SIG_BLOCK)
+            });
+        }
 
         processes
             .start(run_id.to_string(), command)
             .expect("The process should start.");
+
+        let startup_deadline = Instant::now() + Duration::from_secs(2);
+        while !ready.exists() {
+            assert!(
+                Instant::now() < startup_deadline,
+                "The child did not start."
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
 
         processes
             .request_stop(run_id)
@@ -263,6 +320,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         };
 
+        assert_eq!(status.code(), Some(42), "The worker was not interrupted.");
         let outcome = processes
             .finish(run_id, status)
             .expect("The interrupted process should have an outcome.");

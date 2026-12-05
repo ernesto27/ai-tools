@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Daylist is a personal task list that saves your tasks in your browser.">
+    <title>Daylist · My tasks</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon icon icon-check" aria-hidden="true"></span>
+        <span>daylist<span class="brand-period">.</span></span>
+      </div>
+      <nav class="views" aria-label="Task views">
+        <p class="views-label">Workspace</p>
+        <button class="view" type="button" data-view="all" aria-pressed="true">
+          <span class="icon icon-list" aria-hidden="true"></span>
+          <span>All tasks</span>
+          <span class="view-count" aria-hidden="true"></span>
+        </button>
+        <button class="view" type="button" data-view="active" aria-pressed="false">
+          <span class="icon icon-circle" aria-hidden="true"></span>
+          <span>Active</span>
+          <span class="view-count" aria-hidden="true"></span>
+        </button>
+        <button class="view" type="button" data-view="completed" aria-pressed="false">
+          <span class="icon icon-done" aria-hidden="true"></span>
+          <span>Completed</span>
+          <span class="view-count" aria-hidden="true"></span>
+        </button>
+      </nav>
+      <div class="storage">
+        <span class="icon icon-lock" aria-hidden="true"></span>
+        <span id="storage-label">Saved on this device</span>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <div class="content">
+        <header class="page-heading">
+          <p class="page-date"><span class="icon icon-calendar" aria-hidden="true"></span><time id="today"></time></p>
+          <h1>My tasks</h1>
+        </header>
+
+        <section class="progress-card" aria-labelledby="progress-title">
+          <div class="progress-copy">
+            <h2 id="progress-title">Task progress</h2>
+            <p id="progress-description"></p>
+          </div>
+          <div class="progress-graphic"><span id="progress-value"></span></div>
+        </section>
+
+        <form id="add-form" class="task-form">
+          <div class="field title-field">
+            <label for="task-title">New task</label>
+            <input id="task-title" name="title" type="text" placeholder="What do you need to do?" maxlength="120" required>
+          </div>
+          <div class="field category-field">
+            <label for="task-category">Category</label>
+            <div class="select-wrap">
+              <select id="task-category" name="category">
+                <option>Personal</option>
+                <option>Work</option>
+                <option>Errands</option>
+              </select>
+            </div>
+          </div>
+          <button class="primary-button" type="submit"><span class="icon icon-plus" aria-hidden="true"></span>Add task</button>
+        </form>
+
+        <section class="tasks" aria-labelledby="list-title">
+          <header class="list-heading">
+            <div>
+              <h2 id="list-title">All tasks</h2>
+              <span class="list-count" id="list-count" aria-hidden="true"></span>
+            </div>
+            <button type="button" class="text-button" id="clear-completed" hidden>Clear completed</button>
+          </header>
+          <ul class="task-list" id="task-list"></ul>
+          <p class="empty-state" id="empty-state" hidden></p>
+        </section>
+        <p id="notice" class="sr-only" role="status"></p>
+        <p id="storage-warning" class="storage-warning" role="status"></p>
+      </div>
+    </main>
+
+    <template id="task-template">
+      <li class="task">
+        <label class="task-toggle">
+          <input type="checkbox">
+          <span class="checkbox-mark icon icon-check" aria-hidden="true"></span>
+        </label>
+        <div class="task-details">
+          <span class="task-name"></span>
+          <span class="category"></span>
+        </div>
+        <div class="task-actions">
+          <button type="button" class="icon-button edit-task" title="Edit task">
+            <span class="icon icon-edit" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="icon-button delete-task" title="Delete task">
+            <span class="icon icon-trash" aria-hidden="true"></span>
+          </button>
+        </div>
+      </li>
+    </template>
+
+    <dialog id="edit-dialog" aria-labelledby="edit-title">
+      <form id="edit-form" class="dialog-form">
+        <h2 id="edit-title">Edit task</h2>
+        <div class="field">
+          <label for="edit-task-title">Task name</label>
+          <input id="edit-task-title" name="title" type="text" maxlength="120" required autofocus>
+        </div>
+        <div class="field">
+          <label for="edit-task-category">Category</label>
+          <div class="select-wrap">
+            <select id="edit-task-category" name="category">
+              <option>Personal</option>
+              <option>Work</option>
+              <option>Errands</option>
+            </select>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button id="cancel-edit" type="button" class="secondary-button">Cancel</button>
+          <button type="submit" class="primary-button">Save changes</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

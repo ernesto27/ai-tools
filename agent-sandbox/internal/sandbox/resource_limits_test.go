@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -130,6 +131,56 @@ esac
 	require.Equal(t, records, after)
 }
 
+func TestAgentExitDiagnostics(t *testing.T) {
+	if testing.Short() {
+		t.Skip("exercises Git worktrees and the Docker HTTP client")
+	}
+	for _, tt := range []struct {
+		name        string
+		interactive bool
+		push        bool
+	}{
+		{name: "plain terminal"},
+		{name: "plain terminal with push", push: true},
+		{name: "interactive view", interactive: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := setupDeleteTestRepo(t)
+			runGit(t, repo, "config", "user.name", "Test User")
+			runGit(t, repo, "config", "user.email", "test@example.com")
+			t.Setenv("HOME", t.TempDir())
+			container := newLimitTestRun(false, true)
+			container.status = 7
+			startLimitTestDocker(t, container)
+			opts, err := NewOptions(Options{
+				AgentName: "codex", APIKey: "test-key", Branch: "feature", Prompt: "test",
+				NanoCPUs: testNanoCPUs, MemoryBytes: testMemory, Push: tt.push,
+			})
+			require.NoError(t, err)
+			var output bytes.Buffer
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			status, err := Run(ctx, opts, Runtime{Output: &output, ViewOwnsTerminal: tt.interactive})
+			require.NoError(t, err)
+			require.Equal(t, 7, status)
+			records, err := recordedWorktrees(repo)
+			require.NoError(t, err)
+			require.Len(t, records, 1)
+			require.FileExists(t, filepath.Join(records[0].Path, "marker.txt"))
+			if tt.interactive {
+				require.NotContains(t, output.String(), "Review the agent output")
+			} else if tt.push {
+				require.Contains(t, output.String(), "Skipping publication")
+				require.Equal(t, 1, strings.Count(output.String(), "Agent exited with status 7."))
+				require.Equal(t, 1, strings.Count(output.String(), "Review the agent output"))
+			} else {
+				require.Contains(t, output.String(), "Agent exited with status 7. Review the agent output")
+				require.Contains(t, output.String(), records[0].Path)
+			}
+		})
+	}
+}
+
 func TestDockerResourceLimitFailuresAndCancellation(t *testing.T) {
 	for _, tc := range []struct {
 		name                                      string
@@ -203,6 +254,7 @@ func requireClosed(t *testing.T, ch <-chan struct{}) {
 
 type limitTestRun struct {
 	block, apiKey, discarded, stopFails, cancelled, removing bool
+	status                                                   int
 	worktree                                                 chan string
 	waitRegistered, waitReturned                             chan struct{}
 	exited, removed                                          chan struct{}
@@ -318,7 +370,7 @@ func startLimitTestDocker(t *testing.T, runs ...*limitTestRun) {
 			select {
 			case <-run.exited:
 				close(run.waitReturned)
-				fmt.Fprint(w, `{"StatusCode":0}`)
+				fmt.Fprintf(w, `{"StatusCode":%d}`, run.status)
 			case <-r.Context().Done():
 			}
 		})

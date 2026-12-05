@@ -70,10 +70,13 @@ func (c *Client) Validate(ctx context.Context) error {
 		return clierror.MissingDependency("gh", "publish pull requests", err)
 	}
 	if _, err := c.command(ctx, nil, "auth", "status", "--active", "--hostname", c.host); err != nil {
-		return fmt.Errorf("checking GitHub authentication; run gh auth login --hostname %s: %w", c.host, err)
+		return clierror.At(clierror.GitHub, "Could not verify GitHub authentication.",
+			fmt.Errorf("checking GitHub authentication; run gh auth login --hostname %s: %w", c.host, err),
+			fmt.Sprintf("Check the active account with gh auth status --hostname %s and sign in if needed.", c.host))
 	}
 	if _, err := c.command(ctx, nil, "repo", "view", c.Repository, "--json", "nameWithOwner"); err != nil {
-		return fmt.Errorf("checking origin GitHub repository: %w", err)
+		return clierror.At(clierror.GitHub, "Could not verify access to the GitHub repository.",
+			fmt.Errorf("checking origin GitHub repository: %w", err))
 	}
 	return nil
 }

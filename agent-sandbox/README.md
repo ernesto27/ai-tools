@@ -75,6 +75,9 @@ and requires access to npm.
 
 ## Usage
 
+Plain commands report the failed operation and its cause on stderr. When a
+recovery step is known, the diagnostic includes it under **Next steps**.
+
 To list host dependencies:
 
 ```bash
@@ -94,7 +97,7 @@ This returns a JSON array with only `name` (string) and `installed` (boolean)
 for each dependency, in the order `git`, `docker`, `gh`, `code`. Missing tools
 are included with `installed: false` and do not cause a nonzero exit status.
 The command checks executable availability only; it does not run tools or
-check service health. Without `--json`, the colored text report is unchanged.
+check service health. The colored text report includes installation guidance for missing tools.
 
 Browse the public OpenRouter model catalog with `agent-sandbox models`.
 

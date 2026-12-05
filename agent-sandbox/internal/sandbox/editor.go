@@ -24,5 +24,8 @@ func OpenWorktree(branch string) error {
 	if errors.Is(err, exec.ErrNotFound) {
 		return clierror.MissingDependency("code", "open the worktree in VS Code", err)
 	}
-	return err
+	if err != nil {
+		return clierror.At(clierror.Worktree, "VS Code could not open the sandbox worktree.", err)
+	}
+	return nil
 }

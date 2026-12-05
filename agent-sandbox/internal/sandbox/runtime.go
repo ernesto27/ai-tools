@@ -78,6 +78,7 @@ func (r Runtime) prepareImage(ctx context.Context, opts Options) (*docker.Client
 // Keeping that boundary preserves registration and locking while sharing the
 // container, publication, exit-status, and event behavior across all commands.
 func (r Runtime) execute(ctx context.Context, opts Options, record worktreeRecord, repo *git.Repo, client *docker.Client, githubClient *github.Client) (int, error) {
+	opts.plainDiagnostics = !r.ViewOwnsTerminal
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -127,6 +128,9 @@ func (r Runtime) execute(ctx context.Context, opts Options, record worktreeRecor
 	phase := "Completed"
 	if status != 0 {
 		phase = "Failed"
+		if opts.plainDiagnostics && !opts.PR && !opts.Push {
+			fmt.Fprintf(r.Output, "Agent exited with status %d. Review the agent output and changes left in %s.\n", status, record.Path)
+		}
 	}
 	r.emit(Event{Phase: phase})
 	return status, nil

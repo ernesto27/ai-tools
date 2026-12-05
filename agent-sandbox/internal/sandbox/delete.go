@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/git"
 )
 
@@ -32,7 +33,9 @@ func WorktreeDelete(branch string, force bool, out io.Writer) error {
 		return err
 	}
 	if inside {
-		return fmt.Errorf("cannot delete %s from inside it; run this from the repository instead", worktree.Path)
+		return clierror.At(clierror.Worktree, "The current directory is inside the worktree.",
+			fmt.Errorf("cannot delete %s from inside it; run this from the repository instead", worktree.Path),
+			"Run the same command from the main repository directory.")
 	}
 
 	if err := deleteWorktree(found.repo, worktree, force, out); err != nil {
@@ -109,7 +112,11 @@ func WorktreeDeleteAll(assumeYes bool, in io.Reader, out io.Writer) error {
 	if err := forgetWorktrees(found.repo.Dir, deleted); err != nil {
 		failures = append(failures, err)
 	}
-	return errors.Join(failures...)
+	if err := errors.Join(failures...); err != nil {
+		return clierror.At(clierror.Worktree, "Could not finish removing sandbox worktrees.", err,
+			"Run agent-sandbox worktree-list to see the remaining records.")
+	}
+	return nil
 }
 
 // deleteWorktree removes one worktree and deletes the branch it held.
@@ -153,7 +160,9 @@ func removeWorktree(repo *git.Repo, path string, force bool, out io.Writer) erro
 			return err
 		}
 		if !clean {
-			return fmt.Errorf("%s has uncommitted changes; pass --force to delete it anyway", path)
+			return clierror.At(clierror.Worktree, "The worktree has uncommitted changes.",
+				fmt.Errorf("%s has uncommitted changes; pass --force to delete it anyway", path),
+				"Review the worktree changes and save anything you want to keep before retrying.")
 		}
 	}
 

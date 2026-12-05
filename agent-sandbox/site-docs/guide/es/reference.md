@@ -20,6 +20,10 @@ Codex y Claude Code muestran un [registro compacto de actividad](running.md#read
 en los cuatro comandos de ejecución. Los comandos de texto admiten redirección;
 los de interfaz de terminal requieren entrada y salida interactivas.
 
+Los comandos de texto indican en stderr qué operación falló y cuál fue la causa.
+Cuando la CLI puede sugerir una acción para resolver el problema, la muestra en
+**Next steps**.
+
 ## Salida de doctor {#doctor-output}
 
 `doctor --json` escribe en stdout un arreglo JSON con exactamente `name` (cadena)
@@ -27,7 +31,8 @@ e `installed` (booleano) por dependencia, en el orden `git`, `docker`, `gh`, `co
 Incluye las herramientas ausentes con `installed: false` y termina correctamente
 aunque falten. Solo comprueba PATH, sin ejecutar herramientas ni comprobar
 servicios. Los errores de salida y uso conservan el manejo normal de errores de
-la CLI. Sin `--json`, o con `--json=false`, muestra la tabla de texto con colores.
+la CLI. Sin `--json`, o con `--json=false`, el informe de texto a color incluye
+indicaciones para instalar las herramientas que faltan.
 
 ## Opciones de ejecución {#execution-flags}
 

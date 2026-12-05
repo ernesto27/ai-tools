@@ -12,6 +12,8 @@ import (
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/docker/docker/client"
+
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 )
 
 // Mount is a bind mount from a host path into the container.
@@ -91,7 +93,7 @@ func WithStreams(out io.Writer, sizes <-chan TerminalSize) Option {
 func New(image, dockerfile string, options ...Option) (*Client, error) {
 	api, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
 	if err != nil {
-		return nil, fmt.Errorf("connecting to Docker: %w", err)
+		return nil, clierror.At(clierror.Docker, "Could not initialize the Docker client.", fmt.Errorf("connecting to Docker: %w", err))
 	}
 
 	c := &Client{
@@ -119,7 +121,15 @@ func (c *Client) ImageExists(ctx context.Context) (bool, error) {
 		if cerrdefs.IsNotFound(err) {
 			return false, nil
 		}
-		return false, fmt.Errorf("inspecting image %s: %w", c.image, err)
+		return false, daemonDiagnostic(clierror.Image, "Could not inspect the sandbox image.", fmt.Errorf("inspecting image %s: %w", c.image, err))
 	}
 	return true, nil
+}
+
+func daemonDiagnostic(category clierror.Category, summary string, cause error) error {
+	if client.IsErrConnectionFailed(cause) {
+		return clierror.At(clierror.Docker, "Could not reach the Docker daemon.", cause,
+			"Make sure Docker is running and that DOCKER_HOST, if set, points to the intended daemon.")
+	}
+	return clierror.At(category, summary, cause)
 }

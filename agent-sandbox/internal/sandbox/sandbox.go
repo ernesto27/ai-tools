@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/agent"
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/docker"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/git"
 )
@@ -95,7 +96,7 @@ func Run(ctx context.Context, opts Options, runtime Runtime) (int, error) {
 	}
 	worktreeDir := filepath.Join(config.WorktreesDir, repoSlug(repo.Dir), opts.Branch)
 	if err := os.MkdirAll(filepath.Dir(worktreeDir), 0o755); err != nil {
-		return 0, err
+		return 0, clierror.At(clierror.Worktree, "Could not create the worktree directory.", err)
 	}
 	if _, err := os.Stat(worktreeDir); err == nil {
 		return 0, existingWorktreeError(ctx, repo, opts.Branch, worktreeDir)
@@ -103,7 +104,7 @@ func Run(ctx context.Context, opts Options, runtime Runtime) (int, error) {
 	runtime.emit(Event{Phase: "Creating worktree"})
 	newBranch := !repo.BranchExists(opts.Branch)
 	if err := repo.AddWorktree(worktreeDir, opts.Branch, newBranch); err != nil {
-		return 0, err
+		return 0, clierror.At(clierror.Worktree, "Git could not add the sandbox worktree.", err)
 	}
 
 	// The worktree is written down before the agent runs, because a worktree
@@ -118,7 +119,8 @@ func Run(ctx context.Context, opts Options, runtime Runtime) (int, error) {
 	if err := recordWorktree(record); err != nil {
 		// Nothing has run in the worktree yet, so undoing it costs nothing and
 		// beats leaving behind one that no worktree verb can reach.
-		return 0, errors.Join(err, undoWorktree(repo, worktreeDir, opts.Branch, newBranch))
+		return 0, clierror.At(clierror.Worktree, "Could not record the new sandbox worktree.",
+			errors.Join(err, undoWorktree(repo, worktreeDir, opts.Branch, newBranch)))
 	}
 
 	runtime.emit(Event{Worktree: worktreeDir})
@@ -245,7 +247,8 @@ func containerOptions(opts Options, worktreeDir string) (docker.RunOptions, erro
 	} else {
 		runOpts, err = opts.Agent.Container(home)
 		if err != nil {
-			return docker.RunOptions{}, err
+			return docker.RunOptions{}, clierror.At(clierror.Agent, "Could not prepare the agent's host configuration.", err,
+				"Check that the agent's host configuration paths exist and are accessible to your user.")
 		}
 	}
 
@@ -353,7 +356,10 @@ func publish(ctx context.Context, opts Options, worktreeDir string, repo *git.Re
 	if err := requireCommittedWorktree(worktree); err != nil {
 		return err
 	}
-	return worktree.PushContext(ctx, opts.Branch)
+	if err := worktree.PushContext(ctx, opts.Branch); err != nil {
+		return clierror.At(clierror.Git, "Could not push the sandbox branch to origin.", err)
+	}
+	return nil
 }
 
 // ensureCommitGit upgrades a cached default image built before Git was installed.
@@ -366,7 +372,8 @@ func ensureCommitGit(ctx context.Context, client *docker.Client, opts Options, o
 	if _, err := client.Output(ctx, "git", "--version"); err == nil {
 		return nil
 	} else if opts.BaseImage != "" {
-		return fmt.Errorf("--push and --pr require Git in the sandbox image: %w", err)
+		return clierror.At(clierror.Image, "Could not verify Git in the sandbox image.",
+			fmt.Errorf("--push and --pr require Git in the sandbox image: %w", err))
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -376,7 +383,8 @@ func ensureCommitGit(ctx context.Context, client *docker.Client, opts Options, o
 		return err
 	}
 	if _, err := client.Output(ctx, "git", "--version"); err != nil {
-		return fmt.Errorf("Git is unavailable in rebuilt sandbox image: %w", err)
+		return clierror.At(clierror.Image, "Could not verify Git in the rebuilt sandbox image.",
+			fmt.Errorf("Git is unavailable in rebuilt sandbox image: %w", err))
 	}
 	return nil
 }
@@ -438,7 +446,8 @@ func refreshAgentVersion(ctx context.Context, client *docker.Client, target agen
 		return err
 	}
 	if rebuilt != latest {
-		return fmt.Errorf("rebuilt %s is %s; expected %s", target.Name(), rebuilt, latest)
+		return clierror.At(clierror.Image, "The rebuilt image has an unexpected agent version.",
+			fmt.Errorf("rebuilt %s is %s; expected %s", target.Name(), rebuilt, latest))
 	}
 	runtime.emit(Event{Version: rebuilt})
 
@@ -450,12 +459,13 @@ func refreshAgentVersion(ctx context.Context, client *docker.Client, target agen
 func installedVersion(ctx context.Context, client *docker.Client, target agent.Agent) (string, error) {
 	out, err := client.Output(ctx, target.Binary(), "--version")
 	if err != nil {
-		return "", err
+		return "", clierror.At(clierror.Image, fmt.Sprintf("Could not read the installed %s version.", target.Name()), err)
 	}
 
 	version := semver.FindString(out)
 	if version == "" {
-		return "", fmt.Errorf("no version found in %s --version output: %q", target.Binary(), strings.TrimSpace(out))
+		return "", clierror.At(clierror.Image, fmt.Sprintf("Could not determine the installed %s version.", target.Name()),
+			fmt.Errorf("no version found in %s --version output: %q", target.Binary(), strings.TrimSpace(out)))
 	}
 	return version, nil
 }
@@ -464,7 +474,7 @@ func installedVersion(ctx context.Context, client *docker.Client, target agent.A
 func latestVersion(ctx context.Context, client *docker.Client, target agent.Agent) (string, error) {
 	out, err := client.Output(ctx, "npm", "view", target.Package(), "version")
 	if err != nil {
-		return "", err
+		return "", clierror.At(clierror.Image, fmt.Sprintf("Could not check the npm version of %s.", target.Name()), err)
 	}
 	return strings.TrimSpace(out), nil
 }

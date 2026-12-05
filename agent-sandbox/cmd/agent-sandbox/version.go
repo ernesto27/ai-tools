@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 )
 
 func newVersionCheckCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "version-check",
+		Use:   commandVersionCheck,
 		Short: "Report whether a newer agent-sandbox release exists",
 		Long: "Compare the running version with the latest stable agent-sandbox release.\n" +
 			"Print JSON containing latest (release tag) and newer (boolean).\n" +
@@ -28,9 +30,14 @@ func newVersionCheckCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Second)
 			defer cancel()
 
-			latest, newer, err := CheckAgentSandboxRelease(ctx, buildVersion())
+			current := buildVersion()
+			latest, newer, err := CheckAgentSandboxRelease(ctx, current)
 			if err != nil {
-				return err
+				if current == "dev" {
+					return clierror.At(clierror.Release, "This development build has no release version.", err,
+						"Run version-check with an installed release build.")
+				}
+				return clierror.At(clierror.Release, "Could not check the latest agent-sandbox release.", err)
 			}
 
 			result := struct {

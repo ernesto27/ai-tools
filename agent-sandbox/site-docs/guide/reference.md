@@ -20,6 +20,9 @@ Codex and Claude Code show a [compact audit feed](running.md#read-the-compact-au
 in all four execution commands. Plain commands support redirection; TUI commands
 require interactive terminal input and output.
 
+Plain commands report the failed operation and its cause on stderr. When the
+CLI can suggest a recovery step, it appears under **Next steps**.
+
 ## Doctor output
 
 `doctor --json` writes one JSON array to stdout with exactly `name` (string)
@@ -27,7 +30,8 @@ and `installed` (boolean) per dependency, ordered `git`, `docker`, `gh`, `code`.
 It includes missing tools with `installed: false` and exits successfully even
 when tools are missing. It checks PATH only, without running tools or checking
 service health. Output and usage errors retain the normal CLI error handling.
-Without `--json`, or with `--json=false`, output is the colored text table.
+Without `--json`, or with `--json=false`, the colored text report includes
+installation guidance for missing tools.
 
 ## Execution flags
 

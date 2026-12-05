@@ -18,6 +18,20 @@ type commandState struct {
 }
 
 const (
+	commandRun               = "run"
+	commandResume            = "resume"
+	commandWorktreeList      = "worktree-list"
+	commandWorktreeDelete    = "worktree-delete"
+	commandWorktreeDeleteAll = "worktree-delete-all"
+	commandWorktreeEditor    = "worktree-editor"
+	commandDoctor            = "doctor"
+	commandCustomImage       = "custom-image"
+	commandVersionCheck      = "version-check"
+	commandUpdate            = "update"
+	commandModels            = "models"
+)
+
+const (
 	flagDryRun         = "dry-run"
 	flagAgent          = "agent"
 	flagAPIKey         = "apiKey"
@@ -102,7 +116,7 @@ func newRunCmd(state *commandState) *cobra.Command {
 	var flags runFlags
 
 	cmd := &cobra.Command{
-		Use:   "run [-b <branch-name>] -a <agent> [flags] (-q <query> | -f <prompt-file>...)",
+		Use:   commandRun + " [-b <branch-name>] -a <agent> [flags] (-q <query> | -f <prompt-file>...)",
 		Short: "Run a coding agent with plain terminal output",
 		Long: "Run a coding agent in a new sandbox worktree with plain output. Supply the\n" +
 			"branch with -b or --branch; otherwise one is generated. Supply the\n" +
@@ -111,7 +125,7 @@ func newRunCmd(state *commandState) *cobra.Command {
 		Example: "  agent-sandbox run -a codex -q \"fix the login redirect loop\"\n" +
 			"  agent-sandbox run -b fix-go-tests -a codex -i golang:1.26-alpine -q \"run go test ./...\"\n" +
 			"  agent-sandbox run -a codex -f prompt.md",
-		Args: configRunArgs("run", &flags),
+		Args: configRunArgs(commandRun, &flags),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if flags.dryRun {
 				return writeDryRun(cmd.OutOrStdout(), flags.Options, false)

@@ -4,14 +4,19 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
+	"syscall"
 	"time"
 
 	"github.com/docker/docker/api/types/build"
 	"github.com/docker/docker/pkg/jsonmessage"
 	"golang.org/x/term"
+
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 )
 
 const dockerfileName = "Dockerfile"
@@ -22,7 +27,7 @@ const dockerfileName = "Dockerfile"
 func (c *Client) Build(ctx context.Context, args map[string]string) error {
 	buildContext, err := c.buildContext()
 	if err != nil {
-		return err
+		return clierror.At(clierror.Image, "Could not prepare the Docker build context.", err)
 	}
 
 	opts := build.ImageBuildOptions{
@@ -39,14 +44,26 @@ func (c *Client) Build(ctx context.Context, args map[string]string) error {
 
 	resp, err := c.api.ImageBuild(ctx, buildContext, opts)
 	if err != nil {
-		return fmt.Errorf("building image %s: %w", c.image, err)
+		return c.buildDiagnostic(err)
 	}
 	defer resp.Body.Close()
 
 	if err := c.displayProgress(resp.Body); err != nil {
-		return fmt.Errorf("building image %s: %w", c.image, err)
+		return c.buildDiagnostic(err)
 	}
 	return nil
+}
+
+func (c *Client) buildDiagnostic(err error) error {
+	cause := fmt.Errorf("building image %s: %w", c.image, err)
+	var buildErr *jsonmessage.JSONError
+	// Docker can report an OS error as text in the build stream without its errno.
+	if errors.Is(err, syscall.ENOSPC) ||
+		(errors.As(err, &buildErr) && strings.Contains(buildErr.Message, "no space left on device")) {
+		return clierror.At(clierror.Image, "Docker ran out of storage while building the sandbox image.", cause,
+			"Run docker system df to inspect Docker storage. Free space on the Docker host or increase Docker's disk allocation, then retry.")
+	}
+	return daemonDiagnostic(clierror.Image, "Could not build the sandbox image.", cause)
 }
 
 // buildContext tars the Dockerfile. It is the whole context: the Dockerfile

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/agent"
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/utils"
 )
 
@@ -42,9 +43,10 @@ type Options struct {
 	Timeout        time.Duration
 
 	// prBase is a fetched remote snapshot supplied by execution, not a CLI option.
-	prBase   string
-	prResume bool
-	prURL    string
+	prBase           string
+	prResume         bool
+	prURL            string
+	plainDiagnostics bool
 }
 
 // NewOptions turns the values the command line carried into one invocation,
@@ -63,12 +65,15 @@ func NewPreviewOptions(opts Options) (Options, error) {
 
 func newOptions(opts Options, generateBranch bool) (Options, error) {
 	if opts.AgentName == "" {
-		return Options{}, usageErrorf("--agent is required (%s)", agent.NamesProse())
+		return Options{}, UsageError{clierror.At(clierror.Usage, "An agent is required.",
+			fmt.Errorf("--agent is required (%s)", agent.NamesProse()),
+			"Select an agent with --agent.")}
 	}
 
 	selected, err := agent.Lookup(opts.AgentName)
 	if err != nil {
-		return Options{}, UsageError{err}
+		return Options{}, UsageError{clierror.At(clierror.Usage, "The selected agent is unsupported.", err,
+			"Run agent-sandbox run --help to see the supported agents.")}
 	}
 	// Normalize after merging so empty or whitespace-only overrides reset an
 	// inherited effort value to the shared default.
@@ -124,7 +129,8 @@ func newOptions(opts Options, generateBranch bool) (Options, error) {
 			}
 			prompt, err := utils.GetContentFile(path)
 			if err != nil {
-				return Options{}, err
+				return Options{}, clierror.At(clierror.Configuration, "Could not read a prompt file.", err,
+					"Check that the --filePrompt path exists and is readable.")
 			}
 			contents = append(contents, prompt)
 		}
@@ -157,10 +163,14 @@ func resolveAttachmentPaths(files []string, flag string, directory bool) ([]stri
 		info, err := os.Stat(path)
 		if directory {
 			if err != nil || !info.IsDir() {
-				return nil, usageErrorf("%s %q must be an existing directory", flag, file)
+				return nil, UsageError{clierror.At(clierror.Usage, "Could not use the attachment directory.",
+					fmt.Errorf("%s %q must be an existing directory", flag, file),
+					fmt.Sprintf("Give %s the path to an existing directory.", flag))}
 			}
 		} else if err != nil || !info.Mode().IsRegular() {
-			return nil, usageErrorf("%s %q must be an existing regular file", flag, file)
+			return nil, UsageError{clierror.At(clierror.Usage, "Could not use the attachment file.",
+				fmt.Errorf("%s %q must be an existing regular file", flag, file),
+				fmt.Sprintf("Give %s the path to an existing regular file.", flag))}
 		}
 		resolved = append(resolved, path)
 	}

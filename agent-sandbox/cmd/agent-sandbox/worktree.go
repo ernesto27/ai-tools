@@ -17,14 +17,14 @@ func newResumeCmd(state *commandState) *cobra.Command {
 	var flags runFlags
 
 	cmd := &cobra.Command{
-		Use:   "resume -b <branch-name> -a <agent> [flags] (-q <query> | -f <prompt-file>...)",
+		Use:   commandResume + " -b <branch-name> -a <agent> [flags] (-q <query> | -f <prompt-file>...)",
 		Short: "Resume a sandbox worktree with plain terminal output",
 		Long: "Run a coding agent with plain output in a worktree recorded for this repository.\n" +
 			"The branch name is shown by worktree-list; its committed and uncommitted\n" +
 			"work stays in place for the new session.",
 		Example: "  agent-sandbox resume -b fix-login -a codex -q \"add a regression test\"\n" +
 			"  agent-sandbox resume -b fix-login -a claude --push -f next-task.md",
-		Args: configRunArgs("resume", &flags),
+		Args: configRunArgs(commandResume, &flags),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if flags.Branch == "" {
 				return sandbox.NewUsageError(errors.New("-b <branch-name> is required"))
@@ -59,7 +59,7 @@ func newWorktreeListCmd() *cobra.Command {
 	var repoDir string
 	var jsonOutput bool
 	cmd := &cobra.Command{
-		Use:   "worktree-list [--repo <directory>] [--json]",
+		Use:   commandWorktreeList + " [--repo <directory>] [--json]",
 		Short: "List the worktrees the sandbox added to a repository",
 		Long: "List sandbox worktrees for the repository containing the current directory\n" +
 			"or --repo. Text output shows branch and path, including stale records.\n" +
@@ -104,7 +104,7 @@ func newWorktreeDeleteCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "worktree-delete -b <branch-name>",
+		Use:   commandWorktreeDelete + " -b <branch-name>",
 		Short: "Remove a sandbox worktree and delete the branch with it",
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -131,7 +131,7 @@ func newWorktreeDeleteAllCmd() *cobra.Command {
 	var assumeYes bool
 
 	cmd := &cobra.Command{
-		Use:   "worktree-delete-all",
+		Use:   commandWorktreeDeleteAll,
 		Short: "Remove every sandbox worktree and delete their branches, uncommitted changes and all",
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -148,7 +148,7 @@ func newWorktreeEditorOpenCmd() *cobra.Command {
 	var branch string
 
 	cmd := &cobra.Command{
-		Use:   "worktree-editor",
+		Use:   commandWorktreeEditor,
 		Short: "Open vscode editor for specific worktree -b <branch-name>",
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {

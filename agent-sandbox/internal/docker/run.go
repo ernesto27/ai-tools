@@ -13,6 +13,8 @@ import (
 	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/api/types/strslice"
 	"github.com/docker/docker/pkg/stdcopy"
+
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 )
 
 // stopGrace is how long a cancelled agent gets to shut down on its own before
@@ -96,7 +98,7 @@ func (c *Client) Run(ctx context.Context, opts RunOptions) (_ int, runErr error)
 
 	created, err := c.api.ContainerCreate(ctx, config, hostConfig(opts), nil, nil, "")
 	if err != nil {
-		return 0, fmt.Errorf("creating container: %w", err)
+		return 0, daemonDiagnostic(clierror.Docker, "Could not create the sandbox container.", fmt.Errorf("creating container: %w", err))
 	}
 	// Register removal before attaching, so an attach failure cannot leave a
 	// never-started container behind. On an unexpected wait failure this also
@@ -114,7 +116,7 @@ func (c *Client) Run(ctx context.Context, opts RunOptions) (_ int, runErr error)
 
 	if opts.NanoCPUs != 0 || opts.MemoryBytes != 0 {
 		if err := c.checkResourceLimits(ctx, created.ID, opts); err != nil {
-			return 0, err
+			return 0, daemonDiagnostic(clierror.Docker, "Could not verify the requested container resource limits.", err)
 		}
 	}
 
@@ -125,14 +127,14 @@ func (c *Client) Run(ctx context.Context, opts RunOptions) (_ int, runErr error)
 		Stderr: true,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("attaching to container: %w", err)
+		return 0, daemonDiagnostic(clierror.Docker, "Could not attach to the sandbox container.", fmt.Errorf("attaching to container: %w", err))
 	}
 	defer attach.Close()
 
 	if opts.TTY {
 		restore, err := c.rawTerminal()
 		if err != nil {
-			return 0, err
+			return 0, clierror.At(clierror.Docker, "Could not prepare the terminal for the sandbox container.", err)
 		}
 		defer restore()
 	}
@@ -146,7 +148,7 @@ func (c *Client) Run(ctx context.Context, opts RunOptions) (_ int, runErr error)
 	waitCh, waitErrCh := c.api.ContainerWait(waitCtx, created.ID, container.WaitConditionNextExit)
 
 	if err := c.api.ContainerStart(ctx, created.ID, container.StartOptions{}); err != nil {
-		return 0, fmt.Errorf("starting container: %w", err)
+		return 0, daemonDiagnostic(clierror.Docker, "Could not start the sandbox container.", fmt.Errorf("starting container: %w", err))
 	}
 	var runCtx context.Context
 	var cancelRun context.CancelFunc
@@ -167,13 +169,13 @@ func (c *Client) Run(ctx context.Context, opts RunOptions) (_ int, runErr error)
 	if err != nil {
 		attach.Close()
 		<-outputDone
-		return 0, err
+		return 0, daemonDiagnostic(clierror.Docker, "Could not wait for the sandbox container to exit.", err)
 	}
 
 	// Only the output side is drained: the stdin copy can still be blocked on a
 	// read that will never return.
 	if err := <-outputDone; err != nil {
-		return 0, fmt.Errorf("streaming container output: %w", err)
+		return 0, clierror.At(clierror.Docker, "Could not stream sandbox output.", fmt.Errorf("streaming container output: %w", err))
 	}
 	return status, nil
 }

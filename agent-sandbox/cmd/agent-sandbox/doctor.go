@@ -12,7 +12,7 @@ import (
 func newDoctorCmd() *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
-		Use:   "doctor",
+		Use:   commandDoctor,
 		Short: "List host dependencies and their installation status",
 		Long: "Check PATH for git, docker, gh (optional for PRs), and code (optional for\n" +
 			"worktree-editor). Does not run tools or check service health. Works from\n" +
@@ -41,6 +41,16 @@ func newDoctorCmd() *cobra.Command {
 				// Pad the visible text separately so ANSI escapes do not shift columns.
 				padding := strings.Repeat(" ", len("not installed")-len(status))
 				fmt.Fprintf(&report, "%-10s  %s%s\x1b[0m%s  %s\n", dependency.Name, color, status, padding, usage)
+			}
+			for _, dependency := range dependencies {
+				if dependency.Installed {
+					continue
+				}
+				if dependency.Optional == "" {
+					fmt.Fprintf(&report, "\nInstall %s and make it available in PATH.\n", dependency.Name)
+				} else {
+					fmt.Fprintf(&report, "\nFor %s, install %s and make it available in PATH.\n", dependency.Optional, dependency.Name)
+				}
 			}
 			_, err := fmt.Fprint(cmd.OutOrStdout(), report.String())
 			return err

@@ -28,7 +28,7 @@ func reportError(cmd *cobra.Command, out io.Writer, err error, width int, color 
 			if legacy {
 				fmt.Fprintf(out, "error: %s\n", usage.Error())
 			} else {
-				renderError(out, err, clierror.Usage, width, color)
+				renderError(out, commandDiagnostic(cmd, err, clierror.Usage), clierror.Usage, width, color)
 			}
 		}
 		fmt.Fprint(out, cmd.UsageString())
@@ -45,6 +45,9 @@ func reportError(cmd *cobra.Command, out io.Writer, err error, width int, color 
 	if legacy && !timedOut {
 		fmt.Fprintf(out, "error: %s\n", err)
 	} else {
+		if !legacy && !timedOut {
+			err = commandDiagnostic(cmd, err, clierror.General)
+		}
 		renderError(out, err, clierror.General, width, color)
 	}
 	if timedOut {
@@ -55,6 +58,42 @@ func reportError(cmd *cobra.Command, out io.Writer, err error, width int, color 
 		return status.Status
 	}
 	return sandbox.ExitFailure
+}
+
+func commandDiagnostic(cmd *cobra.Command, err error, category clierror.Category) error {
+	var diagnostic *clierror.Error
+	if cmd.Name() == commandModels || errors.As(err, &diagnostic) {
+		return err
+	}
+	if category == clierror.Usage {
+		return clierror.At(category, "Invalid command arguments.", err)
+	}
+	return clierror.At(category, commandFailureSummary(cmd), err)
+}
+
+func commandFailureSummary(cmd *cobra.Command) string {
+	switch cmd.Name() {
+	case commandRun:
+		return "Could not run the sandbox."
+	case commandResume:
+		return "Could not resume the sandbox."
+	case commandWorktreeList:
+		return "Could not list sandbox worktrees."
+	case commandWorktreeDelete, commandWorktreeDeleteAll:
+		return "Could not remove sandbox worktrees."
+	case commandWorktreeEditor:
+		return "Could not open the sandbox worktree in the editor."
+	case commandDoctor:
+		return "Could not write the dependency report."
+	case commandCustomImage:
+		return "Could not write the custom image instructions."
+	case commandVersionCheck:
+		return "Could not check the agent-sandbox release."
+	case commandUpdate:
+		return "Could not update agent-sandbox."
+	default:
+		return fmt.Sprintf("Could not complete %s.", cmd.CommandPath())
+	}
 }
 
 func errorTerminal(out io.Writer) (int, bool) {

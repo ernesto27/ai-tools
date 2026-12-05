@@ -8,7 +8,7 @@ import (
 
 func newCustomImageCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "custom-image",
+		Use:   commandCustomImage,
 		Short: "Print a prompt for choosing a Docker development image",
 		Long: "Print instructions and a reusable prompt to paste into any coding agent\n" +
 			"opened in the target project's repository. Prefers an existing Docker Hub\n" +

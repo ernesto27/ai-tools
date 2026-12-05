@@ -32,7 +32,9 @@ func Open(dir string) (*Repo, error) {
 		if errors.Is(err, exec.ErrNotFound) {
 			return nil, clierror.MissingDependency("git", "inspect the repository", err)
 		}
-		return nil, fmt.Errorf("%s is not inside a Git repository", dir)
+		return nil, clierror.At(clierror.Git, "Could not locate the Git repository.",
+			fmt.Errorf("%s is not inside a Git repository", dir),
+			"Check the selected directory with git rev-parse --show-toplevel.")
 	}
 
 	repo.Dir = root
@@ -74,7 +76,9 @@ func (r *Repo) CommitIdentity() (string, string, error) {
 		email, _ = r.output("config", "--get", "user.email")
 	}
 	if name == "" || email == "" {
-		return "", "", fmt.Errorf("--pr requires Git user.name and user.email on the host")
+		return "", "", clierror.At(clierror.Git, "Git author identity is incomplete.",
+			fmt.Errorf("--pr requires Git user.name and user.email on the host"),
+			"Set user.name and user.email in the host repository's Git configuration.")
 	}
 	return name, email, nil
 }

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/git"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/github"
 )
@@ -50,7 +51,8 @@ func publishResumedPR(ctx context.Context, opts Options, record worktreeRecord,
 		return err
 	}
 	if err := worktree.PushHead(ctx); err != nil {
-		return fmt.Errorf("pushing resumed PR branch: %w", err)
+		return clierror.At(clierror.Git, "Could not push the resumed PR branch.",
+			fmt.Errorf("pushing resumed PR branch: %w", err))
 	}
 	if !*content.HasChanges {
 		fmt.Fprintf(out, "No net session changes. PR description unchanged: %s\n", opts.prURL)
@@ -60,19 +62,26 @@ func publishResumedPR(ctx context.Context, opts Options, record worktreeRecord,
 	// Read after the push to retain description edits made during the session.
 	existing, err := client.ReadOpenBody(ctx, opts.prURL, opts.Branch, record.BaseBranch)
 	if err != nil {
-		return fmt.Errorf("reading PR description after successful push: %w", err)
+		return clierror.At(clierror.GitHub, "The branch was pushed, but the PR description could not be read.",
+			fmt.Errorf("reading PR description after successful push: %w", err))
 	}
 	attachments, err := verificationFiles(filepath.Join(record.Path, verificationDir))
 	if err != nil {
-		return fmt.Errorf("collecting verification files after successful push: %w", err)
+		return clierror.At(clierror.GitHub, "The branch was pushed, but verification files could not be collected.",
+			fmt.Errorf("collecting verification files after successful push: %w", err))
 	}
 	body := appendPRSessionBody(existing, content.Body)
 	if err := client.UpdateBody(ctx, opts.prURL, body, attachments...); err != nil {
-		return fmt.Errorf("updating PR description after successful push: %w", err)
+		return clierror.At(clierror.GitHub, "The branch was pushed, but the PR description could not be updated.",
+			fmt.Errorf("updating PR description after successful push: %w", err),
+			"Open the existing pull request and check its description before trying to update it again.")
 	}
 	fmt.Fprintf(out, "PR description updated: %s\n", opts.prURL)
 	if err := clearVerificationFiles(record.Path); err != nil {
 		fmt.Fprintf(out, "Warning: PR updated, but verification cleanup failed: %v\n", err)
+		if opts.plainDiagnostics {
+			fmt.Fprintf(out, "Check the verification files and permissions under %s.\n", filepath.Join(record.Path, verificationDir))
+		}
 	}
 	return nil
 }

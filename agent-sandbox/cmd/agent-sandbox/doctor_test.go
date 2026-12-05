@@ -20,11 +20,12 @@ func TestDoctorInstallationReport(t *testing.T) {
 			installed  []string
 			nonexec    string
 			wantStatus []bool
+			wantHints  string
 		}{
-			{"all installed", []string{"git", "docker", "gh", "code"}, "", []bool{true, true, true, true}},
-			{"all missing", nil, "", []bool{false, false, false, false}},
-			{"mixed", []string{"git", "code"}, "", []bool{true, false, false, true}},
-			{"non-executable", []string{"docker", "gh", "code"}, "git", []bool{false, true, true, true}},
+			{"all installed", []string{"git", "docker", "gh", "code"}, "", []bool{true, true, true, true}, ""},
+			{"all missing", nil, "", []bool{false, false, false, false}, "\nInstall git and make it available in PATH.\n\nInstall docker and make it available in PATH.\n\nFor PRs, install gh and make it available in PATH.\n\nFor worktree-editor, install code and make it available in PATH.\n"},
+			{"mixed", []string{"git", "code"}, "", []bool{true, false, false, true}, "\nInstall docker and make it available in PATH.\n\nFor PRs, install gh and make it available in PATH.\n"},
+			{"non-executable", []string{"docker", "gh", "code"}, "git", []bool{false, true, true, true}, "\nInstall git and make it available in PATH.\n"},
 		} {
 			t.Run(mode+"/"+tt.name, func(t *testing.T) {
 				dir := t.TempDir()
@@ -85,7 +86,7 @@ func TestDoctorInstallationReport(t *testing.T) {
 						usage := []string{"Required", "Required", "Optional: PRs", "Optional: worktree-editor"}[i]
 						fmt.Fprintf(&want, "%-10s  %s%s  %s\n", name, status, padding, usage)
 					}
-					require.Equal(t, want.String(), output.String())
+					require.Equal(t, want.String()+tt.wantHints, output.String())
 				}
 				{
 					_, err := os.Stat("invoked")

@@ -42,8 +42,9 @@ cmd/agent-sandbox -> config
   [error_output.go](../cmd/agent-sandbox/error_output.go) renders plain-command
   failures to stderr with terminal-aware color and wrapping. Existing usage and
   exit-status handling remain in the CLI; TUI final output retains its format.
-  Sandbox, Git, GitHub, and configuration code annotate the initial worktree,
-  missing executable, and configuration cases where facts are available.
+  Operation boundaries annotate failures where the failed step is known and add
+  recovery hints when the cause supports them. The plain CLI supplies
+  command-specific summaries for unclassified failures.
 - [config](../config/config.go) exposes the public `Config` and `Section` JSON
   types and a `DefaultModel` accessor backed by `internal/agent`. The CLI owns
   file loading, validation, reviewer normalization, and flag merging.

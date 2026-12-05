@@ -1,17 +1,19 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os/exec"
 
 	"github.com/spf13/cobra"
 
 	agentsandbox "github.com/ernesto27/ai-tools/agent-sandbox"
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 )
 
 func newUpdateCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "update",
+		Use:   commandUpdate,
 		Short: "Install the latest agent-sandbox release",
 		Long: "Run the embedded installer to download and verify the latest Linux x86_64\n" +
 			"release. Installs to ~/.local/bin, or INSTALL_DIR when set. Requires Bash,\n" +
@@ -24,7 +26,11 @@ func newUpdateCmd() *cobra.Command {
 			process.Stderr = cmd.ErrOrStderr()
 
 			if err := process.Run(); err != nil {
-				return fmt.Errorf("run installer: %w", err)
+				cause := fmt.Errorf("run installer: %w", err)
+				if errors.Is(err, exec.ErrNotFound) {
+					return clierror.MissingDependency("bash", "run the agent-sandbox installer", cause)
+				}
+				return clierror.At(clierror.Release, "The agent-sandbox installer failed.", cause)
 			}
 			return nil
 		},

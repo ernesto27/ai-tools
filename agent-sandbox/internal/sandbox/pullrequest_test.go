@@ -6,12 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/git"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/github"
 )
@@ -41,6 +43,9 @@ func TestRequireCommittedPRWorktree(t *testing.T) {
 }
 
 func TestPublishAgentPRContent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("exercises publication with local Git worktrees and a fake GitHub CLI")
+	}
 	for _, tc := range []struct {
 		name                                                                       string
 		status                                                                     int
@@ -53,6 +58,9 @@ func TestPublishAgentPRContent(t *testing.T) {
 		inspectFailure                                                             bool
 		prDisabled, push                                                           bool
 		cancelInspection                                                           bool
+		pushFailure, lookupFailure, cleanupFailure, plainDiagnostics               bool
+		wantSummary, wantHint                                                      string
+		wantCategory                                                               clierror.Category
 	}{
 		{name: "new PR", wantPushed: true, wantConsumed: true, wantCreated: true, wantOutput: "Pull request ready for review"},
 		{name: "new PR with reviewers", reviewers: []string{"Alice", "bob"}, wantPushed: true, wantConsumed: true, wantCreated: true, wantOutput: "Pull request ready for review"},
@@ -75,6 +83,11 @@ func TestPublishAgentPRContent(t *testing.T) {
 		{name: "invalid artifact", invalid: true, wantError: "reading agent PR text; branch has not been pushed"},
 		{name: "dirty worktree", dirty: true, wantConsumed: true, wantError: "uncommitted changes"},
 		{name: "failed agent", status: 7, wantOutput: "Skipping publication"},
+		{name: "failed agent in plain mode", status: 7, plainDiagnostics: true, wantOutput: "Review the agent output and worktree"},
+		{name: "push fails", pushFailure: true, wantConsumed: true, wantError: "push did not complete successfully", wantSummary: "Could not complete the PR branch push.", wantCategory: clierror.Git},
+		{name: "lookup fails after push", lookupFailure: true, wantPushed: true, wantConsumed: true, wantError: "looking up PR after successful push", wantSummary: "The branch was pushed, but GitHub PR lookup failed.", wantCategory: clierror.GitHub, wantHint: "open pull requests"},
+		{name: "cleanup fails after PR in plain mode", cleanupFailure: true, plainDiagnostics: true, wantPushed: true, wantConsumed: true, wantCreated: true, wantOutput: "Check the verification files and permissions"},
+		{name: "cleanup fails after PR in interactive mode", cleanupFailure: true, wantPushed: true, wantConsumed: true, wantCreated: true, wantOutput: "verification cleanup failed"},
 		{name: "cancelled", cancelled: true, wantError: "context canceled"},
 		{name: "create failure", createFailure: true, wantPushed: true, wantConsumed: true, wantCreated: true, wantError: "creating PR after successful push"},
 	} {
@@ -87,6 +100,9 @@ func TestPublishAgentPRContent(t *testing.T) {
 			runGit(t, remote, "init", "--bare", "--quiet")
 			runGit(t, repoDir, "remote", "add", "origin", remote)
 			runGit(t, repoDir, "push", "origin", baseBranch)
+			if tc.pushFailure {
+				require.NoError(t, os.WriteFile(filepath.Join(remote, "hooks", "pre-receive"), []byte("#!/bin/sh\nexit 1\n"), 0o700))
+			}
 			record := addDeleteTestWorktree(t, repoDir, "feature")
 			record.BaseBranch = baseBranch
 			worktree := repo.At(record.Path)
@@ -119,6 +135,10 @@ func TestPublishAgentPRContent(t *testing.T) {
 			script := `#!/bin/sh
 printf '%s\n' "$@" >> "$PR_TEST_LOG"
 if [ "$2" = list ]; then
+  if [ "$PR_TEST_LOOKUP_FAILURE" = true ]; then
+    printf 'GitHub unavailable\n' >&2
+    exit 1
+  fi
   if [ "$PR_TEST_EXISTING" = 1 ] || { [ "$PR_TEST_RECOVERED" = 1 ] && [ -f "$PR_TEST_BODY" ]; }; then
     printf '[{"url":"https://github.com/owner/repo/pull/1","isDraft":true,"headRefName":"feature","baseRefName":"%s","headRepositoryOwner":{"login":"owner"},"headRepository":{"name":"repo"}}]\n' "$PR_TEST_BASE"
   else
@@ -134,6 +154,9 @@ elif [ "$2" = view ]; then
 else
   cat > "$PR_TEST_BODY"
   if [ "$PR_TEST_FAILURE" = 1 ]; then exit 1; fi
+  if [ "$PR_TEST_CLEANUP_FAILURE" = true ]; then
+    : > "$PR_TEST_VERIFICATION_PATH"
+  fi
   printf 'https://github.com/owner/repo/pull/1\n'
 fi
 `
@@ -141,6 +164,9 @@ fi
 			t.Setenv("PATH", fakeDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 			t.Setenv("PR_TEST_LOG", logPath)
 			t.Setenv("PR_TEST_BODY", bodyPath)
+			t.Setenv("PR_TEST_LOOKUP_FAILURE", strconv.FormatBool(tc.lookupFailure))
+			t.Setenv("PR_TEST_CLEANUP_FAILURE", strconv.FormatBool(tc.cleanupFailure))
+			t.Setenv("PR_TEST_VERIFICATION_PATH", filepath.Join(record.Path, verificationDir))
 			t.Setenv("PR_TEST_BASE", baseBranch)
 			t.Setenv("PR_TEST_EXISTING", "0")
 			t.Setenv("PR_TEST_FAILURE", "0")
@@ -192,7 +218,7 @@ fi
 				cancel()
 			}
 			var out bytes.Buffer
-			err = publishResult(ctx, Options{PR: !tc.prDisabled, Push: tc.push, Branch: "feature", prBase: base, Reviewers: tc.reviewers}, record, repo, client, tc.status, &out)
+			err = publishResult(ctx, Options{PR: !tc.prDisabled, Push: tc.push, Branch: "feature", prBase: base, Reviewers: tc.reviewers, plainDiagnostics: tc.plainDiagnostics}, record, repo, client, tc.status, &out)
 			if tc.cancelInspection {
 				require.ErrorIs(t, err, context.Canceled)
 				require.Empty(t, out.String())
@@ -204,6 +230,24 @@ fi
 			}
 			if tc.wantOutput != "" {
 				require.Contains(t, out.String(), tc.wantOutput)
+			}
+			if tc.wantCategory != "" {
+				var diagnostic *clierror.Error
+				require.ErrorAs(t, err, &diagnostic)
+				require.Equal(t, tc.wantCategory, diagnostic.Category)
+				require.Equal(t, tc.wantSummary, diagnostic.Summary)
+				if tc.wantHint != "" {
+					require.Contains(t, strings.Join(diagnostic.Hints, " "), tc.wantHint)
+				} else {
+					require.Empty(t, diagnostic.Hints)
+				}
+			}
+			if tc.cleanupFailure {
+				require.Contains(t, out.String(), "Pull request ready for review")
+			}
+			if !tc.plainDiagnostics {
+				require.NotContains(t, out.String(), "Check the verification files and permissions")
+				require.NotContains(t, out.String(), "Review the agent output and worktree")
 			}
 			_, statErr := os.Lstat(artifact)
 			if !tc.prDisabled {

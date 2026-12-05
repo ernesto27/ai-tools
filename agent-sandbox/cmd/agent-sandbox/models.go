@@ -23,7 +23,7 @@ import (
 
 func newModelCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "models",
+		Use:   commandModels,
 		Short: "Browse model information from OpenRouter",
 		Long:  "Browse models by creator, including descriptions, context limits, and pricing.",
 		Args:  usageArgs(cobra.NoArgs),

@@ -28,7 +28,14 @@ func TestReportError(t *testing.T) {
 		absent  []string
 	}{
 		{"unknown", errors.New("server: original\nsecond line"), "run", 1,
-			[]string{"\nError: The operation failed.\n", "Category: General", "server: original\nsecond line"}, []string{"Next steps:"}},
+			[]string{"\nError: Could not run the sandbox.\n", "Category: General", "server: original\nsecond line"}, []string{"Next steps:"}},
+		{"unknown update", errors.New("installer output"), commandUpdate, 1,
+			[]string{"Error: Could not update agent-sandbox.", "installer output"}, []string{"Next steps:"}},
+		{"model browser", errors.New("terminal error"), commandModels, 1,
+			[]string{"Error: The operation failed.", "terminal error"}, []string{"Next steps:"}},
+		{"joined causes", clierror.At(clierror.Worktree, "Could not finish removing sandbox worktrees.",
+			errors.Join(errors.New("remove failed"), errors.New("record write failed"))), commandWorktreeDeleteAll, 1,
+			[]string{"Category: Worktree", "remove failed\nrecord write failed"}, []string{"Next steps:"}},
 		{"wrapped classified", fmt.Errorf("preparing: %w", &clierror.Error{Category: clierror.Worktree, Summary: "Worktree unavailable.", Cause: errors.New("original"), Details: []clierror.Detail{{Label: "Branch", Value: "feature"}}, Hints: []string{"Run agent-sandbox worktree-list."}}), "run", 1,
 			[]string{"Error: Worktree unavailable.", "Category: Worktree", "Branch:   feature", "preparing: original", "Next steps:"}, nil},
 		{"duplicate", &clierror.Error{Category: clierror.Worktree, Summary: "Worktree unavailable."}, "run", 1,
@@ -104,6 +111,35 @@ func TestConfigurationDiagnostics(t *testing.T) {
 			assert.Contains(t, out.String(), "Category: Configuration")
 			assert.Contains(t, out.String(), localConfigFile)
 			assert.NotContains(t, out.String(), "test-secret-never-display")
+		})
+	}
+}
+
+func TestPlainCommandDiagnostics(t *testing.T) {
+	for _, tt := range []struct {
+		name, category, hint string
+		args                 []string
+		status               int
+	}{
+		{"unsupported agent", "Usage", "run --help", []string{"run", "--dry-run", "-a", "unknown-agent", "-q", "inspect"}, sandbox.ExitUsage},
+		{"missing attachment", "Usage", "existing regular file", []string{"resume", "--dry-run", "-b", "demo", "-a", "codex", "-q", "inspect", "--file", "missing.txt"}, sandbox.ExitUsage},
+		{"missing Bash", "Dependency", "Install bash", []string{"update"}, sandbox.ExitFailure},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			t.Setenv("PATH", dir)
+			root, _ := newRootCmd()
+			var stdout, stderr bytes.Buffer
+			root.SetOut(&stdout)
+			root.SetErr(&stderr)
+			root.SetArgs(tt.args)
+			cmd, err := root.ExecuteC()
+			require.Error(t, err)
+			require.Equal(t, tt.status, reportError(cmd, &stderr, err, 80, false))
+			require.Empty(t, stdout.String())
+			require.Regexp(t, "(?m)^Category: +"+tt.category+"$", stderr.String())
+			require.Contains(t, stderr.String(), tt.hint)
 		})
 	}
 }

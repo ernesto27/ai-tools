@@ -284,13 +284,12 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
               const audit = target ? desktopAudits.find(target) : undefined;
               const auditing = audit?.state === RUN_STATE.RUNNING;
               const stopping = audit?.state === RUN_STATE.STOPPING;
-              const canStop = auditing && desktopRuns.supportsStop;
+              const canStop = auditing && audit.readyToStop && desktopRuns.supportsStop;
               const hasLog = logs.some((log) => log.filename === stage.filename);
               return (
                 <div className="flex min-w-0 flex-col items-start gap-2 px-2.5" data-testid={`audit-${stage.id}`}>
                   <OutlineButton
-                    disabled={stopping || (auditing ? !desktopRuns.supportsStop
-                      : !target || !hasLog)}
+                    disabled={stopping || (auditing ? !canStop : !target || !hasLog)}
                     aria-label={t(stopping ? "stoppingAuditStage" : canStop ? "stopAuditStage"
                       : auditing ? "auditingStage" : "auditStage", { stage: t(stage.label) })}
                     aria-busy={auditing || stopping}

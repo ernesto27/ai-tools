@@ -61,10 +61,13 @@ impl RunProcesses {
 
     pub fn run(&self, run_id: String, command: Command) -> Result<RunOutcome, String> {
         self.start(run_id.clone(), command)?;
+        self.wait(&run_id)
+    }
 
+    pub fn wait(&self, run_id: &str) -> Result<RunOutcome, String> {
         loop {
-            if let Some(status) = self.poll(&run_id)? {
-                return self.finish(&run_id, status);
+            if let Some(status) = self.poll(run_id)? {
+                return self.finish(run_id, status);
             }
 
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -177,6 +180,11 @@ impl RunProcesses {
         process.stop_requested = true;
         Ok(())
     }
+
+    #[cfg(not(unix))]
+    pub fn request_stop(&self, _run_id: &str) -> Result<(), String> {
+        Err("Stopping runs is supported only on Unix platforms.".to_string())
+    }
 }
 
 fn prepare(command: &mut Command) {
@@ -247,6 +255,24 @@ mod tests {
             .expect_err("The completed run should no longer be tracked.");
 
         assert!(error.contains("This run is not tracked."));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn started_process_can_be_stopped_before_waiting() {
+        let processes = RunProcesses::default();
+        let execution_id = "audit:stop-before-wait";
+        let mut command = Command::new("sleep");
+        command.arg("5");
+
+        processes.start(execution_id.to_string(), command).unwrap();
+        processes.request_stop(execution_id).unwrap();
+
+        assert!(matches!(
+            processes.wait(execution_id).unwrap(),
+            RunOutcome::Interrupted
+        ));
+        assert!(processes.request_stop(execution_id).is_err());
     }
 
     #[cfg(unix)]

@@ -118,17 +118,16 @@ impl FactoryRun {
         }
     }
 
-    pub fn audit(
+    pub fn start_audit(
         &self,
         processes: &RunProcesses,
         execution_id: String,
         log_path: String,
-    ) -> Result<RunOutcome, String> {
+    ) -> Result<(), String> {
         let mut command = self.command();
-        command.arg("audit");
-        command.arg("--log").arg(log_path);
+        command.args(["audit", "--log"]).arg(log_path);
 
-        processes.run(execution_id, command)
+        processes.start(execution_id, command)
     }
 
     pub fn check_bin() -> bool {

@@ -300,7 +300,7 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
                       else desktopAudits.start(target);
                     }}
                   >
-                    {t(stopping ? "stopping" : canStop ? "stop" : auditing ? "auditing" : "audit")}
+                    {t(stopping ? "stopping" : canStop ? "stopAudit" : auditing ? "auditing" : "audit")}
                   </OutlineButton>
                   {audit && <AuditDuration startedAt={audit.startedAt} finishedAt={audit.finishedAt} />}
                   {audit?.reportPath && (

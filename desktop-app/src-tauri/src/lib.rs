@@ -478,16 +478,7 @@ fn supports_factory_stop() -> bool {
 
 #[tauri::command]
 fn stop_factory_run(app: tauri::AppHandle, run_id: String) -> Result<(), String> {
-    #[cfg(unix)]
-    {
-        app.state::<RunProcesses>().request_stop(&run_id)
-    }
-
-    #[cfg(not(unix))]
-    {
-        let _ = (app, run_id);
-        Err("Stopping runs is supported only on Unix platforms.".to_string())
-    }
+    app.state::<RunProcesses>().request_stop(&run_id)
 }
 
 #[tauri::command]
@@ -569,20 +560,31 @@ async fn resume_factory_run(
     .map_err(|error| FactoryLaunchError::Run(format!("Could not wait for resume: {error}")))?
 }
 
+#[derive(Default)]
+struct AuditProcesses(RunProcesses);
+
 #[tauri::command]
 async fn audit_factory_run(
     app: tauri::AppHandle,
     path: String,
     execution_id: String,
     log_path: String,
+    on_started: tauri::ipc::Channel<()>,
 ) -> Result<RunOutcome, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let process = app.state::<RunProcesses>();
-
-        FactoryRun::new(path).audit(&process, execution_id, log_path)
+        let processes = app.state::<AuditProcesses>();
+        FactoryRun::new(path).start_audit(&processes.0, execution_id.clone(), log_path)?;
+        // Keep tracking the audit if the webview closes before receiving the notification.
+        let _ = on_started.send(());
+        processes.0.wait(&execution_id)
     })
     .await
     .map_err(|error| format!("Could not wait for audit: {error}"))?
+}
+
+#[tauri::command]
+fn stop_factory_audit(app: tauri::AppHandle, execution_id: String) -> Result<(), String> {
+    app.state::<AuditProcesses>().0.request_stop(&execution_id)
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -719,6 +721,7 @@ pub fn run() {
         .manage(DesktopUpdates::default())
         .plugin(tauri_plugin_notification::init())
         .manage(RunProcesses::default())
+        .manage(AuditProcesses::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -753,6 +756,7 @@ pub fn run() {
             resume_factory_run,
             stop_factory_run,
             audit_factory_run,
+            stop_factory_audit,
             scheduled_create_factory_run,
             scheduled_edit_factory_run,
             scheduled_delete_factory_run,

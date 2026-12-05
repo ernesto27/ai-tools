@@ -342,6 +342,7 @@
   "auditInterrupted": "Audit interrupted. You can try again.",
   "auditDuration": "Audit duration",
   "couldNotOpenAuditReportError": "Could not open audit report: {{error}}",
+  "stopAudit": "Stop audit",
   "stopAuditStage": "Stop audit for {{stage}}",
   "stoppingAuditStage": "Stopping audit for {{stage}}",
   "couldNotStopAuditError": "Could not stop audit: {{error}}",

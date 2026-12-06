@@ -21,6 +21,7 @@ Run workflow commands from your project directory.
 | `--trello URL` | Use a Trello card's title and description as the task for the default workflow, `continue`, or `resume`. |
 | `--file PATH` | Run the default workflow with one local prompt file and a new branch. |
 | `--image PATH` | Append an image for implementation only; repeat for the default workflow or `continue`. |
+| `--dry-run` | Show a stage table with actions, agents, and planned publication, followed by settings and the shared task. Does not execute the workflow. Cannot be combined with `--detach`. |
 | `--detach` | Start the default workflow, `continue`, or `resume` in the background on Linux or macOS. |
 | `--no-verification` | Skip automatic Agent Sandbox verification instructions for the default workflow, `continue`, or `resume`. Existing verification files can still be attached to a PR. |
 | `-c`, `--config PATH` | Read this configuration file instead of `software-factory.json`; available for the default workflow, `continue`, `resume`, and `audit`. |

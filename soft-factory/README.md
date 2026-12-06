@@ -6,6 +6,20 @@ Soft Factory is a command-line tool that uses `agent-sandbox` to implement a tas
 
 You can provide a task from a local file, a Jira issue, or a Trello card. Supporting documents can come from local files or Google Drive.
 
+## Preview the workflow
+
+```bash
+software-factory --dry-run
+software-factory --dry-run --config configs/staging.json
+```
+
+The preview starts with a table of all five stages, including skipped stages,
+selected agents, and planned publication. Additional settings and the shared
+local task appear below the table. It does not fetch Jira, Trello, or Google
+Drive content or generate stage reports. It does not launch an agent, create a
+worktree or execution log, or publish changes. `--dry-run` is only available on
+the default workflow and cannot be combined with `--detach`.
+
 ## Configuration
 
 Create `software-factory.json` in the project root before running Soft Factory.

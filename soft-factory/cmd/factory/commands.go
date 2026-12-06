@@ -14,6 +14,7 @@ import (
 func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	var images []string
 	var taskFile string
+	var dryRun bool
 	root := &cobra.Command{
 		Use:           "software-factory",
 		Short:         "Implement a task, review it, classify risk, and explain the final changes.",
@@ -43,6 +44,16 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 				opts.TaskFile = taskFile
 			}
 			opts.Images = images
+			if dryRun {
+				detach, err := cmd.Flags().GetBool("detach")
+				if err != nil {
+					return err
+				}
+				if detach {
+					return fmt.Errorf("--dry-run and --detach are mutually exclusive")
+				}
+				return previewWorkflow(cmd.OutOrStdout(), opts)
+			}
 			return dispatchWorkflow(cmd, opts, run)
 		},
 	}
@@ -53,6 +64,7 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	root.PersistentFlags().String("trello", "", "Trello card URL to use instead of agentSandbox.run.filePrompt")
 	addConfigFlag(root)
 	addDetachFlag(root)
+	root.Flags().BoolVar(&dryRun, "dry-run", false, "Preview configured stages, publication, and the task without running the workflow")
 	addNoVerificationFlag(root)
 	addImageFlag(root, &images)
 

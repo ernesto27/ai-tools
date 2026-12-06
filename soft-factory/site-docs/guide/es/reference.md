@@ -21,6 +21,7 @@ Ejecuta los comandos del flujo de trabajo desde la carpeta del proyecto.
 | `--trello URL` | Usa el título y la descripción de una tarjeta de Trello como tarea en el flujo predeterminado, `continue` o `resume`. |
 | `--file PATH` | Ejecuta el flujo predeterminado con un archivo de tarea local y una rama nueva. |
 | `--image PATH` | Añade una imagen solo para la implementación; se puede repetir en el flujo predeterminado o en `continue`. |
+| `--dry-run` | Muestra una tabla de etapas con acciones, agentes y publicación prevista, seguida de la configuración y la tarea compartida. No ejecuta el flujo. No se puede combinar con `--detach`. |
 | `--detach` | Inicia el flujo predeterminado, `continue` o `resume` en segundo plano en Linux o macOS. |
 | `--no-verification` | Omite las instrucciones automáticas de verificación de Agent Sandbox en el flujo predeterminado, `continue` o `resume`. Los archivos de verificación existentes aún pueden adjuntarse a un PR. |
 | `-c`, `--config PATH` | Lee este archivo de configuración en lugar de `software-factory.json`; disponible para el flujo predeterminado, `continue`, `resume` y `audit`. |

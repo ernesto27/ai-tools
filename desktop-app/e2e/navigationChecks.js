@@ -1,6 +1,6 @@
 import { toggleThemeInSettings } from "./themeChecks.js";
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runModelAutocompleteChecks } from "./modelAutocompleteChecks.js";
 import { runSkillAutocompleteChecks } from "./skillAutocompleteChecks.js";
@@ -378,6 +378,60 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await runSkillAutocompleteChecks(browser, fixture, artifacts);
   }, 180_000);
 
+  await screen("Global PR and push settings in Config", async () => {
+    const configPath = join(fixture.repo, "software-factory.json");
+    const original = readFileSync(configPath, "utf8");
+    const config = JSON.parse(original);
+    const { run, resume } = config.agentSandbox;
+    const expected = {
+      ...config.agentSandbox,
+      push: true,
+      pr: false,
+      run: { filePrompt: run.filePrompt },
+      resume: { branch: resume.branch },
+    };
+    Object.assign(run, { push: true, pr: true });
+    Object.assign(resume, { push: true, pr: true });
+
+    const status = 'main header [role="status"]';
+    const saveButton = '//main//header//button[normalize-space(.)="Save"]';
+    const flag = (name) => `//main//label[span[normalize-space(.)="${name}"]]`;
+    const readSaved = () => JSON.parse(readFileSync(configPath, "utf8")).agentSandbox;
+
+    try {
+      unlinkSync(configPath);
+      await openRepo();
+      await click(navButton("New run"));
+      await click(navButton("Config"));
+      await text(status, "Not saved");
+      await click(flag("push"));
+      await click(flag("pr"));
+      await click(saveButton);
+      await text(status, "Saved");
+      const created = readSaved();
+      assert.equal(created.push, true);
+      assert.equal(created.pr, true);
+      assert.equal(created.run, undefined);
+      assert.equal(created.resume, undefined);
+
+      writeFileSync(configPath, JSON.stringify(config));
+      await click(navButton("New run"));
+      await click(navButton("Config"));
+      await text(status, "Saved");
+      await click(flag("push"));
+      await click(flag("pr"));
+      const preview = await visible('main aside[aria-labelledby="json-h"] pre');
+      assert.deepEqual(JSON.parse(await preview.getProperty("textContent")).agentSandbox, expected);
+      await click(saveButton);
+      await text(status, "Saved");
+      assert.deepEqual(readSaved(), expected);
+      await click(navButton("New run"));
+      await mainHasText("Pull request creation is off in this run’s configuration.");
+    } finally {
+      writeFileSync(configPath, original);
+    }
+  });
+
   await screen("Repository config profiles", async () => {
     await openRepo();
     await click(navButton("Config"));
@@ -424,6 +478,8 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     assert.ok(profileEntry);
     const profilePath = join(profileEntry.parentPath, profileEntry.name);
     const profile = JSON.parse(readFileSync(profilePath, "utf8"));
+    assert.equal(profile.agentSandbox.pr, true);
+    assert.equal(profile.agentSandbox.run.pr, undefined);
     const savedSources = {
       taskFolder: "saved-task-folder",
       jiraUrl: "https://jira.example/TEST-1",

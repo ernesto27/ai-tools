@@ -228,7 +228,7 @@ export function formToConfig(form: ConfigForm): FactoryConfig {
   };
 }
 
-// Apply only changes made in the form, preserving omitted settings and extra fields.
+// Apply form edits and keep PR and push settings at the agentSandbox level.
 export function mergeConfigEdits(original: FactoryConfig, initial: FactoryConfig, current: FactoryConfig): FactoryConfig {
   function merge(base: JsonObject, before: JsonObject, after: JsonObject): JsonObject {
     const result = { ...base };
@@ -250,5 +250,18 @@ export function mergeConfigEdits(original: FactoryConfig, initial: FactoryConfig
     }
     return result;
   }
-  return merge(original, initial, current) as FactoryConfig;
+  const config = merge(original, initial, current) as FactoryConfig;
+  if (config.agentSandbox) {
+    const agentSandbox = { ...config.agentSandbox };
+    for (const mode of ["run", "resume"] as const) {
+      const settings = agentSandbox[mode];
+      if (!isObject(settings)) continue;
+      const cleaned = { ...settings };
+      delete cleaned.push;
+      delete cleaned.pr;
+      agentSandbox[mode] = cleaned;
+    }
+    config.agentSandbox = agentSandbox;
+  }
+  return config;
 }

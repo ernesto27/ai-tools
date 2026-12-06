@@ -155,7 +155,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
   const effectiveReviewers = reviewerEdit ?? (preserveProfileInputs ? savedReviewers : reviewers);
   const invalidReviewers = mode === RUN_MODE.RUN ? invalidReviewerNames(effectiveReviewers) : [];
   const hasInvalidReviewers = invalidReviewers.length > 0;
-  const pullRequestsDisabled = loadedConfig?.agentSandbox?.run?.pr === false;
+  const pullRequestsDisabled = (loadedConfig?.agentSandbox?.run?.pr ?? loadedConfig?.agentSandbox?.pr) === false;
   const jiraUrl = source === "jira" ? taskValues.jira.trim() : "";
   const trelloUrl = source === "trello" ? taskValues.trello.trim() : "";
   const activeTask = {

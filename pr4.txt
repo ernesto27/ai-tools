@@ -1,0 +1,13 @@
+PR 4 description draft (branch test-pr4)
+
+Summary
+- Branch test-pr4 is at b76df16 ("desktop: Bump version to 0.1.21"), the same commit as origin/master.
+- It has no commits ahead of origin/master, so there are no code changes to describe yet.
+
+Changes
+- Adds this draft file (pr4.txt) at the repository root.
+
+Testing
+- Structural readback only: the file is plain text, with no code or runtime behavior changed.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

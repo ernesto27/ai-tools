@@ -1,0 +1,5 @@
+Add pr.txt with pull request draft text
+
+Adds a plain-text pull request draft file at the repository root.
+
+- [x] Add pr.txt containing the pull request summary draft

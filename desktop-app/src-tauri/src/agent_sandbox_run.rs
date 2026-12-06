@@ -40,6 +40,13 @@ fn classify_worktree_delete_error(message: String, force: bool) -> WorktreeDelet
     }
 }
 
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum CreatePullRequestOutcome {
+    Published { url: String },
+    NoChanges,
+}
+
 pub struct AgentSandboxRun {
     repository: PathBuf,
 }
@@ -89,6 +96,22 @@ impl AgentSandboxRun {
         if force {
             command.arg("--force");
         }
+        command
+    }
+
+    pub fn create_pull_request(&self, branch: &str) -> Result<CreatePullRequestOutcome, String> {
+        let stdout = Self::output(self.create_pull_request_command(branch))?;
+        parse_create_pull_request_output(&String::from_utf8_lossy(&stdout))
+    }
+
+    fn create_pull_request_command(&self, branch: &str) -> Command {
+        let mut command = Self::command();
+        command.current_dir(&self.repository);
+        command.args(["create-pr", "--repo"]);
+        command.arg(&self.repository);
+        command.arg(format!("--branch={branch}"));
+        command.stdin(Stdio::null());
+        command.env("GIT_TERMINAL_PROMPT", "0");
         command
     }
 
@@ -166,6 +189,32 @@ impl AgentSandboxRun {
 
         Ok(output.stdout)
     }
+}
+
+fn parse_create_pull_request_output(output: &str) -> Result<CreatePullRequestOutcome, String> {
+    const URL_PREFIXES: &[&str] = &[
+        "Pull request ready for review: ",
+        "Existing pull request: ",
+        "Existing pull request (draft): ",
+    ];
+
+    for line in output.lines().rev().map(str::trim_end) {
+        if let Some(url) = URL_PREFIXES
+            .iter()
+            .find_map(|prefix| line.strip_prefix(prefix))
+        {
+            return Ok(CreatePullRequestOutcome::Published {
+                url: url.to_owned(),
+            });
+        }
+        if line.starts_with("No changes to review against ")
+            && line.ends_with(". Skipping pull request creation.")
+        {
+            return Ok(CreatePullRequestOutcome::NoChanges);
+        }
+    }
+
+    Err("agent-sandbox did not return a recognized pull request result.".to_owned())
 }
 
 fn parse_worktrees(bytes: &[u8]) -> Result<Vec<Worktree>, String> {
@@ -259,5 +308,87 @@ mod worktree_tests {
         ] {
             assert!(parse_worktrees(bytes).is_err());
         }
+    }
+}
+
+#[cfg(test)]
+mod create_pull_request_tests {
+    use std::ffi::OsStr;
+    use std::path::Path;
+
+    use super::{AgentSandboxRun, CreatePullRequestOutcome, parse_create_pull_request_output};
+
+    #[test]
+    fn passes_repository_and_branch_as_literal_arguments() {
+        let runner = AgentSandboxRun::new("/tmp/repo with spaces");
+        let command = runner.create_pull_request_command("feature/árbol");
+        assert_eq!(command.get_program(), OsStr::new("agent-sandbox"));
+        assert_eq!(
+            command.get_current_dir(),
+            Some(Path::new("/tmp/repo with spaces"))
+        );
+        assert!(
+            command.get_args().eq([
+                "create-pr",
+                "--repo",
+                "/tmp/repo with spaces",
+                "--branch=feature/árbol",
+            ]
+            .into_iter()
+            .map(OsStr::new))
+        );
+    }
+
+    #[test]
+    fn reads_created_and_existing_links_after_git_output() {
+        let url = "https://github.com/owner/repo/pull/42";
+        for prefix in [
+            "Pull request ready for review: ",
+            "Existing pull request: ",
+            "Existing pull request (draft): ",
+        ] {
+            let output = format!("Git progress\r\n{prefix}{url}\t\r\n");
+            assert_eq!(
+                parse_create_pull_request_output(&output),
+                Ok(CreatePullRequestOutcome::Published {
+                    url: url.to_owned()
+                }),
+            );
+        }
+    }
+
+    #[test]
+    fn distinguishes_no_changes_from_unrecognized_output() {
+        assert_eq!(
+            parse_create_pull_request_output(
+                "No changes to review against main. Skipping pull request creation.\n"
+            ),
+            Ok(CreatePullRequestOutcome::NoChanges),
+        );
+        for output in [
+            "",
+            "https://github.com/owner/repo/pull/42\n",
+            "Git progress\n",
+        ] {
+            assert!(parse_create_pull_request_output(output).is_err());
+        }
+    }
+
+    #[test]
+    fn serializes_the_frontend_result_contract() {
+        assert_eq!(
+            serde_json::to_value(CreatePullRequestOutcome::NoChanges).unwrap(),
+            serde_json::json!({ "kind": "noChanges" }),
+        );
+        assert_eq!(
+            serde_json::to_value(CreatePullRequestOutcome::Published {
+                url: "https://github.com/owner/repo/pull/42".to_owned(),
+            })
+            .unwrap(),
+            serde_json::json!({
+                "kind": "published",
+                "url": "https://github.com/owner/repo/pull/42",
+            }),
+        );
     }
 }

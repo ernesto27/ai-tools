@@ -15,6 +15,7 @@ import { DependencySetup } from "./screens/DependencySetup";
 import { useDependencySetup } from "./hooks/useDependencySetup";
 import { useDesktopRuns, type DesktopRuns } from "./hooks/useDesktopRuns";
 import { useDesktopAudits, type DesktopAudits } from "./hooks/useDesktopAudits";
+import { useCreatePullRequest, type CreatePullRequest } from "./hooks/useCreatePullRequest";
 import { useTheme } from "./hooks/useTheme";
 import { PrimaryButton, Title } from "./components/ui";
 
@@ -96,6 +97,7 @@ function MainApp({ theme, toggleTheme, updater }: {
     (path, branch) => deletingWorktree.current?.path === path && deletingWorktree.current.branch === branch,
   );
   const desktopAudits = useDesktopAudits();
+  const createPullRequest = useCreatePullRequest();
   const deleteRepo = async (repo: SavedRepo) => {
     await invoke<void>("remove_repo", { path: repo.path });
     setSavedRepos((previous) => previous.filter((saved) => saved.path !== repo.path));
@@ -179,6 +181,7 @@ function MainApp({ theme, toggleTheme, updater }: {
             repos={savedRepos}
             desktopRuns={desktopRuns}
             desktopAudits={desktopAudits}
+            createPullRequest={createPullRequest}
             branchesByPath={branchesByPath}
             route={route}
             repoPath={
@@ -205,6 +208,7 @@ function Screen({
   repos,
   desktopRuns,
   desktopAudits,
+  createPullRequest,
   branchesByPath,
   route,
   navigate,
@@ -216,6 +220,7 @@ function Screen({
   repos: SavedRepo[];
   desktopRuns: DesktopRuns;
   desktopAudits: DesktopAudits;
+  createPullRequest: CreatePullRequest;
   branchesByPath: Record<string, BranchWorktree[]>;
   route: Route;
   navigate: (r: Route) => void;
@@ -302,6 +307,7 @@ function Screen({
         <RunDetail
           desktopRuns={desktopRuns}
           desktopAudits={desktopAudits}
+          createPullRequest={createPullRequest}
           key={`${repoPath}:${route.branch}:${route.runId}`}
           repo={route.repo}
           repoPath={repoPath}

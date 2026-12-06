@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -103,6 +104,57 @@ func TestCheckPRContentPath(t *testing.T) {
 				data, err := os.ReadFile(path)
 				require.NoError(t, err)
 				require.Equal(t, "user data", string(data))
+			}
+		})
+	}
+}
+
+func TestReadStandalonePRContentKeepsArtifact(t *testing.T) {
+	for _, tc := range []struct {
+		name, data       string
+		missing, symlink bool
+		staged, wantErr  bool
+	}{
+		{name: "valid", data: `{"title":"Fix login","body":"Summary"}`},
+		{name: "missing", missing: true},
+		{name: "invalid", data: `{`, wantErr: true},
+		{name: "symlink", data: `{"title":"Fix login","body":"Summary"}`, symlink: true, wantErr: true},
+		{name: "staged", data: `{"title":"Fix login","body":"Summary"}`, staged: true, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := setupDeleteTestRepo(t)
+			record := addDeleteTestWorktree(t, repo, "feature")
+			path := filepath.Join(record.Path, prContentFile)
+			if tc.symlink {
+				target := filepath.Join(t.TempDir(), "metadata.json")
+				require.NoError(t, os.WriteFile(target, []byte(tc.data), 0o600))
+				require.NoError(t, os.Symlink(target, path))
+			} else if !tc.missing {
+				require.NoError(t, os.WriteFile(path, []byte(tc.data), 0o600))
+			}
+			if tc.staged {
+				runGit(t, record.Path, "add", prContentFile)
+			}
+
+			content, err := readStandalonePRContent(context.Background(), &git.Repo{Dir: record.Path})
+			switch {
+			case tc.missing:
+				require.ErrorIs(t, err, fs.ErrNotExist)
+				require.NoFileExists(t, path)
+			case tc.wantErr:
+				require.Error(t, err)
+				require.NotErrorIs(t, err, fs.ErrNotExist)
+			default:
+				require.NoError(t, err)
+				require.Equal(t, prContent{Title: "Fix login", Body: "Summary"}, content)
+			}
+			if !tc.missing {
+				info, err := os.Lstat(path)
+				require.NoError(t, err)
+				require.Equal(t, tc.symlink, info.Mode()&os.ModeSymlink != 0)
+				data, err := os.ReadFile(path)
+				require.NoError(t, err)
+				require.Equal(t, tc.data, string(data))
 			}
 		})
 	}

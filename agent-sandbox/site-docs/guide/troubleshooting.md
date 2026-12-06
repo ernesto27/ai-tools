@@ -87,7 +87,7 @@ agent-sandbox run -a codex -q "inspect the failing tests" > sandbox.log 2>&1
 
 ## Push or PR creation fails
 
-Check the agent's exit status and inspect the worktree first. Publishing
+Check the agent's exit status and inspect the worktree first. Agent-run publication
 requires committed changes and a clean worktree; it is skipped after agent
 failure. Ask the agent to finish with `resume --push` or `resume --pr`.
 
@@ -95,8 +95,9 @@ For PRs, check `gh auth status`, origin URLs, and push permissions. The recorded
 base branch must exist on `origin`; detached starts and legacy records without
 a base cannot publish PRs. No differences against the base means no PR is created.
 
-If an error says the push succeeded but PR creation failed, the remote branch
-is already published. Correct the reported problem and retry `resume --pr`.
+If PR creation failed after the commits were made, correct the reported problem
+and run [`create-pr`](publishing.md#open-a-pr-from-existing-sandbox-commits).
+It handles both a failed push and a branch that is already on `origin`.
 Reviewer requests apply to new PRs from `run`, so resolve missing reviewer
 requests separately on GitHub if creation partially succeeded.
 

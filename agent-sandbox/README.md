@@ -261,6 +261,25 @@ Combining `--pr` with `--push` follows this same flow, without duplicating the
 commit or push. `--commitMessage` controls the message given to the agent for
 the commit, not the PR title.
 
+### Open a PR from existing sandbox commits
+
+```bash
+agent-sandbox create-pr --repo /path/to/project -b fix-login
+```
+
+Use this after a failed publish or after committing work from a run that
+omitted `--pr`. Both flags are required. `--repo` accepts an absolute or relative
+directory inside the original repository checkout. The command uses the
+registered worktree's recorded base and pushes existing commits to `origin`
+if needed. Staged and unstaged changes stay local.
+
+The host uses its authenticated `gh` session. If a matching open PR exists,
+the command prints its URL. For a new PR, it reads the title and description
+from `.agent-sandbox-pr.json` when valid. Otherwise it uses the branch name and
+an empty description, with a warning for unusable JSON. Existing verification
+evidence is included when available. The command keeps the local JSON and
+evidence files.
+
 ### Host networking
 
 `--hn` enables Docker's `host` network mode for the agent container.

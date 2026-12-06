@@ -20,6 +20,7 @@ type commandState struct {
 const (
 	commandRun               = "run"
 	commandResume            = "resume"
+	commandCreatePR          = "create-pr"
 	commandWorktreeList      = "worktree-list"
 	commandWorktreeDelete    = "worktree-delete"
 	commandWorktreeDeleteAll = "worktree-delete-all"
@@ -96,6 +97,7 @@ func newRootCmd() (*cobra.Command, *commandState) {
 	cmd.AddCommand(
 		newRunCmd(state),
 		newResumeCmd(state),
+		newCreatePRCmd(),
 		newRunTUICmd(state),
 		newResumeTUICmd(state),
 		newWorktreeListCmd(),

@@ -52,6 +52,24 @@ the push and PR creation.
 If an open PR already exists for the same repository, head branch, and base,
 the tool prints its URL and preserves its title, body, and draft status.
 
+## Open a PR from existing sandbox commits
+
+```bash
+agent-sandbox create-pr --repo /path/to/project -b fix-login
+```
+
+Both flags are required. Use an absolute or relative path inside the original
+repository checkout. The command uses the registered worktree's recorded base,
+pushes existing commits to `origin` if needed, and leaves pending edits alone.
+If there are no reviewable committed changes, it reports that and exits
+successfully.
+
+A matching open PR is reused as it is. For a new PR, the command uses a valid
+`.agent-sandbox-pr.json` for the title and body. The fallback uses the branch
+name as the title and starts with an empty body. An unusable JSON file also
+produces a warning. Existing verification evidence is included when available,
+and the command keeps the local JSON and evidence files.
+
 ## Update the PR
 
 ```bash

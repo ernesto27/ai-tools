@@ -91,7 +91,7 @@ agent-sandbox run -a codex -q "inspect the failing tests" > sandbox.log 2>&1
 ## Falla el push o la creación del PR {#push-or-pr-creation-fails}
 
 Comprueba el código de salida del agente e inspecciona primero el worktree.
-Publicar requiere cambios confirmados y un worktree limpio; se omite si el agente
+Publicar desde una ejecución requiere cambios confirmados y un worktree limpio; se omite si el agente
 falla. Pide que termine con `resume --push` o `resume --pr`.
 
 Para PR, comprueba `gh auth status`, las URL de origin y los permisos de push.
@@ -99,9 +99,10 @@ La base registrada debe existir en `origin`; las tareas que parten de HEAD
 separado y los registros antiguos sin base no pueden publicar PR. Sin diferencias
 con la base no se crea un PR.
 
-Si el error indica que el push tuvo éxito pero falló la creación del PR, la rama
-remota ya está publicada. Corrige el problema informado y reintenta con
-`resume --pr`. Los revisores se solicitan en PR nuevos de `run`; resuelve por
+Si la creación del PR falló después de crear los commits, corrige el problema
+informado y ejecuta [`create-pr`](publishing.md#open-a-pr-from-existing-sandbox-commits).
+El comando sirve tanto si falló el push como si la rama ya está en `origin`.
+Los revisores se solicitan en PR nuevos de `run`; resuelve por
 separado en GitHub las solicitudes ausentes si la creación tuvo éxito parcial.
 
 Si el push tuvo éxito pero falló la actualización de la descripción, los cambios

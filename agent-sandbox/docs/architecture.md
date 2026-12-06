@@ -169,6 +169,13 @@ differences against the snapshot, pushes, and reuses an open PR for the same
 head and base or creates a PR ready for review. Combining `--push` and `--pr`
 uses this single PR publication flow.
 
+[`create-pr`](../internal/sandbox/createpr.go) resolves a registered worktree
+from the explicit repository directory and branch. It locks the worktree,
+compares a pinned branch tip against the recorded remote base, and pushes that
+commit if needed. It reads PR metadata in place and reuses the GitHub client
+and verification helpers. The index, working files, and local evidence are
+preserved.
+
 Repeatable CLI `--reviewers` values replace `run.reviewers` entirely; omitted
 flags use the JSON list. A single `--reviewers=""` clears it. All other empty or
 whitespace-only entries are usage errors. Both input paths trim usernames,

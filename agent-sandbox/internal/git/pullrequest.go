@@ -92,6 +92,46 @@ func (r *Repo) PushHead(ctx context.Context) error {
 	return r.runContext(ctx, "push", "-u", "origin", "HEAD")
 }
 
+// ReviewableCommit pins the branch tip before checking committed differences against base.
+func (r *Repo) ReviewableCommit(ctx context.Context, base, branch string) (string, bool, error) {
+	head, err := r.outputContext(ctx, "rev-parse", "--verify", "refs/heads/"+branch+"^{commit}")
+	if err != nil {
+		return "", false, err
+	}
+	head = strings.TrimSpace(head)
+	mergeBase, err := r.outputContext(ctx, "merge-base", base, head)
+	if err != nil {
+		return "", false, fmt.Errorf("finding PR merge base: %w", err)
+	}
+	_, err = r.outputContext(ctx, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none",
+		strings.TrimSpace(mergeBase), head, "--")
+	if err == nil {
+		return head, false, nil
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 && ctx.Err() == nil {
+		return head, true, nil
+	}
+	return "", false, err
+}
+
+// PushCommitIfNeeded publishes the compared commit without changing tracking config.
+func (r *Repo) PushCommitIfNeeded(ctx context.Context, commit, branch string) error {
+	ref := "refs/heads/" + branch
+	output, err := r.outputContext(ctx, "ls-remote", "--heads", "origin", ref)
+	if err != nil {
+		return fmt.Errorf("checking remote branch %s: %w", branch, err)
+	}
+	fields := strings.Fields(output)
+	if len(fields) != 0 && (len(fields) != 2 || fields[1] != ref) {
+		return fmt.Errorf("unexpected remote response for %s", ref)
+	}
+	if len(fields) == 2 && fields[0] == commit {
+		return nil
+	}
+	return r.runContext(ctx, "push", "--no-follow-tags", "--recurse-submodules=no", "origin", commit+":"+ref)
+}
+
 // IsTracked checks both the index and HEAD because a staged deletion still
 // belongs to the branch. Publication must not remove tracked source files.
 func (r *Repo) IsTracked(ctx context.Context, path string) (bool, error) {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -98,4 +99,20 @@ func assertUsageError(t *testing.T, err error) {
 	t.Helper()
 	var usageErr sandbox.UsageError
 	require.ErrorAs(t, err, &usageErr)
+}
+
+func TestCreatePRRequiresRepositoryAndBranch(t *testing.T) {
+	for _, args := range [][]string{
+		{"create-pr", "-b", "feature"},
+		{"create-pr", "--repo", "."},
+		{"create-pr", "--repo", "", "-b", "feature"},
+		{"create-pr", "--repo", ".", "-b", ""},
+		{"create-pr", "--repo", ".", "-b", "feature", "extra"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			cmd, _ := newRootCmd()
+			cmd.SetArgs(args)
+			assertUsageError(t, cmd.Execute())
+		})
+	}
 }

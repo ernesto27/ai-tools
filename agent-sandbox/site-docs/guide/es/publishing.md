@@ -53,6 +53,25 @@ omite tanto el push como la creación del PR.
 Si ya existe un PR abierto para el mismo repositorio, rama de origen y base,
 se muestra su URL y se conservan el título, el cuerpo y el estado de borrador.
 
+## Abrir un PR con commits existentes del sandbox {#open-a-pr-from-existing-sandbox-commits}
+
+```bash
+agent-sandbox create-pr --repo /ruta/al/proyecto -b fix-login
+```
+
+Ambas opciones son obligatorias. Usa una ruta absoluta o relativa dentro del
+repositorio original. El comando usa la base registrada del worktree y
+publica los commits existentes en `origin` si hace falta. Los cambios
+pendientes quedan en el worktree. Si no hay cambios confirmados para revisar,
+el comando lo informa y termina correctamente.
+
+Si ya existe un PR abierto para esa rama y base, el comando muestra su URL.
+Para un PR nuevo, usa el título y el cuerpo de `.agent-sandbox-pr.json` si el
+archivo es válido. En los demás casos usa el nombre de la rama como título y
+empieza con un cuerpo vacío. Si el archivo existe pero no se puede usar, también
+muestra un aviso. Agrega las evidencias disponibles y conserva los archivos
+locales de JSON y verificación.
+
 ## Actualizar el PR {#update-the-pr}
 
 ```bash

@@ -2,7 +2,8 @@ import { messageText, type UiMessage } from "../messages";
 import { useTranslation } from "react-i18next";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
-import { implementationPullRequestUrl } from "../runPullRequest";
+import { implementationPullRequestUrl, implementationSucceeded } from "../runPullRequest";
+import type { CreatePullRequest } from "../hooks/useCreatePullRequest";
 import { useRunLogs } from "../hooks/useRunLogs";
 import type { DesktopAudits } from "../hooks/useDesktopAudits";
 import { isDesktopRunActive, RUN_STATE, type DesktopRuns } from "../hooks/useDesktopRuns";
@@ -29,6 +30,7 @@ const TABS = [
 interface Props {
   desktopRuns: DesktopRuns;
   desktopAudits: DesktopAudits;
+  createPullRequest: CreatePullRequest;
   repo: string;
   repoPath: string;
   branch: string;
@@ -36,7 +38,7 @@ interface Props {
   navigate: Navigate;
 }
 
-export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns, desktopAudits }: Props) {
+export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns, desktopAudits, createPullRequest }: Props) {
   const { t } = useTranslation();
   const session = desktopRuns.find(repoPath, branch, runId);
   const live = session !== undefined && isDesktopRunActive(session);
@@ -45,16 +47,26 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
     && session !== undefined
     && live;
   const { logs, run, loading, error } = useRunLogs(repoPath, branch, runId, session);
-  const pullRequestUrl = useMemo(
+  const loggedPullRequestUrl = useMemo(
     () => implementationPullRequestUrl(run?.stages ?? [], logs),
     [run?.stages, logs],
   );
+  const creation = run ? createPullRequest.forRun(repoPath, branch, run.name) : null;
+  const pullRequestUrl = loggedPullRequestUrl ?? creation?.url ?? null;
+  const latestStageStatus = run?.stages[run.stages.length - 1]?.status;
+  const branchRunning = Object.values(desktopRuns.runs).some((entry) =>
+    entry.repoPath === repoPath && entry.branch === branch && isDesktopRunActive(entry),
+  );
+  const canCreatePullRequest = run !== null && !loading && !error && !run.error
+    && !branchRunning
+    && latestStageStatus !== STAGE_STATUS.RUNNING && latestStageStatus !== STAGE_STATUS.STARTED
+    && implementationSucceeded(run.stages) && !pullRequestUrl;
   const [pullRequestError, setPullRequestError] = useState<string | null>(null);
   useEffect(() => {
     setPullRequestError(null);
   }, [pullRequestUrl]);
   const interrupted = session?.state === RUN_STATE.INTERRUPTED
-    || (!live && run?.stages[run.stages.length - 1]?.status === "INTERRUPTED");
+    || (!live && latestStageStatus === STAGE_STATUS.INTERRUPTED);
   const title = session?.runId ?? (
     session
       ? trackingUnavailable ? t("run")
@@ -217,6 +229,16 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
             <TextButton disabled={!run} onClick={() => void openFolder()} className="disabled:opacity-40">
               {t("showFolder")}
             </TextButton>
+            {canCreatePullRequest && (
+              <OutlineButton
+                data-testid="create-run-pull-request"
+                disabled={creation?.pending}
+                aria-busy={creation?.pending}
+                onClick={() => void createPullRequest.create(repoPath, branch, run.name)}
+              >
+                {t(creation?.pending ? "creatingPullRequest" : "createPullRequest")}
+              </OutlineButton>
+            )}
             {showStop && (
               <OutlineButton
                 disabled={session.state !== RUN_STATE.RUNNING}
@@ -256,6 +278,17 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
       {loading && <p role="status" className="text-muted">{t("loadingRunLogs")}</p>}
       {error && <p role="alert" className="break-words text-bad">{error}</p>}
       {folderError && <p role="alert" className="break-words text-bad">{t("couldNotShowFolderError", { error: folderError })}</p>}
+      {canCreatePullRequest && creation?.result?.kind === "failure" && (
+        <p data-testid="create-pull-request-error" role="alert" className="whitespace-pre-wrap break-words text-bad">
+          {t("couldNotCreatePullRequestError", { error: creation.result.error })}
+        </p>
+      )}
+      {canCreatePullRequest && creation?.result?.kind === "noChanges" && (
+        <p role="status" className="text-sm text-muted">{t("noCommittedChangesForPullRequest")}</p>
+      )}
+      {creation?.result?.kind === "published" && !creation.result.remembered && !loggedPullRequestUrl && (
+        <p role="status" className="text-sm text-muted">{t("couldNotRememberPullRequest")}</p>
+      )}
       {pullRequestError && (
         <p role="alert" className="break-words text-bad">
           {t("couldNotOpenPullRequestError", { error: pullRequestError })}

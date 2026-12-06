@@ -10,7 +10,9 @@ mod git;
 mod stage_log;
 mod trello_credentials;
 
-use agent_sandbox_run::{AgentSandboxRun, Requirement, Worktree, WorktreeDeleteError};
+use agent_sandbox_run::{
+    AgentSandboxRun, CreatePullRequestOutcome, Requirement, Worktree, WorktreeDeleteError,
+};
 use desktop_updates::{DesktopUpdates, check_desktop_update, install_desktop_update};
 use docker::{Docker, Image};
 use factory_config::FactoryConfigFile;
@@ -139,6 +141,18 @@ async fn delete_worktree(
     .map_err(|error| {
         WorktreeDeleteError::Other(format!("Could not wait for worktree deletion: {error}"))
     })?
+}
+
+#[tauri::command]
+async fn agent_sandbox_create_pr(
+    path: String,
+    branch: String,
+) -> Result<CreatePullRequestOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        AgentSandboxRun::new(path).create_pull_request(&branch)
+    })
+    .await
+    .map_err(|error| format!("Could not wait for agent-sandbox create-pr: {error}"))?
 }
 
 #[tauri::command]
@@ -737,6 +751,7 @@ pub fn run() {
             remove_repo,
             list_branches,
             delete_worktree,
+            agent_sandbox_create_pr,
             list_branch_runs,
             load_run_detail,
             load_git_diff,

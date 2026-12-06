@@ -26,7 +26,10 @@ export function prepareNavigationFixture(fixture, command) {
       resume: { branch },
     },
   }, null, 2) + "\n");
-  command("git", ["-C", repo, "add", "README.md", "software-factory.json", "task.txt", "context notes.md"]);
+  mkdirSync(join(repo, "changes"));
+  const diffBaseline = Array.from({ length: 16 }, (_, index) => "Original line " + (index + 1));
+  writeFileSync(join(repo, "changes", "a.txt"), diffBaseline.join("\n") + "\n");
+  command("git", ["-C", repo, "add", "README.md", "software-factory.json", "task.txt", "context notes.md", "changes/a.txt"]);
   command("git", [
     "-C", repo,
     "-c", "user.name=Desktop UI Test",
@@ -36,6 +39,7 @@ export function prepareNavigationFixture(fixture, command) {
     "commit", "-m", "Initial desktop navigation fixture",
   ]);
   const worktreeDirectory = join(fixture, "navigation-worktree");
+  command("git", ["-C", repo, "config", "core.logAllRefUpdates", "true"]);
   command("git", ["-C", repo, "worktree", "add", "-b", branch, worktreeDirectory]);
   const worktree = realpathSync(worktreeDirectory);
 

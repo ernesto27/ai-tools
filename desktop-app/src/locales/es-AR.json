@@ -287,7 +287,7 @@
   "noSummaryRecordedForThisRunYet": "Todavía no hay un resumen registrado para esta ejecución.",
   "changes": "Cambios",
   "changedFiles": "Archivos modificados",
-  "loadLatestCommitChanges": "Cargar cambios del último commit",
+  "loadBranchChanges": "Cargar cambios de la rama",
   "changesForFile": "Cambios en {{filename}}",
   "changesWaiting": "Los cambios aparecerán cuando termine la ejecución.",
   "changesLoading": "Cargando cambios…",

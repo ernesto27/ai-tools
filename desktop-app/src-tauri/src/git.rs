@@ -10,8 +10,74 @@ pub struct ChangedFile {
     patch: Option<String>,
 }
 
+fn git_output(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let output = Command::new("git")
+        .current_dir(repo)
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    Ok(output.stdout)
+}
+
+fn branch_tip(repo: &Path, branch_ref: &str) -> Result<Option<String>, String> {
+    let output = git_output(
+        repo,
+        &[
+            "for-each-ref",
+            "--format=%(refname)%09%(objectname)",
+            "--",
+            branch_ref,
+        ],
+    )?;
+    Ok(String::from_utf8_lossy(&output)
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .find(|(reference, _)| *reference == branch_ref)
+        .map(|(_, commit)| commit.to_owned()))
+}
+
+fn branch_start(repo: &Path, branch_ref: &str) -> Result<Option<String>, String> {
+    let output = git_output(
+        repo,
+        &[
+            "reflog",
+            "show",
+            "--no-color",
+            "--no-notes",
+            "--no-show-signature",
+            "--format=%H%x09%gs",
+            branch_ref,
+            "--",
+        ],
+    )?;
+    Ok(String::from_utf8_lossy(&output)
+        .lines()
+        .last()
+        .and_then(|line| line.split_once('\t'))
+        .filter(|(_, subject)| subject.starts_with("branch: Created from "))
+        .map(|(commit, _)| commit.to_owned()))
+}
+
 pub fn diff(repo: &Path, branch: &str) -> Result<Vec<ChangedFile>, String> {
-    let comparison = format!("HEAD...refs/heads/{branch}");
+    let branch_ref = format!("refs/heads/{branch}");
+    let Some(tip) = branch_tip(repo, &branch_ref)? else {
+        return Ok(Vec::new());
+    };
+    let start = match branch_start(repo, &branch_ref) {
+        Ok(start) => start,
+        Err(error) => {
+            if branch_tip(repo, &branch_ref)?.is_none() {
+                return Ok(Vec::new());
+            }
+            return Err(error);
+        }
+    };
+    let Some(start) = start else {
+        return Ok(Vec::new());
+    };
 
     let options = [
         "--numstat",
@@ -24,24 +90,17 @@ pub fn diff(repo: &Path, branch: &str) -> Result<Vec<ChangedFile>, String> {
         "--no-relative",
         "--submodule=short",
     ];
-    let output = Command::new("git")
-        .current_dir(repo)
-        .arg("diff")
-        .args(options)
-        .arg(&comparison)
-        .arg("--")
-        .output()
-        .map_err(|error| error.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    if output.stdout.is_empty() {
+    let mut args = vec!["diff"];
+    args.extend(options);
+    args.extend([start.as_str(), tip.as_str(), "--"]);
+    let stdout = git_output(repo, &args)?;
+    if stdout.is_empty() {
         return Ok(Vec::new());
     }
 
     // NUL-delimited numstat records supply the paths in patch order, including
     // paths containing spaces, tabs, or newlines.
-    let output = String::from_utf8_lossy(&output.stdout);
+    let output = String::from_utf8_lossy(&stdout);
     let (stats, patches) = output
         .split_once("\0\0")
         .ok_or("Invalid Git diff output.")?;
@@ -77,7 +136,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compares_commits_in_a_linked_worktree() {
+    fn compares_branch_start_and_tip_in_a_linked_worktree() {
         let fixture = tempfile::tempdir().unwrap();
         let repo = fixture.path().join("repo");
         let worktree = fixture.path().join("worktree");
@@ -105,6 +164,7 @@ mod tests {
             );
         };
         git(&repo, &["init", "--initial-branch=main"]);
+        git(&repo, &["config", "core.logAllRefUpdates", "true"]);
         std::fs::write(repo.join("root.txt"), "initial\n").unwrap();
         git(&repo, &["add", "."]);
         git(&repo, &["commit", "-m", "Initial"]);
@@ -120,6 +180,7 @@ mod tests {
                 worktree.to_str().unwrap(),
             ],
         );
+        assert!(diff(&repo, "feature").unwrap().is_empty());
         let name = "file with\ta tab.txt";
         std::fs::write(worktree.join(name), "committed\n").unwrap();
         std::fs::write(worktree.join("second.txt"), "second\n").unwrap();
@@ -157,8 +218,51 @@ mod tests {
         );
         assert_eq!(diff(&repo, "feature").unwrap().len(), 5);
 
-        git(&repo, &["merge", "--ff-only", "feature"]);
+        std::fs::write(worktree.join("canceled.txt"), "temporary\n").unwrap();
+        git(&worktree, &["add", "--", "canceled.txt"]);
+        git(&worktree, &["commit", "-m", "Add temporary file"]);
+        git(&worktree, &["rm", "--", "canceled.txt"]);
+        git(&worktree, &["commit", "-m", "Remove temporary file"]);
+
+        std::fs::write(repo.join("upstream.txt"), "from main\n").unwrap();
+        git(&repo, &["add", "--", "upstream.txt"]);
+        git(&repo, &["commit", "-m", "Update main"]);
+        assert_eq!(diff(&repo, "feature").unwrap().len(), 5);
+
+        git(&worktree, &["merge", "--no-ff", "--no-edit", "main"]);
+        let before = diff(&repo, "feature").unwrap();
+        assert_eq!(before.len(), 6);
+        assert!(!before.iter().any(|file| file.path == "canceled.txt"));
+        assert!(before.iter().any(|file| file.path == "upstream.txt"
+            && file.patch.as_deref().unwrap().contains("+from main")));
+
+        git(&repo, &["merge", "--no-ff", "--no-edit", "feature"]);
+        let after = diff(&repo, "feature").unwrap();
+        assert_eq!(
+            before
+                .iter()
+                .map(|file| (&file.path, &file.patch))
+                .collect::<Vec<_>>(),
+            after
+                .iter()
+                .map(|file| (&file.path, &file.patch))
+                .collect::<Vec<_>>(),
+        );
+        assert!(diff(&repo, "missing").unwrap().is_empty());
+        assert!(diff(fixture.path(), "feature").is_err());
+
+        git(
+            &repo,
+            &["reflog", "expire", "--expire=all", "refs/heads/feature"],
+        );
+        git(
+            &worktree,
+            &["commit", "--allow-empty", "-m", "Retained entry"],
+        );
         assert!(diff(&repo, "feature").unwrap().is_empty());
-        assert!(diff(&repo, "missing").is_err());
+
+        git(&worktree, &["switch", "--detach"]);
+        git(&repo, &["branch", "-D", "feature"]);
+        assert!(diff(&repo, "feature").unwrap().is_empty());
     }
 }

@@ -1,6 +1,6 @@
 import { toggleThemeInSettings } from "./themeChecks.js";
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runModelAutocompleteChecks } from "./modelAutocompleteChecks.js";
 import { runSkillAutocompleteChecks } from "./skillAutocompleteChecks.js";
@@ -14,7 +14,7 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   await openRuns();
   await click(`main button[aria-label="Open run ${fixture.runId}"]`);
   await click(tab);
-  const load = '//main//button[normalize-space(.)="Load latest commit changes"]';
+  const load = '//main//button[normalize-space(.)="Load branch changes"]';
   const tabs = await browser.execute(() => Array.from(
     document.querySelectorAll('main section[aria-label="Output"] [role="tab"]'),
     (tab) => tab.textContent.trim(),
@@ -32,11 +32,6 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   );
   const paths = ["changes/a.txt", "changes/nested/b.txt", "changes/oversized.txt"];
   const original = Array.from({ length: 16 }, (_, index) => "Original line " + (index + 1));
-  mkdirSync(dirname(join(fixture.repo, paths[0])), { recursive: true });
-  writeFileSync(join(fixture.repo, paths[0]), original.join("\n") + "\n");
-  git(fixture.repo, "add", "--", paths[0]);
-  commit(fixture.repo, "Baseline for numbered diff");
-  git(fixture.worktree, "merge", "--ff-only", "main");
   await click(load);
   await text('main section[aria-label="Output"] [role="status"]', "No changes found.");
 
@@ -98,9 +93,29 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   await text(addedLine(paths[0]), "First selected file");
 
   commit(fixture.worktree, "Empty changes fixture", "--allow-empty");
+  git(fixture.repo, "merge", "--ff-only", fixture.branch);
   await click(load);
   await text(addedLine(paths[0]), "First selected file");
   await text(`${item(paths[1])} span`, "b.txt");
+
+  const otherRunId = "run-2026-11-01_12-01-00";
+  const otherRunDirectory = join(fixture.projectLogs, fixture.branch, otherRunId);
+  mkdirSync(otherRunDirectory);
+  try {
+    writeFileSync(join(otherRunDirectory, "stage_status.txt"), "implementation,FAILED\n");
+    writeFileSync(join(otherRunDirectory, "01-implementation.log"), "Second prepared run.\n");
+    await openRuns("2 runs");
+    await click(`main button[aria-label="Open run ${otherRunId}"]`);
+    await click(tab);
+    await click(load);
+    await text(addedLine(paths[0]), "First selected file");
+    await text(`${item(paths[1])} span`, "b.txt");
+    await openRuns("2 runs");
+    await click(`main button[aria-label="Open run ${fixture.runId}"]`);
+    await text("main h1", fixture.runId);
+  } finally {
+    rmSync(otherRunDirectory, { recursive: true, force: true });
+  }
 }
 
 export async function runNavigationChecks(t, browser, fixture, artifacts, command) {
@@ -173,11 +188,11 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     }
   }
 
-  async function openRuns() {
+  async function openRuns(expectedCount = "1 run") {
     await openBranch();
     await click(navButton("Runs"));
     await text("main h1", branch);
-    await text("#runs-heading", "1 run");
+    await text("#runs-heading", expectedCount);
   }
 
   async function mode(name, description) {

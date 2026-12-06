@@ -287,7 +287,7 @@
   "noSummaryRecordedForThisRunYet": "No summary recorded for this run yet.",
   "changes": "Changes",
   "changedFiles": "Changed files",
-  "loadLatestCommitChanges": "Load latest commit changes",
+  "loadBranchChanges": "Load branch changes",
   "changesForFile": "Changes in {{filename}}",
   "changesWaiting": "Changes will appear when the run finishes.",
   "changesLoading": "Loading changes…",

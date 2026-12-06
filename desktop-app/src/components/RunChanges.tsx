@@ -40,7 +40,7 @@ export function RunChanges({ repoPath, branch, active, live }: Props) {
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <OutlineButton disabled={live || status === "loading"} onClick={() => void load()}>
-          {t("loadLatestCommitChanges")}
+          {t("loadBranchChanges")}
         </OutlineButton>
       </div>
       {live ? <p role="status" className="text-muted">{t("changesWaiting")}</p>

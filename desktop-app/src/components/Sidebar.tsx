@@ -329,6 +329,12 @@ export function Sidebar({ hidden = false, repos, branchesByPath, onRefreshBranch
         </div>
       </div>
       <div className="mt-5 flex shrink-0 flex-col gap-2 border-t border-line pt-3">
+        <NavItem tall data-testid="nav-global-config"
+          aria-current={route.screen === "globalConfig" ? "page" : undefined}
+          onClick={() => navigate({ screen: "globalConfig" })}>
+          <Icon name="file" className="shrink-0" />
+          {t("config")}
+        </NavItem>
         <NavItem tall data-testid="nav-settings"
           aria-current={route.screen === "settings" ? "page" : undefined}
           onClick={() => navigate({ screen: "settings" })}>

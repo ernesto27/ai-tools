@@ -10,10 +10,10 @@ use serde_json::Value;
 
 use crate::factory_config::FactoryConfigFile;
 
-static STORE_LOCK: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static STORE_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Serialize)]
-pub(crate) struct ProfileSummary {
+pub struct ProfileSummary {
     id: String,
     name: String,
 }
@@ -27,33 +27,20 @@ impl ProfileSummary {
     }
 }
 
-pub(crate) struct ProfileLaunch {
-    path: PathBuf,
-}
-
-impl ProfileLaunch {
-    pub(crate) fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
-impl Drop for ProfileLaunch {
-    fn drop(&mut self) {
-        let mut active = STORE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        active.retain(|path| path != &self.path);
-    }
-}
-
-pub(crate) struct ProfileStore {
-    repo: PathBuf,
+pub struct ProfileStore {
     directory: PathBuf,
 }
 
 impl ProfileStore {
-    pub(crate) fn new(app_data: &Path, repo: &str) -> Self {
+    pub fn new(app_data: &Path, repo: &str) -> Self {
         Self {
-            repo: PathBuf::from(repo),
             directory: repo_directory(app_data, repo),
+        }
+    }
+
+    pub fn global(app_data: &Path) -> Self {
+        Self {
+            directory: app_data.join("factory-profiles").join("global"),
         }
     }
 
@@ -113,40 +100,35 @@ impl ProfileStore {
         Ok(name)
     }
 
-    pub(crate) fn list(&self) -> Result<Vec<ProfileSummary>, String> {
+    pub fn list(&self) -> Result<Vec<ProfileSummary>, String> {
         let _guard = lock_store()?;
         Ok(self.names()?.into_iter().map(ProfileSummary::new).collect())
     }
 
-    pub(crate) fn load(&self, id: &str) -> Result<Value, String> {
+    pub fn load(&self, id: &str) -> Result<Value, String> {
         let _guard = lock_store()?;
         FactoryConfigFile::at(self.existing_path(id)?)
             .load()?
             .ok_or_else(|| "Factory profile does not exist.".into())
     }
 
-    pub(crate) fn create(&self, name: &str) -> Result<ProfileSummary, String> {
+    pub fn create(&self, name: &str, config: &Value) -> Result<ProfileSummary, String> {
         let _guard = lock_store()?;
         let name = self.available_name(None, name)?;
-        let config = FactoryConfigFile::new(&self.repo)
-            .load()?
-            .ok_or("Save the repository configuration before creating a profile.")?;
         fs::create_dir_all(&self.directory).map_err(|error| error.to_string())?;
-        FactoryConfigFile::at(self.file_path(&name)).create(&config)?;
+        FactoryConfigFile::at(self.file_path(&name)).create(config)?;
         Ok(ProfileSummary::new(name))
     }
 
-    pub(crate) fn update(&self, id: &str, config: &Value) -> Result<(), String> {
-        let active = lock_store()?;
+    pub fn update(&self, id: &str, config: &Value) -> Result<(), String> {
+        let _guard = lock_store()?;
         let path = self.existing_path(id)?;
-        ensure_available(&active, &path)?;
         FactoryConfigFile::at(path).update(config)
     }
 
-    pub(crate) fn rename(&self, id: &str, name: &str) -> Result<ProfileSummary, String> {
-        let active = lock_store()?;
+    pub fn rename(&self, id: &str, name: &str) -> Result<ProfileSummary, String> {
+        let _guard = lock_store()?;
         let source = self.existing_path(id)?;
-        ensure_available(&active, &source)?;
         let name = self.available_name(Some(id), name)?;
         if name == id {
             return Ok(ProfileSummary::new(name));
@@ -188,34 +170,17 @@ impl ProfileStore {
         id: &str,
         check_references: impl FnOnce(&Path) -> Result<(), E>,
     ) -> Result<(), E> {
-        let active = lock_store()?;
+        let _guard = lock_store()?;
         let path = self.existing_path(id)?;
-        ensure_available(&active, &path)?;
         check_references(&path)?;
         fs::remove_file(path).map_err(|error| E::from(error.to_string()))
     }
-
-    pub(crate) fn prepare_launch(&self, id: &str, config: &Value) -> Result<ProfileLaunch, String> {
-        let mut active = lock_store()?;
-        let path = self.existing_path(id)?;
-        ensure_available(&active, &path)?;
-        FactoryConfigFile::at(path.clone()).update(config)?;
-        active.push(path.clone());
-        Ok(ProfileLaunch { path })
-    }
 }
 
-fn lock_store() -> Result<MutexGuard<'static, Vec<PathBuf>>, String> {
+fn lock_store() -> Result<MutexGuard<'static, ()>, String> {
     STORE_LOCK
         .lock()
         .map_err(|_| "Could not lock factory profiles.".into())
-}
-
-fn ensure_available(active: &[PathBuf], path: &Path) -> Result<(), String> {
-    if active.iter().any(|current| current == path) {
-        return Err("This profile is in use by a running workflow.".into());
-    }
-    Ok(())
 }
 
 fn repo_directory(app_data: &Path, repo: &str) -> PathBuf {
@@ -282,69 +247,45 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn persists_an_independent_profile_for_one_repo() {
+    fn global_profiles_persist_and_ignore_the_repository_store() {
         let root = tempfile::tempdir().unwrap();
-        let repo = root.path().join("team name/project");
-        let other = root.path().join("team-name/project");
-        fs::create_dir_all(&repo).unwrap();
-        fs::create_dir_all(&other).unwrap();
-        let app_data = root.path().join("desktop");
-        let store = ProfileStore::new(&app_data, repo.to_str().unwrap());
-        let other_store = ProfileStore::new(&app_data, other.to_str().unwrap());
-        assert_ne!(store.directory, other_store.directory);
-
-        let default = FactoryConfigFile::new(&repo);
-        let original = json!({"agentSandbox": {"agent": "codex"}, "extra": {"kept": true}});
-        assert!(store.list().unwrap().is_empty());
-        assert!(store.create("Missing").is_err());
-        default.create(&original).unwrap();
-        let root_file = repo.join("software-factory.json");
-        let original_bytes = fs::read(&root_file).unwrap();
-
-        let created = store.create(" Quick review ").unwrap();
-        assert_eq!(created.name, "Quick review");
-        let profile_path = store.directory.join("Quick review.json");
+        let global = ProfileStore::global(root.path());
+        let legacy = ProfileStore::new(root.path(), "/project");
+        let initial = json!({"agentSandbox": {"agent": "codex"}});
+        legacy.create("Legacy", &initial).unwrap();
+        assert!(global.list().unwrap().is_empty());
+        assert!(global.load("Legacy").is_err());
         assert_eq!(
-            FactoryConfigFile::at(profile_path.clone()).load().unwrap(),
-            Some(original.clone())
+            global.create(" Quick review ", &initial).unwrap().id,
+            "Quick review"
         );
-        assert!(store.create("quick REVIEW").is_err());
-        assert!(store.load("QUICK REVIEW").is_err());
-        assert!(other_store.load(&created.id).is_err());
-        assert!(other_store.list().unwrap().is_empty());
-        assert!(store.update(&created.id, &json!([])).is_err());
-        assert_eq!(store.load(&created.id).unwrap(), original);
-
-        let mut changed = original.clone();
-        changed["agentSandbox"]["effort"] = json!("low");
-        store.update(&created.id, &changed).unwrap();
-        store.create("alternate").unwrap();
-        assert_eq!(store.load("alternate").unwrap(), original);
-        assert_eq!(store.rename(&created.id, "Fast").unwrap().id, "Fast");
-        assert!(!profile_path.exists());
-        assert!(store.directory.join("Fast.json").exists());
-        assert_eq!(store.rename("Fast", "fast").unwrap().id, "fast");
-        assert!(store.load("Fast").is_err());
-
-        let reopened = ProfileStore::new(&app_data, repo.to_str().unwrap());
+        assert!(global.create("quick REVIEW", &initial).is_err());
+        assert!(global.update("Quick review", &json!([])).is_err());
+        assert_eq!(global.load("Quick review").unwrap(), initial);
+        global.create("alternate", &initial).unwrap();
+        assert_eq!(
+            global.rename("Quick review", "Review").unwrap().id,
+            "Review"
+        );
+        assert_eq!(global.rename("Review", "review").unwrap().id, "review");
+        assert!(global.load("Quick review").is_err());
+        let changed = json!({"agentSandbox": {"agent": "codex", "effort": "high"}});
+        global.update("review", &changed).unwrap();
+        let reopened = ProfileStore::global(root.path());
         let names: Vec<_> = reopened
             .list()
             .unwrap()
             .into_iter()
-            .map(|profile| profile.name)
+            .map(|profile| profile.id)
             .collect();
-        assert_eq!(names, ["alternate", "fast"]);
-        assert_eq!(reopened.load("fast").unwrap(), changed);
-        assert_eq!(fs::read(&root_file).unwrap(), original_bytes);
-        fs::remove_file(root_file).unwrap();
-        assert_eq!(reopened.load("fast").unwrap(), changed);
-
-        reopened.delete("fast", |_| Ok::<(), String>(())).unwrap();
+        assert_eq!(names, ["alternate", "review"]);
+        assert_eq!(reopened.load("review").unwrap(), changed);
+        reopened.delete("review", |_| Ok::<(), String>(())).unwrap();
         reopened
             .delete("alternate", |_| Ok::<(), String>(()))
             .unwrap();
-        assert!(store.list().unwrap().is_empty());
-        assert!(store.load("fast").is_err());
+        assert!(global.list().unwrap().is_empty());
+        assert_eq!(legacy.load("Legacy").unwrap(), initial);
     }
 
     #[test]
@@ -394,45 +335,9 @@ mod tests {
     }
 
     #[test]
-    fn launch_saves_to_the_profile_and_holds_its_path_until_completion() {
-        let root = tempfile::tempdir().unwrap();
-        let repo = root.path().join("repo");
-        fs::create_dir(&repo).unwrap();
-        let default = FactoryConfigFile::new(&repo);
-        let original = json!({"agentSandbox": {"agent": "codex"}});
-        default.create(&original).unwrap();
-        let store = ProfileStore::new(root.path(), repo.to_str().unwrap());
-        store.create("Quick review").unwrap();
-        store.create("Other").unwrap();
-        let edited = json!({"agentSandbox": {"branch": "qa", "resume": {"branch": "qa"}}});
-
-        assert!(store.prepare_launch("Quick review", &json!([])).is_err());
-        assert_eq!(store.load("Quick review").unwrap(), original);
-        let launch = store.prepare_launch("Quick review", &edited).unwrap();
-        assert_eq!(launch.path(), store.directory.join("Quick review.json"));
-        assert_eq!(store.load("Quick review").unwrap(), edited);
-        for result in [
-            store.prepare_launch("Quick review", &original).map(drop),
-            store.update("Quick review", &original),
-            store.rename("Quick review", "Renamed").map(drop),
-            store.delete("Quick review", |_| Ok::<(), String>(())),
-        ] {
-            assert_eq!(
-                result.unwrap_err(),
-                "This profile is in use by a running workflow."
-            );
-        }
-        store.update("Other", &edited).unwrap();
-        assert_eq!(default.load().unwrap(), Some(original.clone()));
-        drop(launch);
-        store.update("Quick review", &original).unwrap();
-    }
-
-    #[test]
     fn malformed_profile_is_reported_and_left_intact() {
         let temp = tempfile::tempdir().unwrap();
-        let repo = temp.path().join("repo");
-        let store = ProfileStore::new(temp.path(), repo.to_str().unwrap());
+        let store = ProfileStore::global(temp.path());
         fs::create_dir_all(&store.directory).unwrap();
         let path = store.directory.join("Broken.json");
         fs::write(&path, "{broken").unwrap();
@@ -444,12 +349,9 @@ mod tests {
     #[test]
     fn blocked_delete_leaves_profile_available() {
         let fixture = tempfile::tempdir().unwrap();
-        let repo = fixture.path().join("repo");
-        fs::create_dir(&repo).unwrap();
-        let config = serde_json::json!({"agentSandbox": {"agent": "codex"}});
-        FactoryConfigFile::new(&repo).create(&config).unwrap();
-        let store = ProfileStore::new(fixture.path(), repo.to_str().unwrap());
-        store.create("Review").unwrap();
+        let config = json!({"agentSandbox": {"agent": "codex"}});
+        let store = ProfileStore::global(fixture.path());
+        store.create("Review", &config).unwrap();
         let failure = store.delete("Review", |_| Err("Referenced".to_owned()));
         assert_eq!(failure.unwrap_err(), "Referenced");
         assert_eq!(store.load("Review").unwrap(), config);

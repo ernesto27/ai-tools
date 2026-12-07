@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { writeLegacyProfile } from "./legacyProfileFixture.js";
 
 export async function runScheduleChecks(browser, fixture, command, artifacts) {
   const registry = join(fixture.environment.HOME, ".config", "software-factory", "scheduled-tasks", "cron.json");
@@ -50,38 +51,13 @@ export async function runScheduleChecks(browser, fixture, command, artifacts) {
   const profileName = "Scheduled review";
   const profilePicker = "dialog[open] #factory-profile-select";
   const namedOption = profilePicker + ' option[value="' + profileName + '"]';
-  const configPicker = "main #factory-profile-select";
-  async function openConfig() {
-    const nav = await browser.$('nav [data-sidebar-repo="' + fixture.repo + '"]');
-    const configButton = await nav.$('.//button[normalize-space(.)="Config"]');
-    await configButton.waitForClickable({ timeout: 15_000 });
-    await configButton.click();
-  }
-  async function selectConfigProfile() {
-    const picker = await browser.$(configPicker);
-    await browser.waitUntil(async () => await picker.isEnabled()
-      && (await picker.getHTML()).includes(profileName), { timeout: 15_000 });
-    await picker.selectByAttribute("value", profileName);
-  }
-
   const defaultConfigPath = join(fixture.repo, "software-factory.json");
   const defaultConfig = JSON.stringify({
     documents: [], agentSandbox: { agent: "codex", branch: "main", resume: { branch: "main" } },
   });
   writeFileSync(defaultConfigPath, defaultConfig);
+  const profilePath = writeLegacyProfile(dirname(apps), fixture.repo, profileName, defaultConfig);
   await browser.refresh();
-  await openSchedules(fixture.repo);
-  await openConfig();
-  await click(mainButton("+ New profile"));
-  await (await browser.$("dialog[open] input")).setValue(profileName);
-  await click('dialog[open] button[type="submit"]');
-  await visible('//main//p[starts-with(normalize-space(.), "Editing Scheduled review ·")]');
-
-  const profileRoot = join(dirname(apps), "factory-profiles");
-  const profileEntry = readdirSync(profileRoot, { recursive: true, withFileTypes: true })
-    .find((entry) => entry.isFile() && entry.name === profileName + ".json");
-  assert.ok(profileEntry);
-  const profilePath = join(profileEntry.parentPath, profileEntry.name);
   const legacy = registryEntries[fixture.repo][1];
   const savedPath = () => JSON.parse(readFileSync(registry, "utf8"))[fixture.repo]
     .find(({ name }) => name === legacy.name).configPath;
@@ -184,26 +160,16 @@ export async function runScheduleChecks(browser, fixture, command, artifacts) {
   assert.equal(await (await browser.$(profilePicker)).getValue(), profileName);
   await click(modalButton("Cancel"));
 
-  await openConfig();
-  await selectConfigProfile();
-  await click(mainButton("Delete profile"));
-  await click(modalButton("Delete profile"));
-  await visible('//dialog[@open]//*[@role="alert" and contains(., "Legacy prompt")]');
-  assert.equal(existsSync(profilePath), true);
-  await click(modalButton("Cancel"));
-
-  const effort = await browser.$('(//main//label[normalize-space(text())="Effort"]/select)[1]');
-  const updatedEffort = await effort.getValue() === "high" ? "low" : "high";
-  await effort.selectByAttribute("value", updatedEffort);
-  await click(mainButton("Save"));
-  await visible('//main//*[text()="Profile saved."]');
-  assert.equal(JSON.parse(readFileSync(profilePath, "utf8")).agentSandbox.effort, updatedEffort);
+  const updatedConfig = JSON.parse(defaultConfig);
+  updatedConfig.agentSandbox.effort = "high";
+  writeFileSync(profilePath, JSON.stringify(updatedConfig));
   assert.equal(savedPath(), profilePath);
 
   const outsideConfig = join(fixture.environment.HOME, "external config.json");
   writeFileSync(outsideConfig, readFileSync(profilePath));
   legacy.configPath = outsideConfig;
   writeFileSync(registry, JSON.stringify(registryEntries));
+  await browser.refresh();
   await openSchedules(fixture.repo);
   await editLegacy();
   assert.equal(await (await browser.$(profilePicker)).getValue(), "/");
@@ -215,16 +181,6 @@ export async function runScheduleChecks(browser, fixture, command, artifacts) {
   await saveLegacy();
   assert.equal(savedPath(), undefined);
   delete legacy.configPath;
-
-  await openConfig();
-  await selectConfigProfile();
-  await click(mainButton("Delete profile"));
-  writeFileSync(registry, "{");
-  await click(modalButton("Delete profile"));
-  await browser.waitUntil(() => !existsSync(profilePath), { timeout: 15_000 });
-  await (await browser.$("dialog[open]")).waitForDisplayed({ reverse: true });
-  writeFileSync(registry, JSON.stringify(registryEntries));
-  await openSchedules(fixture.repo);
 
   await click(action("Delete Weekday review"));
   await visible('//dialog[@open]//h2[.="Delete schedule"]');

@@ -1,6 +1,6 @@
 import { toggleThemeInSettings } from "./themeChecks.js";
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runModelAutocompleteChecks } from "./modelAutocompleteChecks.js";
 import { runSkillAutocompleteChecks } from "./skillAutocompleteChecks.js";
@@ -8,6 +8,7 @@ import { runStageTimingChecks } from "./stageTimingChecks.js";
 import { runPullRequestChecks } from "./pullRequestChecks.js";
 import { runWalkthroughChecks } from "./walkthroughChecks.js";
 import { runLogSearchChecks } from "./runLogSearchChecks.js";
+import { writeLegacyProfile } from "./legacyProfileFixture.js";
 
 async function checkRunChanges(browser, fixture, artifacts, command, { openRuns, click, text }) {
   const tab = '//main//button[@role="tab" and normalize-space(.)="Changes"]';
@@ -121,7 +122,7 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
 export async function runNavigationChecks(t, browser, fixture, artifacts, command) {
   const { repoName, branch, runId, logText } = fixture;
   const navButton = (text) =>
-    `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${text}"]`;
+    `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${text}" and not(@data-testid="nav-global-config")]`;
 
   const taskTab = (name) =>
     `//main//*[@role="tablist" and @aria-label="Task source"]//button[normalize-space(.)="${name}"]`;
@@ -447,13 +448,17 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     }
   });
 
-  await screen("Repository config profiles", async () => {
-    await openRepo();
-    await click(navButton("Config"));
+  await screen("Global factory profiles", async () => {
     const rootFile = join(fixture.repo, "software-factory.json");
     const original = readFileSync(rootFile, "utf8");
+    const appData = join(fixture.environment.XDG_DATA_HOME, "com.ernesto.desktop-app");
+    const registryFile = join(appData, "repos.json");
+    const originalRegistry = readFileSync(registryFile, "utf8");
+    const profilePath = join(appData, "factory-profiles", "global", "Profile for tests.json");
+    const otherRepo = join(dirname(fixture.repo), "global-profile-other-repo");
     const picker = "#factory-profile-select";
-    const button = (label) => `//main//button[normalize-space(.)="${label}"]`;
+    const globalConfig = '[data-testid="nav-global-config"]';
+    const button = (label) => `//main//button[not(@role="tab") and normalize-space(.)="${label}"]`;
     const selectProfile = async (label) => {
       const element = await visible(picker);
       await browser.waitUntil(async () => await element.isEnabled() && (await element.getHTML()).includes(label), { timeout: 15_000 });
@@ -468,113 +473,176 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
       await dialog.$('button[type="submit"]').click();
       await dialog.waitForDisplayed({ reverse: true });
     };
+    const deleteProfile = async (path) => {
+      await click(button("Delete profile"));
+      await click('//main//dialog[@open]//button[normalize-space(.)="Delete profile"]');
+      await browser.waitUntil(() => !existsSync(path));
+    };
+    const readPreview = async () => JSON.parse(await (await visible("main pre code")).getProperty("textContent"));
 
-    await text('main header [role="status"]', "Saved");
+    command("git", ["init", "--initial-branch=main", otherRepo]);
+    const legacyPath = writeLegacyProfile(appData, fixture.repo, "Legacy-only profile", original);
+    await browser.refresh();
+    await click(globalConfig);
+    await mainHasText("Create a profile to use it in any repository.");
+    assert.equal(await (await visible(button("Save"))).isEnabled(), false);
     assert.equal(await (await visible(picker)).getValue(), "");
+    assert.equal((await (await visible(picker)).getHTML()).includes("Legacy-only profile"), false);
     await click(button("+ New profile"));
     await nameDialog("New profile", " Quick review ");
-    await mainHasText("Editing Quick review · Saved in desktop app data");
     await text('main header [role="status"]', "Saved");
+    assert.equal(await (await visible(picker)).getValue(), "Quick review");
+
     const effort = await visible('(//main//label[normalize-space(text())="Effort"]/select)[1]');
     const effortValue = await effort.getValue() === "high" ? "low" : "high";
     await effort.selectByAttribute("value", effortValue);
     await text('main header [role="status"]', "Unsaved changes");
     await click(button("Rename profile"));
     await nameDialog("Rename profile", "Profile for tests");
-    await mainHasText("Editing Profile for tests · Saved in desktop app data");
     await text('main header [role="status"]', "Unsaved changes");
     assert.equal(await effort.getValue(), effortValue);
+    const editableReviewers = await visible('main input[placeholder="alice, bob"]');
+    await editableReviewers.setValue("@invalid");
+    assert.equal(await (await visible(button("Save"))).isEnabled(), false);
+    await editableReviewers.setValue("alice");
+    await (await visible("#codeReview-skill")).setValue("shared-review");
     await click(button("Save"));
     await mainHasText("Profile saved.");
+    await browser.saveScreenshot(join(artifacts, "global-profile-editor.png"));
 
-    const profileRoot = join(fixture.environment.XDG_DATA_HOME, "com.ernesto.desktop-app", "factory-profiles");
-    const profileEntry = readdirSync(profileRoot, { recursive: true, withFileTypes: true })
-      .find((entry) => entry.isFile() && entry.name === "Profile for tests.json");
-    assert.ok(profileEntry);
-    const profilePath = join(profileEntry.parentPath, profileEntry.name);
-    const profile = JSON.parse(readFileSync(profilePath, "utf8"));
-    assert.equal(profile.agentSandbox.pr, true);
-    assert.equal(profile.agentSandbox.run.pr, undefined);
-    const savedSources = {
-      taskFolder: "saved-task-folder",
-      jiraUrl: "https://jira.example/TEST-1",
-      trelloUrl: "https://trello.com/c/Ab12Cd34",
-    };
-    Object.assign(profile, savedSources, { desktopTaskSource: "jira" });
-    profile.agentSandbox.run.reviewers = ["alice"];
-    // The installed CLI rejects this during config loading, before any stage runs.
-    profile.audit = "invalid audit configuration";
-    writeFileSync(profilePath, JSON.stringify(profile));
+    const savedProfile = JSON.parse(readFileSync(profilePath, "utf8"));
+    assert.equal(savedProfile.agentSandbox.effort, effortValue);
+    assert.deepEqual(savedProfile.agentSandbox.run.reviewers, ["alice"]);
+    assert.equal(savedProfile.stages.codeReview.customSkill, "shared-review");
+    assert.equal(readFileSync(rootFile, "utf8"), original);
+    // The installed CLI rejects this while loading the config, before creating run logs.
+    savedProfile.audit = "invalid audit configuration";
+    writeFileSync(profilePath, JSON.stringify(savedProfile));
+    const beforeLaunch = readFileSync(profilePath, "utf8");
+
+    await click(button("+ New profile"));
+    await nameDialog("New profile", "Second profile");
+    await text('main header [role="status"]', "Saved");
 
     await openBranch();
+    await click(navButton("Config"));
+    assert.equal(await browser.$(picker).isExisting(), false);
     await click(navButton("New run"));
-    assert.equal(await (await visible(picker)).getValue(), "");
-    await (await visible(verificationCheckbox)).waitForEnabled({ timeout: 15_000 });
-    await click(verificationLabel);
+    await browser.waitUntil(async () => await (await visible(picker)).getValue() === "/");
+    assert.equal((await (await visible(picker)).getHTML()).includes("Legacy-only profile"), false);
+    await selectProfile("Second profile");
     await selectProfile("Profile for tests");
-    await mainHasText("Launching saves these changes to the selected profile.");
-    const checkBlankProfileInputs = async () => {
-      const code = await browser.$("main pre code");
-      const readPreview = async () => JSON.parse(await code.getProperty("textContent"));
-      await browser.waitUntil(async () => await code.isExisting()
-        && (await readPreview()).agentSandbox.effort === effortValue);
-      const preview = await readPreview();
-      assert.equal(preview.agentSandbox.branch, undefined);
-      assert.equal(preview.agentSandbox.run.filePrompt, undefined);
-      assert.deepEqual(preview.agentSandbox.run.reviewers, ["alice"]);
-      for (const [key, value] of Object.entries(savedSources)) assert.equal(preview[key], value);
-      assert.equal(await (await visible('main input[placeholder="feature/my-task"]')).getValue(), "");
-      assert.equal(await (await visible('main textarea[placeholder="Describe what you want to implement…"]')).getValue(), "");
-      assert.equal(await (await visible('main input[placeholder="alice, bob"]')).getValue(), "");
-      await click(taskTab("File"));
-      assert.equal(await (await visible('main input[placeholder="Path to your task file"]')).getValue(), "");
-    };
-    await checkBlankProfileInputs();
-    assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
+
+    const reviewers = await visible('main input[placeholder="alice, bob"]');
+    await browser.waitUntil(async () => await reviewers.getValue() === "alice");
+    assert.equal(await reviewers.getProperty("readOnly"), true);
     for (const name of ["Continue", "Resume", "Run"]) {
       await click(newRunModeTab(name));
       assert.equal(await (await visible(picker)).getValue(), "Profile for tests");
     }
 
-    await click(navButton("Continue"));
-    await mode("Continue", "Rerun implementation and later stages on the existing resume.branch worktree.");
-    await selectProfile("Profile for tests");
-    await text('main [role="tablist"][aria-label="Task source"] [aria-selected="true"]', "Jira URL");
-    await click(newRunModeTab("Run"));
-    await selectProfile("Repository default");
-    await selectProfile("Profile for tests");
-    await checkBlankProfileInputs();
-
+    await click(taskTab("File"));
     await (await visible('main input[placeholder="feature/my-task"]')).setValue("profile-input-check");
     await (await visible('main input[placeholder="Path to your task file"]')).setValue("task.txt");
+    const preview = await readPreview();
+    assert.deepEqual(preview.agentSandbox.run.filePrompt, ["task.txt"]);
+    assert.equal(preview.agentSandbox.branch, "profile-input-check");
+    await browser.saveScreenshot(join(artifacts, "global-profile-run.png"));
     await click(button("Start run"));
     await text("main h1", "Failed run");
-    const saved = JSON.parse(readFileSync(profilePath, "utf8"));
-    assert.equal(saved.desktopTaskSource, "file");
-    assert.deepEqual(saved.agentSandbox.run.filePrompt, ["task.txt"]);
-    assert.deepEqual(saved.agentSandbox.run.reviewers, ["alice"]);
-    for (const [key, value] of Object.entries(savedSources)) assert.equal(saved[key], value);
-
-    await openBranch();
-    await click(navButton("Continue"));
-    await selectProfile("Profile for tests");
-    await text('main [role="tablist"][aria-label="Task source"] [aria-selected="true"]', "File");
-
-    await click(navButton("Config"));
-    await selectProfile("Profile for tests");
-    await mainHasText("Editing Profile for tests · Saved in desktop app data");
-    await click(button("Delete profile"));
-    await click('//main//dialog[@open]//button[normalize-space(.)="Delete profile"]');
-    await browser.waitUntil(async () => {
-      const element = await browser.$(picker);
-      return await element.getValue() === "" && !(await element.getHTML()).includes("Profile for tests");
-    });
+    assert.equal(existsSync(join(fixture.projectLogs, "profile-input-check")), false);
+    assert.equal(readFileSync(profilePath, "utf8"), beforeLaunch);
     assert.equal(readFileSync(rootFile, "utf8"), original);
+
+    try {
+      writeFileSync(registryFile, JSON.stringify([
+        ...JSON.parse(originalRegistry), { name: "Second profile repo", path: otherRepo },
+      ]));
+      await browser.refresh();
+      const group = `nav [data-sidebar-repo="${otherRepo}"]`;
+      await click(`${group} > button`);
+      await (await (await browser.$(group)).$('.//button[normalize-space(.)="New run"]')).click();
+      await mainHasText("Choose a global profile before starting.");
+      assert.equal(await (await visible(picker)).getValue(), "");
+      assert.equal(await (await visible(button("Start run"))).isEnabled(), false);
+      await selectProfile("Second profile");
+      await selectProfile("Profile for tests");
+      assert.equal(await (await visible(picker)).getValue(), "Profile for tests");
+    } finally {
+      writeFileSync(registryFile, originalRegistry);
+      await browser.refresh();
+    }
+
+    await click(globalConfig);
+    await selectProfile("Second profile");
+    await deleteProfile(join(dirname(profilePath), "Second profile.json"));
     await openBranch();
-    await click(navButton("New run"));
-    await mode("Run", "Full workflow: implement, review, classify risk, explain.");
-    assert.equal(await browser.$(picker).isExisting(), false);
-  });
+
+    try {
+      unlinkSync(rootFile);
+      for (const name of ["Continue", "Resume"]) {
+        await click(navButton(name));
+        await mainHasText("Choose a global profile before starting.");
+        assert.equal(await (await visible(picker)).getValue(), "");
+        assert.equal(await (await visible(button(name))).isEnabled(), false);
+        await selectProfile("Profile for tests");
+        assert.equal((await readPreview()).agentSandbox.resume.branch, fixture.branch);
+        if (name === "Resume") {
+          await click(`//main//label[.//span[normalize-space(.)="${runId}"]]`);
+          assert.equal(await (await visible(button("Resume"))).isEnabled(), true);
+        }
+      }
+    } finally {
+      writeFileSync(rootFile, original);
+    }
+
+    try {
+      writeFileSync(rootFile, "{");
+      await click(navButton("Continue"));
+      await visible('//main//*[@role="alert" and contains(., "Invalid JSON")]');
+      assert.equal(await (await visible(button("Continue"))).isEnabled(), false);
+      writeFileSync(profilePath, "{");
+      await selectProfile("Profile for tests");
+      await browser.waitUntil(async () => (await browser.$$("main [role=alert]")).length === 2);
+      assert.equal(await browser.$("main pre code").isExisting(), false);
+      assert.equal(await (await visible(button("Continue"))).isEnabled(), false);
+      writeFileSync(profilePath, beforeLaunch);
+      await click('//main//*[@role="alert" and contains(., "Profile for tests.json")]//button');
+      await visible("#config-preview-h");
+      assert.equal(await (await visible(button("Continue"))).isEnabled(), true);
+      writeFileSync(rootFile, original);
+      await click('//main//*[@role="alert" and contains(., "software-factory.json")]//button');
+      await browser.waitUntil(async () => (await browser.$$("main [role=alert]")).length === 0);
+    } finally {
+      writeFileSync(rootFile, original);
+      writeFileSync(profilePath, beforeLaunch);
+    }
+
+    const profileDirectory = dirname(profilePath);
+    const backupDirectory = profileDirectory + "-backup";
+    renameSync(profileDirectory, backupDirectory);
+    try {
+      writeFileSync(profileDirectory, "");
+      await click(navButton("Continue"));
+      await visible('//main//*[@role="alert" and contains(., "Could not load profiles.")]');
+      await visible("#config-preview-h");
+      assert.equal(await (await visible(picker)).getValue(), "/");
+      assert.equal(await (await visible(button("Continue"))).isEnabled(), true);
+    } finally {
+      rmSync(profileDirectory, { force: true });
+      renameSync(backupDirectory, profileDirectory);
+    }
+    await click(button("Retry"));
+    await (await browser.$('main option[value="Profile for tests"]')).waitForExist();
+
+    await click(globalConfig);
+    await selectProfile("Profile for tests");
+    await deleteProfile(profilePath);
+    await mainHasText("Create a profile to use it in any repository.");
+    assert.equal(await (await visible(picker)).getValue(), "");
+    assert.equal(readFileSync(rootFile, "utf8"), original);
+    assert.equal(readFileSync(legacyPath, "utf8"), original);
+  }, 120_000);
 
   await screen("Branch runs", async () => {
     await openRuns();
@@ -919,8 +987,8 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
           assert.equal((await browser.$$('main input[placeholder="Path to your task file"]')).length,
             filePrompt?.length || 1);
         } else {
-          const alert = await visible('main [role="alert"]');
-          assert.equal(await alert.getText(), "agentSandbox.run.filePrompt must be a list of strings.");
+          await text('main [role="alert"] span', "agentSandbox.run.filePrompt must be a list of strings.");
+          await visible('main [role="alert"] button');
           assert.equal(await (await visible('//main//button[not(@role) and normalize-space(.)="Continue"]')).isEnabled(), false);
         }
       }

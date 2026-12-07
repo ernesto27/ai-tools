@@ -6,19 +6,20 @@ interface Skill {
 }
 
 interface SkillState {
-  path: string;
+  path: string | null;
   names: string[];
   loading: boolean;
   error: string | null;
 }
 
-export function useSkills(repoPath: string) {
+export function useSkills(repoPath: string | null) {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<SkillState>({
     path: repoPath, names: [], loading: true, error: null,
   });
 
   useEffect(() => {
+    if (repoPath === null) return;
     let active = true;
     setState({ path: repoPath, names: [], loading: true, error: null });
     invoke<Skill[]>("list_skills", { path: repoPath })
@@ -38,6 +39,8 @@ export function useSkills(repoPath: string) {
       });
     return () => { active = false; };
   }, [repoPath, revision]);
+
+  if (repoPath === null) return { names: [], loading: false, error: null, retry: () => {} };
 
   const current = state.path === repoPath
     ? state

@@ -16,7 +16,7 @@ pub struct RunProcesses {
 }
 
 /// Claims a run ID before work that must not repeat for a resent request,
-/// such as saving a profile, and releases it when dropped.
+/// such as preparing a configuration, and releases it when dropped.
 pub struct RunReservation<'a> {
     processes: &'a RunProcesses,
     run_id: String,

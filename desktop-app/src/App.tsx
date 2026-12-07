@@ -146,7 +146,8 @@ function MainApp({ theme, toggleTheme, updater }: {
 
   const navigate = (next: Route) => {
     if (next.screen === "settings" && route.screen !== "settings") settingsReturnRoute.current = route;
-    if (route.screen !== "addRepo" && route.screen !== "config" && route.screen !== "settings") lastBranchRoute.current = route;
+    if (route.screen !== "addRepo" && route.screen !== "config"
+      && route.screen !== "globalConfig" && route.screen !== "settings") lastBranchRoute.current = route;
     setRoute(next.screen === "newRun" && next.draftId === undefined
       ? { ...next, draftId: ++nextRunDraftId.current }
       : next);
@@ -281,11 +282,13 @@ function Screen({
     );
   }
   if (route.screen === "addRepo") return <AddRepo onDone={repoAdded} />;
+  if (route.screen === "globalConfig") return <Config key="global" scope="global" />;
   if (route.screen === "config" || route.screen === "schedules") {
     const repo = repos.find((saved) => saved.path === route.repoPath);
     if (!repo) return <p>{t("repositoryFolderNotFound")}</p>;
-    const RepositoryScreen = route.screen === "config" ? Config : Schedules;
-    return <RepositoryScreen key={repo.path} repo={repo.name} repoPath={repo.path} />;
+    return route.screen === "config"
+      ? <Config key={repo.path} scope="repository" repo={repo.name} repoPath={repo.path} />
+      : <Schedules key={repo.path} repo={repo.name} repoPath={repo.path} />;
   }
 
   switch (route.screen) {

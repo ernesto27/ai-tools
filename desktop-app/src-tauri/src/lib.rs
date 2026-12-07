@@ -8,6 +8,7 @@ mod factory_process;
 mod factory_profiles;
 mod factory_run;
 mod git;
+mod pi_models;
 mod stage_log;
 mod trello_credentials;
 
@@ -21,6 +22,7 @@ use factory_launch_config::{LaunchConfiguration, LaunchMode};
 use factory_process::{RunOutcome, RunProcesses};
 use factory_profiles::{ProfileStore, ProfileSummary};
 use factory_run::{FactoryRun, FactoryRunMode, FactoryTaskSource, ScheduledConfig, ScheduledTask};
+use pi_models::PiModels;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -763,6 +765,13 @@ async fn list_docker_images() -> Result<Vec<Image>, String> {
         .map_err(|err| format!("Could not complete Docker image lookup: {err}"))?
 }
 
+#[tauri::command]
+async fn list_pi_models(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<PiModels>().list())
+        .await
+        .map_err(|err| format!("Could not complete Pi model lookup: {err}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -771,6 +780,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(RunProcesses::default())
         .manage(AuditProcesses::default())
+        .manage(PiModels::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -820,6 +830,7 @@ pub fn run() {
             software_factory_install_bin,
             agent_sandbox_install_bin,
             list_docker_images,
+            list_pi_models,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,6 +1,6 @@
 # Configuration
 
-Use a repository's **Config** screen to create or update its `software-factory.json`. The JSON preview shows the configuration you are preparing to save.
+Open **Config** in the main sidebar to create and manage named Software Factory profiles. Every repository can use these profiles. To edit a repository's `software-factory.json`, open **Config** under that repository. The JSON preview shows the settings you are preparing to save.
 
 ## Agent defaults and stages
 

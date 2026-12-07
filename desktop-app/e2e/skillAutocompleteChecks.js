@@ -10,7 +10,7 @@ export async function runSkillAutocompleteChecks(browser, fixture, artifacts) {
   const agents = join(fixture.repo, ".agents");
   const claude = join(fixture.repo, ".claude");
   const input = () => browser.$("#codeReview-skill");
-  const nav = (label) => `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${label}"]`;
+  const nav = (label) => `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${label}" and not(@data-testid="nav-global-config")]`;
   const save = () => browser.$('//main//header//button[normalize-space(.)="Save"]');
   async function reload(expectError = false) {
     await (await browser.$(nav("New run"))).click();

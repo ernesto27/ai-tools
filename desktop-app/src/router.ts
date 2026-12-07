@@ -13,6 +13,7 @@ export type FactoryRunMode = typeof RUN_MODE.RUN | typeof RUN_MODE.CONTINUE;
 export type Route =
   | { screen: "home" }
   | { screen: "settings" }
+  | { screen: "globalConfig" }
   | { screen: "branch"; repo: string; branch: string }
   | { screen: "run"; repo: string; branch: string; runId: string }
   | { screen: "config"; repoPath: string }

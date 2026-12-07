@@ -18,7 +18,7 @@ export async function runSidebarSearchChecks(browser, fixture, artifacts, comman
   const search = () => browser.$("#sidebar-search");
   const repoSelector = (name) => `//nav[@id="main-sidebar"]//button[@aria-haspopup="menu"][.//span[@title="${name}"]]`;
   const branchSelector = (name) => `#main-sidebar button[title="${name}"]`;
-  const nav = (label) => `//nav[@id="main-sidebar"]//button[normalize-space(.)="${label}"]`;
+  const nav = (label) => `//nav[@id="main-sidebar"]//button[normalize-space(.)="${label}" and not(@data-testid="nav-global-config")]`;
 
   async function ready() {
     await (await search()).waitForDisplayed({ timeout: 15_000 });

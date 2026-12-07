@@ -13,7 +13,7 @@ A missing `software-factory.json` can be created in the repository's **Config** 
 
 ## Configure the workflow
 
-Open the repository menu and choose **Config**. Select your agent, model, and workflow settings, then save. See [Configuration](./configuration) for stage options and task sources.
+Open **Config** in the main sidebar to create a profile you can use across repositories. To save settings inside one repository, open **Config** under that repository and save its `software-factory.json`. See [Configuration](./configuration) for stage options and task sources.
 
 ## Start a task
 

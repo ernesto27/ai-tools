@@ -2,7 +2,7 @@ import { AppMessageError, toUiMessage, type UiMessage } from "../messages";
 import type { BranchWorktree } from "../worktrees";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { FactoryConfig } from "../config";
+import type { LaunchConfiguration } from "../factoryProfiles";
 import type { RunEntry } from "./useBranchRuns";
 import type { FactoryRunMode } from "../router";
 import { notifyRunCompletion } from "../notifications";
@@ -22,9 +22,7 @@ export interface StartDesktopRun {
   repo: string;
   repoPath: string;
   branch: string;
-  config: FactoryConfig;
-  createConfig: boolean;
-  profileId: string | null;
+  configuration: LaunchConfiguration;
   jiraUrl: string | null;
   trelloUrl: string | null;
   imagePaths: string[];
@@ -35,9 +33,8 @@ export interface ResumeDesktopRun {
   repo: string;
   repoPath: string;
   branch: string;
-  config: FactoryConfig;
+  configuration: LaunchConfiguration;
   run: RunEntry;
-  profileId: string | null;
 }
 
 export function useDesktopRuns(
@@ -148,7 +145,7 @@ export function useDesktopRuns(
     }
   }
 
-  // Native profile save or in-use failures happen before the CLI starts, so
+  // Native configuration preparation failures happen before the CLI starts, so
   // a new run must not keep any run directory seen meanwhile.
   function profileLaunchFailed(id: string, error: unknown, patch: Partial<DesktopRun> = {}): boolean {
     if (typeof error !== "object" || error === null || !("profileError" in error)) return false;
@@ -183,11 +180,6 @@ export function useDesktopRuns(
     void (async () => {
       let dispatched = false;
       try {
-        if (input.profileId === null) {
-          await invoke(input.createConfig ? "create_factory_config" : "update_factory_config", {
-            path: input.repoPath, config: input.config,
-          });
-        }
         const previous = await invoke<RunEntry[]>("list_branch_runs", {
           path: input.repoPath, branch: input.branch,
         });
@@ -202,9 +194,10 @@ export function useDesktopRuns(
             jiraUrl: input.jiraUrl,
             trelloUrl: input.trelloUrl,
             mode: input.mode,
+            branch: input.branch,
             imagePaths: input.imagePaths,
             noVerification: input.noVerification,
-            profile: input.profileId === null ? null : { id: input.profileId, config: input.config },
+            configuration: input.configuration,
           },
         );
         const outcome = await completion;
@@ -233,18 +226,13 @@ export function useDesktopRuns(
     void (async () => {
       let dispatched = false;
       try {
-        if (input.profileId === null) {
-          await invoke("update_factory_config", {
-            path: input.repoPath, config: input.config,
-          });
-        }
         if (!lifecycle.current.active || lifecycle.current.leaving) return;
         update(id, { state: RUN_STATE.RUNNING });
         dispatched = true;
         const outcome = await invoke<RunOutcome>("resume_factory_run", {
           path: input.repoPath, branch: input.branch, runId: input.run.name,
           executionId: id,
-          profile: input.profileId === null ? null : { id: input.profileId, config: input.config },
+          configuration: input.configuration,
         });
         update(id, { state: outcome, stopError: null });
       } catch (error) {

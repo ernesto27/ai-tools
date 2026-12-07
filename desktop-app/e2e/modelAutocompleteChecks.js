@@ -6,7 +6,7 @@ import { join } from "node:path";
 export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
   const configPath = join(fixture.repo, "software-factory.json");
   const original = readFileSync(configPath, "utf8");
-  const nav = (label) => `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${label}"]`;
+  const nav = (label) => `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${label}" and not(@data-testid="nav-global-config")]`;
   const sharedAgent = '(//main//label[normalize-space(text())="Agent"]/select)[1]';
   const model = () => browser.$("#default-model");
   const stage = () => browser.$("#implementation-model");

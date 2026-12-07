@@ -14,7 +14,7 @@ export async function runLanguageChecks(browser, fixture, artifacts) {
       await (await visible(selector)).getProperty("innerText") === expected,
     { timeout: 15_000, timeoutMsg: `Expected ${selector}: ${expected}` });
   };
-  const nav = (label) => `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${label}"]`;
+  const nav = (label) => `//nav[@data-testid="main-nav"]//button[normalize-space(.)="${label}" and not(@data-testid="nav-global-config")]`;
   const click = async (selector) => {
     const element = await visible(selector);
     await element.waitForClickable({ timeout: 15_000 });
@@ -61,6 +61,14 @@ export async function runLanguageChecks(browser, fixture, artifacts) {
     await click('[data-testid="nav-settings"]');
     assert.equal(await (await visible("#language")).getValue(), "es-AR");
 
+    await click('[data-testid="nav-global-config"]');
+    await expectText("main h1", "Config");
+    await visible("#factory-profile-select");
+    assert.equal(await browser.execute(() =>
+      document.querySelector('#factory-profile-select option[value=""]')?.textContent), "Elegí un perfil");
+    await expectText('main [role="status"]', "Creá un perfil para usarlo en cualquier repositorio.");
+    await browser.saveScreenshot(join(artifacts, "global-config-es-AR.png"));
+
     await click(nav("Agregar repositorio"));
     await expectText("main h1", "Agregar repositorio");
     await openRepo();
@@ -90,6 +98,7 @@ export async function runLanguageChecks(browser, fixture, artifacts) {
       await expectText("main h1", "Nueva ejecución");
       await expectText('main [role="tablist"][aria-label="Modo"] [role="tab"][aria-selected="true"]', expectedMode);
       await expectText("#config-preview-h", "Vista previa de software-factory.json");
+      assert.equal(await (await visible("#factory-profile-select")).getValue(), "/");
       if (expectedMode !== "Reanudar") {
         await click('//main//button[@role="tab" and normalize-space(.)="URL de Trello"]');
         await expectText("#task-input-required", "Ingresá una URL para el origen de tarea seleccionado.");

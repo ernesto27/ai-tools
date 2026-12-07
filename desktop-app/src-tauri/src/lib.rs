@@ -3,6 +3,7 @@ mod agent_sandbox_run;
 mod desktop_updates;
 mod docker;
 mod factory_config;
+mod factory_launch_config;
 mod factory_process;
 mod factory_profiles;
 mod factory_run;
@@ -16,8 +17,9 @@ use agent_sandbox_run::{
 use desktop_updates::{DesktopUpdates, check_desktop_update, install_desktop_update};
 use docker::{Docker, Image};
 use factory_config::FactoryConfigFile;
+use factory_launch_config::{LaunchConfiguration, LaunchMode};
 use factory_process::{RunOutcome, RunProcesses};
-use factory_profiles::{ProfileLaunch, ProfileStore, ProfileSummary};
+use factory_profiles::{ProfileStore, ProfileSummary};
 use factory_run::{FactoryRun, FactoryRunMode, FactoryTaskSource, ScheduledConfig, ScheduledTask};
 use std::collections::HashMap;
 use std::fs;
@@ -222,24 +224,31 @@ fn repo_profiles(app: &tauri::AppHandle, path: &str) -> Result<ProfileStore, Str
     Ok(ProfileStore::new(&app_data, path))
 }
 
-#[derive(serde::Deserialize)]
-struct FactoryLaunchProfile {
-    id: String,
-    config: serde_json::Value,
-}
-
-fn prepare_factory_profile(
+fn prepare_factory_configuration(
     app: &tauri::AppHandle,
     path: &str,
-    profile: Option<FactoryLaunchProfile>,
-) -> Result<Option<ProfileLaunch>, String> {
-    profile
-        .map(|profile| repo_profiles(app, path)?.prepare_launch(&profile.id, &profile.config))
-        .transpose()
+    branch: &str,
+    mode: LaunchMode,
+    configuration: LaunchConfiguration,
+) -> Result<Option<tempfile::NamedTempFile>, String> {
+    let repos = read_repos(&repos_file(app)?)?;
+    if !Path::new(path).is_absolute() || !repos.iter().any(|repo| repo.path == path) {
+        return Err("Repository is not registered.".into());
+    }
+    match configuration {
+        LaunchConfiguration::Repository { config } => {
+            FactoryConfigFile::new(path).update(&config)?;
+            Ok(None)
+        }
+        LaunchConfiguration::Global { id, inputs } => {
+            let config = global_profiles(app)?.load(&id)?;
+            factory_launch_config::snapshot(config, inputs, branch, mode).map(Some)
+        }
+    }
 }
 
-/// Profile failures happen before the CLI starts, so they are reported apart
-/// from run failures and the desktop never adopts another run's log directory.
+/// Configuration preparation failures happen before the CLI starts. Report them
+/// separately so the desktop does not adopt another run's log directory.
 #[derive(Debug, serde::Serialize)]
 #[serde(untagged)]
 enum FactoryLaunchError {
@@ -251,17 +260,17 @@ enum FactoryLaunchError {
 }
 
 /// A resent IPC request reuses its run ID; it must report the run as already
-/// tracked before the profile is saved or found in use by the original request.
+/// tracked before preparing another launch configuration.
 fn launch_with_profile(
     processes: &RunProcesses,
     run_id: &str,
-    prepare: impl FnOnce() -> Result<Option<ProfileLaunch>, String>,
+    prepare: impl FnOnce() -> Result<Option<tempfile::NamedTempFile>, String>,
     launch: impl FnOnce(Option<&Path>) -> Result<RunOutcome, String>,
 ) -> Result<RunOutcome, FactoryLaunchError> {
     let _reservation = processes.reserve(run_id).map_err(FactoryLaunchError::Run)?;
-    let profile =
+    let snapshot =
         prepare().map_err(|profile_error| FactoryLaunchError::Profile { profile_error })?;
-    launch(profile.as_ref().map(ProfileLaunch::path)).map_err(FactoryLaunchError::Run)
+    launch(snapshot.as_ref().map(tempfile::NamedTempFile::path)).map_err(FactoryLaunchError::Run)
 }
 
 #[tauri::command]
@@ -274,48 +283,62 @@ async fn list_factory_profiles(
         .map_err(|error| error.to_string())?
 }
 
+fn global_profiles(app: &tauri::AppHandle) -> Result<ProfileStore, String> {
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
+    Ok(ProfileStore::global(&directory))
+}
+
 #[tauri::command]
-async fn load_factory_profile(
+async fn list_global_factory_profiles(
     app: tauri::AppHandle,
-    path: String,
+) -> Result<Vec<ProfileSummary>, String> {
+    tauri::async_runtime::spawn_blocking(move || global_profiles(&app)?.list())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn load_global_factory_profile(
+    app: tauri::AppHandle,
     id: String,
 ) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || repo_profiles(&app, &path)?.load(&id))
+    tauri::async_runtime::spawn_blocking(move || global_profiles(&app)?.load(&id))
         .await
         .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn create_factory_profile(
+async fn create_global_factory_profile(
     app: tauri::AppHandle,
-    path: String,
     name: String,
+    config: serde_json::Value,
 ) -> Result<ProfileSummary, String> {
-    tauri::async_runtime::spawn_blocking(move || repo_profiles(&app, &path)?.create(&name))
+    tauri::async_runtime::spawn_blocking(move || global_profiles(&app)?.create(&name, &config))
         .await
         .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn update_factory_profile(
+async fn update_global_factory_profile(
     app: tauri::AppHandle,
-    path: String,
     id: String,
     config: serde_json::Value,
 ) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || repo_profiles(&app, &path)?.update(&id, &config))
+    tauri::async_runtime::spawn_blocking(move || global_profiles(&app)?.update(&id, &config))
         .await
         .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn rename_factory_profile(
+async fn rename_global_factory_profile(
     app: tauri::AppHandle,
-    path: String,
     id: String,
     name: String,
 ) -> Result<ProfileSummary, String> {
-    tauri::async_runtime::spawn_blocking(move || repo_profiles(&app, &path)?.rename(&id, &name))
+    tauri::async_runtime::spawn_blocking(move || global_profiles(&app)?.rename(&id, &name))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -358,13 +381,12 @@ fn profile_schedule_references(home: &Path, profile: &Path) -> Option<Vec<String
 }
 
 #[tauri::command]
-async fn delete_factory_profile(
+async fn delete_global_factory_profile(
     app: tauri::AppHandle,
-    path: String,
     id: String,
 ) -> Result<(), DeleteFactoryProfileError> {
     tauri::async_runtime::spawn_blocking(move || {
-        let store = repo_profiles(&app, &path)?;
+        let store = global_profiles(&app)?;
         store.delete(&id, |profile| {
             let references = app
                 .path()
@@ -428,17 +450,22 @@ async fn start_tracked_factory_run(
     trello_url: Option<String>,
     mode: FactoryRunMode,
     image_paths: Option<Vec<String>>,
-    profile: Option<FactoryLaunchProfile>,
+    configuration: LaunchConfiguration,
+    branch: String,
     no_verification: Option<bool>,
 ) -> Result<RunOutcome, FactoryLaunchError> {
     tauri::async_runtime::spawn_blocking(move || {
         let processes = app.state::<RunProcesses>();
         let workflow = FactoryRun::new(path.clone());
 
+        let launch_mode = match &mode {
+            FactoryRunMode::Run => LaunchMode::Run,
+            FactoryRunMode::Continue => LaunchMode::Continue,
+        };
         launch_with_profile(
             &processes,
             &run_id.clone(),
-            || prepare_factory_profile(&app, &path, profile),
+            || prepare_factory_configuration(&app, &path, &branch, launch_mode, configuration),
             |config_path| {
                 let jira = jira_url
                     .as_deref()
@@ -548,7 +575,7 @@ async fn resume_factory_run(
     branch: String,
     run_id: String,
     execution_id: String,
-    profile: Option<FactoryLaunchProfile>,
+    configuration: LaunchConfiguration,
 ) -> Result<RunOutcome, FactoryLaunchError> {
     let home = app.path().home_dir().map_err(|error| {
         FactoryLaunchError::Run(format!("Could not resolve home directory: {error}"))
@@ -566,7 +593,15 @@ async fn resume_factory_run(
         launch_with_profile(
             &processes,
             &execution_id.clone(),
-            || prepare_factory_profile(&app, &path, profile),
+            || {
+                prepare_factory_configuration(
+                    &app,
+                    &path,
+                    &branch,
+                    LaunchMode::Resume,
+                    configuration,
+                )
+            },
             |config_path| workflow.resume(&processes, execution_id, &directory, config_path),
         )
     })
@@ -761,11 +796,12 @@ pub fn run() {
             get_trello_credentials_status,
             save_trello_credentials,
             list_factory_profiles,
-            load_factory_profile,
-            create_factory_profile,
-            update_factory_profile,
-            rename_factory_profile,
-            delete_factory_profile,
+            list_global_factory_profiles,
+            load_global_factory_profile,
+            create_global_factory_profile,
+            update_global_factory_profile,
+            rename_global_factory_profile,
+            delete_global_factory_profile,
             start_tracked_factory_run,
             supports_factory_stop,
             resume_factory_run,
@@ -917,45 +953,51 @@ mod launch_tests {
     use std::cell::Cell;
 
     #[test]
-    fn profile_failures_are_reported_before_the_cli_is_started() {
+    fn configuration_preparation_failure_does_not_start_the_cli() {
         let root = tempfile::tempdir().unwrap();
-        let repo = root.path().join("repo");
-        fs::create_dir(&repo).unwrap();
-        FactoryConfigFile::new(&repo)
-            .create(&json!({"agentSandbox": {"agent": "codex"}}))
-            .unwrap();
-        let store = ProfileStore::new(root.path(), repo.to_str().unwrap());
-        store.create("Quick review").unwrap();
-        let edited = json!({"agentSandbox": {"agent": "claude"}});
-        let running = store.prepare_launch("Quick review", &edited).unwrap();
-        let started = Cell::new(false);
-
+        let store = ProfileStore::global(root.path());
         let processes = RunProcesses::default();
-        let error = launch_with_profile(
-            &processes,
-            "desktop:second",
-            || store.prepare_launch("Quick review", &edited).map(Some),
-            |_| {
-                started.set(true);
-                Ok(RunOutcome::Succeeded)
-            },
-        )
-        .unwrap_err();
-        assert!(!started.get());
-        assert_eq!(
-            serde_json::to_value(error).unwrap(),
-            json!({"profileError": "This profile is in use by a running workflow."})
-        );
+        for id in ["Missing", "../legacy"] {
+            let error = launch_with_profile(
+                &processes,
+                "desktop:missing-profile",
+                || {
+                    store.load(id).and_then(|config| {
+                        factory_launch_config::snapshot(config, None, "main", LaunchMode::Resume)
+                            .map(Some)
+                    })
+                },
+                |_| panic!("configuration preparation must succeed before launch"),
+            )
+            .unwrap_err();
+            assert_eq!(
+                serde_json::to_value(error).unwrap(),
+                json!({"profileError": "Factory profile does not exist."})
+            );
+        }
+    }
 
-        let profile_path = running.path().to_path_buf();
-        drop(running);
+    #[test]
+    fn snapshot_survives_launch_and_is_removed_after_runner_failure() {
+        let root = tempfile::tempdir().unwrap();
+        let store = ProfileStore::global(root.path());
+        let saved = json!({"agentSandbox": {"agent": "codex"}});
+        store.create("Shared", &saved).unwrap();
+        let snapshot = factory_launch_config::snapshot(
+            store.load("Shared").unwrap(),
+            None,
+            "main",
+            LaunchMode::Resume,
+        )
+        .unwrap();
+        let path = snapshot.path().to_owned();
         let error = launch_with_profile(
-            &processes,
-            "desktop:third",
-            || store.prepare_launch("Quick review", &edited).map(Some),
+            &RunProcesses::default(),
+            "desktop:failed",
+            || Ok(Some(snapshot)),
             |config| {
-                assert_eq!(config, Some(profile_path.as_path()));
-                assert!(store.update("Quick review", &edited).is_err());
+                assert_eq!(config, Some(path.as_path()));
+                assert!(path.is_file());
                 Err("Could not start software-factory.".into())
             },
         )
@@ -964,21 +1006,14 @@ mod launch_tests {
             serde_json::to_value(error).unwrap(),
             json!("Could not start software-factory.")
         );
-        store.update("Quick review", &edited).unwrap();
+        assert!(!path.exists());
+        assert_eq!(store.load("Shared").unwrap(), saved);
     }
 
     #[test]
-    fn repeated_run_ids_are_already_tracked_without_touching_the_profile() {
-        let root = tempfile::tempdir().unwrap();
-        let repo = root.path().join("repo");
-        fs::create_dir(&repo).unwrap();
-        let saved = json!({"agentSandbox": {"agent": "codex"}});
-        FactoryConfigFile::new(&repo).create(&saved).unwrap();
-        let store = ProfileStore::new(root.path(), repo.to_str().unwrap());
-        store.create("Quick review").unwrap();
+    fn repeated_run_ids_are_already_tracked_without_preparing_configuration() {
         let processes = RunProcesses::default();
-        let original = processes.reserve("desktop:original").unwrap();
-        let running = store.prepare_launch("Quick review", &saved).unwrap();
+        let _original = processes.reserve("desktop:original").unwrap();
         let prepared = Cell::new(false);
         let started = Cell::new(false);
 
@@ -987,9 +1022,7 @@ mod launch_tests {
             "desktop:original",
             || {
                 prepared.set(true);
-                store
-                    .prepare_launch("Quick review", &json!({"edited": true}))
-                    .map(Some)
+                Ok(None)
             },
             |_| {
                 started.set(true);
@@ -1003,9 +1036,6 @@ mod launch_tests {
             serde_json::to_value(error).unwrap(),
             json!("This run is already tracked.")
         );
-        drop(running);
-        assert_eq!(store.load("Quick review").unwrap(), saved);
-        drop(original);
     }
 
     #[cfg(unix)]

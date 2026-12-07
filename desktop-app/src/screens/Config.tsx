@@ -2,7 +2,7 @@ import { AppMessageError, toUiMessage, messageText, type UiMessage } from "../me
 import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AGENTS, CONFIG_STAGES } from "../data";
-import { Checkbox, Crumb, Field, OutlineButton, PrimaryButton, SectionHeading, Select, Title } from "../components/ui";
+import { Checkbox, Crumb, Field, Input, OutlineButton, PrimaryButton, SectionHeading, Select, Title } from "../components/ui";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { DeleteConfirmationDialog } from "../components/DeleteConfirmationDialog";
@@ -13,9 +13,9 @@ import { ModelAutocomplete } from "../components/ModelAutocomplete";
 import { SkillAutocomplete } from "../components/SkillAutocomplete";
 import { TextAutocomplete } from "../components/TextAutocomplete";
 import { useSkills } from "../hooks/useSkills";
-import { configToForm, formToConfig, mergeConfigEdits } from "../config";
+import { configToForm, formToConfig, invalidReviewerNames, mergeConfigEdits, withReviewers } from "../config";
 import type { FactoryConfig, StageSettings } from "../config";
-import { loadFactoryConfiguration, useFactoryProfiles, type FactoryProfile } from "../factoryProfiles";
+import { loadGlobalConfiguration, loadRepositoryConfiguration, useFactoryProfiles, type FactoryProfile } from "../factoryProfiles";
 
 const FLAGS = [
   { key: "push", hint: "commitPush" },
@@ -29,10 +29,7 @@ const EFFORT_OPTIONS = ["low", "medium", "high", "xhigh"] as const;
 
 const FORM_GRID = "grid grid-cols-1 gap-4 pt-5 pb-8 @min-[400px]:grid-cols-2 @min-[800px]:grid-cols-4";
 
-interface Props {
-  repo: string;
-  repoPath: string;
-}
+type Props = { scope: "global" } | { scope: "repository"; repo: string; repoPath: string };
 
 interface BaseImageSuggestions {
   names: string[];
@@ -43,8 +40,10 @@ type ProfileDialog = { trigger: HTMLButtonElement } & (
   { action: "create" } | { action: "rename" | "delete"; id: string }
 );
 
-export function Config({ repo, repoPath }: Props) {
+export function Config(props: Props) {
   const { t } = useTranslation();
+  const isGlobal = props.scope === "global";
+  const repoPath = props.scope === "repository" ? props.repoPath : null;
   const skills = useSkills(repoPath);
   const [agent, setAgent] = useState("codex");
   const [model, setModel] = useState("");
@@ -76,7 +75,9 @@ export function Config({ repo, repoPath }: Props) {
   const confirmingDiscard = useRef(false);
   const newProfileButton = useRef<HTMLButtonElement>(null);
   const focusNewProfile = useRef(false);
-  const profileList = useFactoryProfiles(repoPath);
+  const profileList = useFactoryProfiles(null, isGlobal);
+  const hasSelection = !isGlobal || profileId !== "";
+  const [reviewerDraft, setReviewerDraft] = useState<string | null>(null);
   const profileLabel = profileList.profiles.find(({ id }) => id === profileId)?.name ?? profileId;
 
   useEffect(() => {
@@ -103,8 +104,12 @@ export function Config({ repo, repoPath }: Props) {
     setSaveMessage(null);
     setLoadedConfig(null);
     setDirty(false);
+    setReviewerDraft(null);
 
-    loadFactoryConfiguration(repoPath, profileId)
+    const configuration = repoPath !== null
+      ? loadRepositoryConfiguration(repoPath)
+      : profileId ? loadGlobalConfiguration(profileId) : Promise.resolve(null);
+    configuration
       .then((config) => {
         if (!active) return;
         const form = configToForm(config);
@@ -159,7 +164,7 @@ export function Config({ repo, repoPath }: Props) {
 
   async function submitProfileName(name: string) {
     if (profileDialog?.action === "rename") {
-      const profile = await invoke<FactoryProfile>("rename_factory_profile", { path: repoPath, id: profileDialog.id, name });
+      const profile = await invoke<FactoryProfile>("rename_global_factory_profile", { id: profileDialog.id, name });
       if (profile.id !== profileId) {
         if (loadError) {
           focusNewProfile.current = true;
@@ -170,7 +175,9 @@ export function Config({ repo, repoPath }: Props) {
         }
       }
     } else {
-      const profile = await invoke<FactoryProfile>("create_factory_profile", { path: repoPath, name });
+      const profile = await invoke<FactoryProfile>("create_global_factory_profile", {
+        name, config: formToConfig(configToForm(null)),
+      });
       focusNewProfile.current = true;
       selectProfile(profile.id);
     }
@@ -179,7 +186,7 @@ export function Config({ repo, repoPath }: Props) {
 
   async function deleteProfile(id: string) {
     try {
-      await invoke("delete_factory_profile", { path: repoPath, id });
+      await invoke("delete_global_factory_profile", { id });
     } catch (error) {
       if (typeof error === "object" && error !== null && "schedules" in error
         && Array.isArray(error.schedules) && error.schedules.every((name) => typeof name === "string")) {
@@ -225,28 +232,33 @@ export function Config({ repo, repoPath }: Props) {
 
   const formConfig = useMemo(() => formToConfig({ agent, model, effort, baseImage, stageSettings, flags, off, saveFindings, documents }),
     [agent, model, effort, baseImage, stageSettings, flags, off, saveFindings, documents]);
-  const config = loadedConfig && initialConfig ? mergeConfigEdits(loadedConfig, initialConfig, formConfig) : formConfig;
+  const mergedConfig = loadedConfig && initialConfig
+    ? mergeConfigEdits(loadedConfig, initialConfig, formConfig) : formConfig;
+  const savedReviewers = loadedConfig?.agentSandbox?.run?.reviewers?.join(", ") ?? "";
+  const badReviewers = reviewerDraft === null ? [] : invalidReviewerNames(reviewerDraft);
+  const config = isGlobal && reviewerDraft !== null ? withReviewers(mergedConfig, reviewerDraft) : mergedConfig;
+  const saveDisabled = !hasSelection || saving || loading || !!loadError || badReviewers.length > 0;
   const json = JSON.stringify(config, null, 2);
 
   async function saveConfig() {
-    if (saving || loading || loadError) return;
+    if (saveDisabled) return;
     setSaving(true);
     setSaveError(null);
     setSaveMessage(null);
 
     try {
-      if (profileId) {
-        await invoke("update_factory_profile", { path: repoPath, id: profileId, config });
+      if (repoPath === null) {
+        await invoke("update_global_factory_profile", { id: profileId, config });
+        setSaveMessage({ key: "factoryProfileSaved" });
       } else {
         await invoke(loadedConfig ? "update_factory_config" : "create_factory_config", { path: repoPath, config });
+        setSaveMessage({ key: "softwareFactoryJsonSavedInPath", values: { path: repoPath } });
       }
       setLoadedConfig(config);
+      setReviewerDraft(null);
       setInitialConfig(formConfig);
       setSaved(true);
       setDirty(false);
-      setSaveMessage(profileId
-        ? { key: "factoryProfileSaved" }
-        : { key: "softwareFactoryJsonSavedInPath", values: { path: repoPath } });
     } catch (error) {
       setSaveError(toUiMessage(error));
     } finally {
@@ -258,43 +270,51 @@ export function Config({ repo, repoPath }: Props) {
     <div className="config-form flex w-full min-w-0 flex-col gap-9">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <Crumb>{repo} · {repoPath}</Crumb>
+          {props.scope === "repository" && <Crumb>{props.repo} · {props.repoPath}</Crumb>}
           <Title>{t("config")}</Title>
         </div>
         <div className="flex items-center gap-4 text-md">
-          <span role="status" className="text-muted">{loading ? t("loading") : loadError ? t("couldNotLoad") : saving ? t("saving") : dirty ? t("unsavedChanges") : saved ? t("saved") : t("notSaved")}</span>
-          <PrimaryButton disabled={saving || loading || !!loadError} onClick={saveConfig}>{saving ? t("saving") : t("save")}</PrimaryButton>
+          {hasSelection && (
+            <span role="status" className="text-muted">{loading ? t("loading") : loadError ? t("couldNotLoad") : saving ? t("saving") : dirty ? t("unsavedChanges") : saved ? t("saved") : t("notSaved")}</span>
+          )}
+          <PrimaryButton disabled={saveDisabled} onClick={saveConfig}>{saving ? t("saving") : t("save")}</PrimaryButton>
         </div>
       </header>
-      <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <FactoryProfileSelect profiles={profileList.profiles} value={profileId} disabled={saving || loading}
-            onChange={(id) => { void replaceDraft(() => selectProfile(id)); }} />
-          <OutlineButton ref={newProfileButton} disabled={saving || loading} onClick={(event) => {
-            const trigger = event.currentTarget;
-            void replaceDraft(() => setProfileDialog({ action: "create", trigger }));
-          }}>+ {t("newFactoryProfile")}</OutlineButton>
-          {profileId && (
-            <>
-              <OutlineButton disabled={saving || loading} onClick={(event) =>
-                setProfileDialog({ action: "rename", id: profileId, trigger: event.currentTarget })
-              }>{t("renameFactoryProfile")}</OutlineButton>
-              <OutlineButton disabled={saving || loading} onClick={(event) =>
-                setProfileDialog({ action: "delete", id: profileId, trigger: event.currentTarget })
-              }>{t("deleteFactoryProfile")}</OutlineButton>
-            </>
+      {isGlobal ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <FactoryProfileSelect profiles={profileList.profiles} value={profileId} disabled={saving || loading}
+              leading={[{ value: "", label: t("chooseFactoryProfile"), disabled: true }]}
+              fallbackLabel={profileId || undefined}
+              onChange={(id) => { void replaceDraft(() => selectProfile(id)); }} />
+            <OutlineButton ref={newProfileButton} disabled={saving || loading} onClick={(event) => {
+              const trigger = event.currentTarget;
+              void replaceDraft(() => setProfileDialog({ action: "create", trigger }));
+            }}>+ {t("newFactoryProfile")}</OutlineButton>
+            {profileId && (
+              <>
+                <OutlineButton disabled={saving || loading} onClick={(event) =>
+                  setProfileDialog({ action: "rename", id: profileId, trigger: event.currentTarget })
+                }>{t("renameFactoryProfile")}</OutlineButton>
+                <OutlineButton disabled={saving || loading} onClick={(event) =>
+                  setProfileDialog({ action: "delete", id: profileId, trigger: event.currentTarget })
+                }>{t("deleteFactoryProfile")}</OutlineButton>
+              </>
+            )}
+          </div>
+          {!profileList.loading && !profileList.error && profileList.profiles.length === 0 && (
+            <p role="status" className="text-sm text-muted">{t("noGlobalFactoryProfiles")}</p>
+          )}
+          {profileList.error && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-bad">
+              <span>{t("couldNotListFactoryProfiles")} {messageText(profileList.error, t)}</span>
+              <OutlineButton onClick={profileList.reload}>{t("retry")}</OutlineButton>
+            </div>
           )}
         </div>
-        <p className="text-sm break-words text-muted">{profileId
-          ? t("editingNamedFactoryProfile", { name: profileLabel })
-          : t("editingRepositoryFactoryConfig")}</p>
-        {profileList.error && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-bad">
-            <span>{t("couldNotListFactoryProfiles")} {messageText(profileList.error, t)}</span>
-            <OutlineButton onClick={profileList.reload}>{t("retry")}</OutlineButton>
-          </div>
-        )}
-      </div>
+      ) : (
+        <p className="text-sm text-muted">{t("editingRepositoryFactoryConfig")}</p>
+      )}
       {profileDialog?.action === "delete" && (
         <DeleteConfirmationDialog name={profileDialog.id} title={t("deleteFactoryProfile")}
           description={t("deleteFactoryProfileDescription", { name: profileDialog.id })}
@@ -326,7 +346,7 @@ export function Config({ repo, repoPath }: Props) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-start gap-8">
+      {hasSelection && <div className="flex flex-wrap items-start gap-8">
         <fieldset disabled={saving || loading || !!loadError} className="@container m-0 flex min-w-0 flex-[1.2_1_520px] flex-col border-0 p-0">
           <SectionHeading>{t("agentDefaults")}</SectionHeading>
           <div className={FORM_GRID}>
@@ -374,6 +394,22 @@ export function Config({ repo, repoPath }: Props) {
               />
             </Field>
           </div>
+
+          {isGlobal && (
+            <div className="flex flex-col gap-2 pb-8">
+              <Field label={t("prReviewersOptional")} hint={t("prReviewersHint")}>
+                <Input className="w-full" placeholder="alice, bob" value={reviewerDraft ?? savedReviewers}
+                  autoCapitalize="none" spellCheck={false}
+                  aria-invalid={badReviewers.length > 0 || undefined}
+                  onChange={(event) => edit(setReviewerDraft)(event.target.value)} />
+              </Field>
+              {badReviewers.length > 0 && (
+                <p role="alert" className="text-sm break-words text-bad">
+                  {t("prReviewersInvalid", { names: badReviewers.join(", ") })}
+                </p>
+              )}
+            </div>
+          )}
 
           <SectionHeading>Git</SectionHeading>
           <div className="flex flex-wrap gap-x-8 gap-y-2 pt-4 pb-8 text-base">
@@ -437,14 +473,20 @@ export function Config({ repo, repoPath }: Props) {
                   </Field>
                   {s.key !== "implementation" && (
                     <Field label={t("customSkill")} htmlFor={`${s.key}-skill`}>
-                      <SkillAutocomplete
-                        key={`${repoPath}-${s.key}`}
-                        id={`${s.key}-skill`}
-                        value={stageSettings[s.key].customSkill}
-                        names={skills.names}
-                        disabled={saving || loading || !!loadError || !!off[s.key] || skills.loading || !!skills.error}
-                        onChange={(value) => editStage(s.key, "customSkill", value)}
-                      />
+                      {isGlobal ? (
+                        <Input id={`${s.key}-skill`} className="w-full" value={stageSettings[s.key].customSkill}
+                          disabled={saving || loading || !!loadError || !!off[s.key]}
+                          onChange={(event) => editStage(s.key, "customSkill", event.target.value)} />
+                      ) : (
+                        <SkillAutocomplete
+                          key={`${repoPath}-${s.key}`}
+                          id={`${s.key}-skill`}
+                          value={stageSettings[s.key].customSkill}
+                          names={skills.names}
+                          disabled={saving || loading || !!loadError || !!off[s.key] || skills.loading || !!skills.error}
+                          onChange={(value) => editStage(s.key, "customSkill", value)}
+                        />
+                      )}
                     </Field>
                   )}
                 </fieldset>
@@ -484,7 +526,7 @@ export function Config({ repo, repoPath }: Props) {
           </h2>
           <pre className="overflow-x-auto rounded-md bg-panel p-4 font-mono text-sm leading-[1.7] whitespace-pre">{loading ? t("loadingConfiguration") : loadError ? t("configurationUnavailable") : json}</pre>
         </aside>
-      </div>
+      </div>}
     </div>
   );
 }

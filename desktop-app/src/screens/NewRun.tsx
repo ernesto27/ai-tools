@@ -2,7 +2,7 @@ import { toUiMessage, messageText, type UiMessage } from "../messages";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { applyTaskInputs, invalidReviewerNames, withResumeBranch, type FactoryConfig } from "../config";
-import { loadFactoryConfiguration, useFactoryProfiles } from "../factoryProfiles";
+import { loadGlobalConfiguration, loadRepositoryConfiguration, useFactoryProfiles } from "../factoryProfiles";
 import { FactoryProfileSelect } from "../components/FactoryProfileSelect";
 import { useBranchRuns } from "../hooks/useBranchRuns";
 import { stageLabel, statusClass, statusLabel } from "../runStatus";
@@ -27,6 +27,8 @@ const MODES = [
   [RUN_MODE.CONTINUE, "continue"],
   [RUN_MODE.RESUME, "resume"],
 ] as const;
+
+const repositoryOption = "/";
 
 const RESUMABLE_STATUSES = new Set(["FAILED", "INTERRUPTED"]);
 
@@ -77,27 +79,61 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     return !entry.error && lastStatus !== undefined && RESUMABLE_STATUSES.has(lastStatus);
   }).reverse();
   const selectedRun = resumableRuns.find((entry) => entry.name === selectedRunName);
-  const [loadedConfig, setLoadedConfig] = useState<FactoryConfig | null>(null);
-  const [loadingConfig, setLoadingConfig] = useState(true);
+  const [loaded, setLoaded] = useState<{ selection: string; config: FactoryConfig | null } | null>(null);
+  const [loadingConfig, setLoadingConfig] = useState(false);
   const [configError, setConfigError] = useState<UiMessage | null>(null);
   const [saveError, setSaveError] = useState<UiMessage | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [profileId, setProfileId] = useState("");
-  const profileList = useFactoryProfiles(repoPath);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [repository, setRepository] = useState<
+    | { state: "loading" | "missing" }
+    | { state: "ready"; config: FactoryConfig }
+    | { state: "error"; error: UiMessage }
+  >({ state: "loading" });
+  const [repoAttempt, setRepoAttempt] = useState(0);
+  const profileList = useFactoryProfiles();
+  const hasRepositoryOption = repository.state === "ready" || repository.state === "error";
+  const selected = choice ?? (hasRepositoryOption ? repositoryOption : "");
+  const profileId = selected === repositoryOption ? "" : selected;
+  const repoLoading = !profileId && repository.state === "loading";
+  const repoError = repository.state === "error" ? repository.error : null;
+  const selectedRepositoryConfig = selected === repositoryOption && repository.state === "ready"
+    ? repository.config : null;
+  const loadedConfig = loaded?.selection === selected ? loaded.config : null;
+  const configurationError = selected === repositoryOption ? repoError : configError;
+  const waitingForConfiguration = repoLoading || loadingConfig
+    || (!!selected && loaded?.selection !== selected && !configurationError);
+  const configurationReady = !waitingForConfiguration && !configurationError && loadedConfig !== null;
+
+  useEffect(() => {
+    let active = true;
+    loadRepositoryConfiguration(repoPath)
+      .then((config) => {
+        if (!active) return;
+        setRepository(config === null ? { state: "missing" } : { state: "ready", config });
+        if (config === null) setChoice((current) => current === repositoryOption ? null : current);
+      })
+      .catch((error) => {
+        if (active) setRepository({ state: "error", error: toUiMessage(error) });
+      });
+    return () => { active = false; };
+  }, [repoPath, repoAttempt]);
 
   useEffect(() => {
     let active = true;
 
     setLoadingConfig(true);
     setConfigError(null);
-    setLoadedConfig(null);
+    setLoaded(null);
     setSaveError(null);
 
-    loadFactoryConfiguration(repoPath, profileId)
+    const configuration = profileId
+      ? loadGlobalConfiguration(profileId) : Promise.resolve(selectedRepositoryConfig);
+    configuration
       .then((config) => {
         if (!active) return;
 
-        setLoadedConfig(config);
+        setLoaded({ selection: selected, config });
         const defaults = loadSavedInputs ? config : null;
         setRunBranch(defaults?.agentSandbox?.branch ?? "");
         setReviewerEdit(null);
@@ -121,7 +157,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     return () => {
       active = false;
     };
-  }, [repoPath, profileId, loadAttempt, loadSavedInputs]);
+  }, [profileId, selected, selectedRepositoryConfig, loadAttempt, loadSavedInputs]);
 
   const [trelloStatus, setTrelloStatus] = useState<TrelloStatus>("loading");
   const choosingTrello = mode !== RUN_MODE.RESUME && source === "trello";
@@ -150,10 +186,8 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
   const targetBranch = mode === RUN_MODE.RUN ? runBranch.trim() : branch;
   const missingRunBranch = mode === RUN_MODE.RUN && !targetBranch;
   const savedReviewers = loadedConfig?.agentSandbox?.run?.reviewers?.join(", ") ?? "";
-  const reviewers = reviewerEdit ?? (loadSavedInputs ? savedReviewers : "");
-  const preserveProfileInputs = profileId !== "";
-  const effectiveReviewers = reviewerEdit ?? (preserveProfileInputs ? savedReviewers : reviewers);
-  const invalidReviewers = mode === RUN_MODE.RUN ? invalidReviewerNames(effectiveReviewers) : [];
+  const reviewers = profileId ? savedReviewers : reviewerEdit ?? (loadSavedInputs ? savedReviewers : "");
+  const invalidReviewers = mode === RUN_MODE.RUN ? invalidReviewerNames(reviewers) : [];
   const hasInvalidReviewers = invalidReviewers.length > 0;
   const pullRequestsDisabled = (loadedConfig?.agentSandbox?.run?.pr ?? loadedConfig?.agentSandbox?.pr) === false;
   const jiraUrl = source === "jira" ? taskValues.jira.trim() : "";
@@ -167,29 +201,28 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
   };
   const inputConfig = applyTaskInputs(loadedConfig, {
     ...activeTask,
-    folder: preserveProfileInputs && source !== "folder" ? undefined : activeTask.folder,
-    jira: preserveProfileInputs && source !== "jira" ? undefined : activeTask.jira,
-    trello: preserveProfileInputs && source !== "trello" ? undefined : activeTask.trello,
     ...(mode === RUN_MODE.RUN ? {
       branch: targetBranch,
-      reviewers: preserveProfileInputs ? reviewerEdit ?? undefined : reviewers,
+      reviewers: profileId ? undefined : reviewers,
     } : {}),
   });
+  const taskConfig = mode === RUN_MODE.CONTINUE ? withResumeBranch(inputConfig, branch) : inputConfig;
+  const resumeConfig = withResumeBranch(loadedConfig, branch);
+  const globalInputs = {
+    task: activeTask.task,
+    file: activeTask.file,
+    taskFolder: activeTask.folder,
+    jiraUrl,
+    trelloUrl,
+  };
   const missingRemoteUrl = mode !== RUN_MODE.RESUME
     && ((source === "jira" && !jiraUrl) || (choosingTrello && !trelloUrl));
-  const missingTaskInput = mode === RUN_MODE.RUN && !loadingConfig && !configError
+  const missingTaskInput = mode === RUN_MODE.RUN && configurationReady
     && !activeTask.task.trim() && !activeTask.file.length && !activeTask.folder.trim()
     && !jiraUrl && !trelloUrl;
   const trelloBlocked = choosingTrello && trelloStatus !== "ready";
-  const startDisabled = loadingConfig || !!configError || missingRunBranch
+  const startDisabled = !configurationReady || missingRunBranch
     || hasInvalidReviewers || missingRemoteUrl || missingTaskInput || trelloBlocked;
-
-  const launchConfig = preserveProfileInputs ? { ...inputConfig, desktopTaskSource: source } : inputConfig;
-  const taskConfig = mode === RUN_MODE.CONTINUE
-    ? withResumeBranch(launchConfig, branch)
-    : launchConfig;
-
-  const resumeConfig = withResumeBranch(loadedConfig, branch);
 
   function startRun() {
     if (mode === RUN_MODE.RESUME || startDisabled) return;
@@ -198,9 +231,10 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     try {
       const id = desktopRuns.start({
         mode,
-        repo, repoPath, branch: targetBranch, config: taskConfig,
-        createConfig: loadedConfig === null && !profileId,
-        profileId: profileId || null,
+        repo, repoPath, branch: targetBranch,
+        configuration: profileId
+          ? { source: "global", id: profileId, inputs: globalInputs }
+          : { source: "repository", config: taskConfig },
         jiraUrl: jiraUrl || null,
         trelloUrl: trelloUrl || null,
         imagePaths: imageFiles.map((file) => file.path).filter((path) => path.trim()),
@@ -212,15 +246,18 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     }
   }
 
+  const resumeDisabled = !configurationReady || !selectedRun || branchRuns.loading || !!branchRuns.error;
+
   function resumeRun() {
-    if (!selectedRun || !loadedConfig || loadingConfig || configError
-      || branchRuns.loading || branchRuns.error) return;
+    if (resumeDisabled || !selectedRun) return;
     setSaveError(null);
 
     try {
       const id = desktopRuns.resume({
-        repo, repoPath, branch, config: resumeConfig, run: selectedRun,
-        profileId: profileId || null,
+        repo, repoPath, branch, run: selectedRun,
+        configuration: profileId
+          ? { source: "global", id: profileId, inputs: null }
+          : { source: "repository", config: resumeConfig },
       });
       navigate({ screen: "run", repo, branch, runId: id });
     } catch (error) {
@@ -228,7 +265,6 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     }
   }
 
-  const resumeDisabled = !loadedConfig || !selectedRun || branchRuns.loading || !!branchRuns.error;
   const cta = mode === RUN_MODE.RUN ? "startRun" : mode === RUN_MODE.CONTINUE ? "continue" : "resume";
 
   return (
@@ -247,52 +283,66 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
           </fieldset>
           <p className="-mt-3 text-base text-muted">{t(MODE_DESC[mode])}</p>
 
-          {(profileId || profileList.profiles.length > 0 || profileList.error) && (
-            <div className="flex min-w-0 flex-col gap-2">
-              {(profileId || profileList.profiles.length > 0) && (
-                <FactoryProfileSelect profiles={profileList.profiles} value={profileId} disabled={loadingConfig}
-                  onChange={(id) => {
-                    if (id === profileId) return;
-                    setLoadingConfig(true);
-                    if (mode === RUN_MODE.RUN) setLoadSavedInputs(false);
-                    setSource("task");
-                    setImageFiles(createTaskFiles([]));
-                    setProfileId(id);
-                  }} />
-              )}
-              {profileId && <p className="text-sm text-muted">{t("factoryProfileSavesOnLaunch")}</p>}
-              {profileList.error && (
-                <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-bad">
-                  <span>{t("couldNotListFactoryProfiles")} {messageText(profileList.error, t)}</span>
-                  <OutlineButton onClick={profileList.reload}>{t("retry")}</OutlineButton>
-                </div>
-              )}
-            </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <FactoryProfileSelect profiles={profileList.profiles} value={selected}
+              leading={[
+                { value: "", label: t("chooseFactoryConfiguration"), disabled: true },
+                ...(hasRepositoryOption ? [{ value: repositoryOption, label: t("repositoryDefaultProfile") }] : []),
+              ]}
+              fallbackLabel={profileId || undefined}
+              onChange={(value) => {
+                if (value === selected) return;
+                setLoadingConfig(true);
+                setConfigError(null);
+                if (mode === RUN_MODE.RUN) setLoadSavedInputs(false);
+                setSource("task");
+                setImageFiles(createTaskFiles([]));
+                setChoice(value);
+              }} />
+            {!profileList.loading && !profileList.error && repository.state === "missing" && !selected && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="status" className="text-sm text-muted">{t("chooseGlobalFactoryProfileToLaunch")}</p>
+                {profileList.profiles.length === 0 && (
+                  <OutlineButton onClick={() => navigate({ screen: "globalConfig" })}>{t("openGlobalFactoryConfig")}</OutlineButton>
+                )}
+              </div>
+            )}
+            {profileList.error && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-bad">
+                <span>{t("couldNotListFactoryProfiles")} {messageText(profileList.error, t)}</span>
+                <OutlineButton onClick={profileList.reload}>{t("retry")}</OutlineButton>
+              </div>
+            )}
+          </div>
+
+          {waitingForConfiguration && (
+            <p role="status" className="text-sm text-muted">{t("loadingConfiguration")}</p>
           )}
 
-          {(loadingConfig || (!configError && !loadedConfig)) && (
-            <p role="status" className="text-sm text-muted">
-              {loadingConfig
-                ? t("loadingConfiguration")
-                : mode === RUN_MODE.RESUME
-                  ? t("noConfigurationFoundConfigureThisRepositoryBeforeResumingARun")
-                  : t("noConfigurationYetSavingWillCreateSoftwareFactoryJson")}
-            </p>
+          {repoError && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-bad">
+              <span>{messageText(repoError, t)}</span>
+              <OutlineButton onClick={() => {
+                setRepository({ state: "loading" });
+                setRepoAttempt((value) => value + 1);
+              }}>{t("retry")}</OutlineButton>
+            </div>
           )}
 
           {configError && (
             <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-bad">
               <span>{messageText(configError, t)}</span>
-              {profileId && <OutlineButton disabled={loadingConfig} onClick={() => {
+              <OutlineButton onClick={() => {
+                setConfigError(null);
                 setLoadingConfig(true);
-                setLoadAttempt((attempt) => attempt + 1);
-              }}>{t("retry")}</OutlineButton>}
+                setLoadAttempt((value) => value + 1);
+              }}>{t("retry")}</OutlineButton>
             </div>
           )}
 
           {mode !== RUN_MODE.RESUME && (
             <div className="flex flex-col gap-3">
-              <fieldset disabled={loadingConfig || !!configError} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+              <fieldset disabled={!configurationReady} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
                 {mode === RUN_MODE.RUN && (
                   <Field label={t("branchName")} hint={t("branchNameRequiredForRun")}>
                     <Input required mono large className="w-full" placeholder="feature/my-task" value={runBranch}
@@ -332,7 +382,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
                 {mode === RUN_MODE.RUN && (
                   <div className="flex flex-col gap-1.5">
                     <Field label={t("prReviewersOptional")} hint={t("prReviewersHint")}>
-                      <Input className="w-full" placeholder="alice, bob" value={reviewers}
+                      <Input className="w-full" placeholder="alice, bob" value={reviewers} readOnly={!!profileId}
                         autoCapitalize="none" spellCheck={false}
                         aria-invalid={hasInvalidReviewers || undefined}
                         aria-describedby={hasInvalidReviewers ? "pr-reviewers-error" : undefined}
@@ -404,7 +454,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
             <PrimaryButton
               size="lg"
               className="self-start"
-              disabled={mode === RUN_MODE.RESUME ? resumeDisabled || loadingConfig || !!configError : startDisabled}
+              disabled={mode === RUN_MODE.RESUME ? resumeDisabled : startDisabled}
               aria-describedby={missingRemoteUrl || missingTaskInput ? "task-input-required"
                 : trelloBlocked ? "trello-launch-status" : undefined}
               onClick={mode === RUN_MODE.RESUME ? resumeRun : startRun}
@@ -414,7 +464,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
           </div>
         </div>
 
-        {!loadingConfig && !configError && (
+        {configurationReady && (
           <section aria-labelledby="config-preview-h" className="flex h-[70dvh] min-h-[320px] min-w-0 flex-col gap-3 @min-[900px]:h-full @min-[900px]:min-h-0">
             <SectionHeading id="config-preview-h" plain>{t("softwareFactoryJsonPreview")}</SectionHeading>
             <pre className="min-h-0 flex-1 overflow-auto rounded-md bg-panel p-4 font-mono text-md whitespace-pre-wrap break-words">

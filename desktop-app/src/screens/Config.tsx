@@ -13,7 +13,7 @@ import { ModelAutocomplete } from "../components/ModelAutocomplete";
 import { SkillAutocomplete } from "../components/SkillAutocomplete";
 import { TextAutocomplete } from "../components/TextAutocomplete";
 import { useSkills } from "../hooks/useSkills";
-import { configToForm, formToConfig, invalidReviewerNames, mergeConfigEdits } from "../config";
+import { configToForm, formToConfig, invalidReviewerNames, mergeConfigEdits, withReviewers } from "../config";
 import type { FactoryConfig, StageSettings } from "../config";
 import { loadGlobalConfiguration, loadRepositoryConfiguration, useFactoryProfiles, type FactoryProfile } from "../factoryProfiles";
 
@@ -236,18 +236,7 @@ export function Config(props: Props) {
     ? mergeConfigEdits(loadedConfig, initialConfig, formConfig) : formConfig;
   const savedReviewers = loadedConfig?.agentSandbox?.run?.reviewers?.join(", ") ?? "";
   const badReviewers = reviewerDraft === null ? [] : invalidReviewerNames(reviewerDraft);
-  const config = isGlobal && reviewerDraft !== null
-    ? {
-      ...mergedConfig,
-      agentSandbox: {
-        ...mergedConfig.agentSandbox,
-        run: {
-          ...mergedConfig.agentSandbox?.run,
-          reviewers: reviewerDraft.split(",").map((name) => name.trim()).filter(Boolean),
-        },
-      },
-    }
-    : mergedConfig;
+  const config = isGlobal && reviewerDraft !== null ? withReviewers(mergedConfig, reviewerDraft) : mergedConfig;
   const saveDisabled = !hasSelection || saving || loading || !!loadError || badReviewers.length > 0;
   const json = JSON.stringify(config, null, 2);
 

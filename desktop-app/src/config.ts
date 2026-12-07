@@ -81,6 +81,17 @@ export function invalidReviewerNames(value: string): string[] {
   return parseReviewers(value).filter((name) => !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(name));
 }
 
+// Sets `agentSandbox.run.reviewers` from comma-separated input, or deletes it
+// when the input is empty. An empty input never creates `agentSandbox.run`.
+export function withReviewers(original: FactoryConfig, value: string): FactoryConfig {
+  const reviewers = parseReviewers(value);
+  if (!reviewers.length && original.agentSandbox?.run === undefined) return original;
+  const run = { ...original.agentSandbox?.run };
+  if (reviewers.length) run.reviewers = reviewers;
+  else delete run.reviewers;
+  return { ...original, agentSandbox: { ...original.agentSandbox, run } };
+}
+
 export function applyTaskInputs(original: FactoryConfig | null, values: {
   task: string;
   file: string[];

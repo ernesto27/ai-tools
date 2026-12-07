@@ -1,8 +1,7 @@
 # Authentication
 
-Choose either your agent's existing host session or, for Codex and Claude
-Code, an API key. `agent-sandbox` does not provide model access itself; you
-use your own provider account.
+Use your agent's existing host session, or supply an API key for Codex,
+Claude Code, or Pi. Both modes use your own provider account.
 
 ## Use your existing host session
 
@@ -23,7 +22,7 @@ The tool validates and mounts these existing paths:
 | `pi` | `~/.pi/agent/` |
 
 Missing paths cause an error; the tool does not create them for you.
-opencode and pi support only this mode.
+opencode uses this mode.
 
 ## Use an API key
 
@@ -32,6 +31,7 @@ Pass `--apiKey <key>` on `run`, `resume`, `run-tui`, or `resume-tui`:
 ```bash
 agent-sandbox run -a codex --apiKey "$OPENAI_API_KEY" -q "inspect this repository"
 agent-sandbox resume -b fix-login -a codex --apiKey "$OPENAI_API_KEY" --pr -q "add a regression test"
+agent-sandbox run -a pi -m openrouter/openai/gpt-6-luna --apiKey "$OPENROUTER_API_KEY" -q "inspect this repository"
 ```
 
 The flag has no shorthand and overrides the selected section's JSON `apiKey`.
@@ -57,6 +57,9 @@ agent-sandbox run
 ```
 
 For Claude Code, use `"agent": "claude"` and your Anthropic API key instead.
+For Pi, set `"agent": "pi"` and a `provider/model` ID in `model` or with
+`--model`. API-key mode supports `openai`, `anthropic`, and `openrouter`.
+Use host authentication for Pi's `openai-codex` ChatGPT provider.
 In JSON, `apiKey` is supported only in the `run` and `resume` sections.
 
 In this mode, the key is supplied to the container as the provider's environment

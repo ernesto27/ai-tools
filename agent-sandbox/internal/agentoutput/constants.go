@@ -3,6 +3,7 @@ package agentoutput
 const (
 	AgentCodex    = "codex"
 	AgentClaude   = "claude"
+	AgentPi       = "pi"
 	separator     = "---------------------------------------------\n"
 	timeLayout    = "15:04:05"
 	detailIndent  = "            "

@@ -26,8 +26,9 @@ type Runtime struct {
 	Sizes            <-chan docker.TerminalSize
 	Observe          func(Event)
 	ViewOwnsTerminal bool
-	// FormatStdout receives the actual branch, including generated run names.
-	FormatStdout func(io.Writer, string) io.WriteCloser
+	// FormatStdout receives the actual worktree branch. Its optional status
+	// function is called after stdout drains if the container exits zero.
+	FormatStdout func(io.Writer, string) (io.WriteCloser, func() int)
 }
 
 func (r Runtime) withDefaults() Runtime {
@@ -99,9 +100,12 @@ func (r Runtime) execute(ctx context.Context, opts Options, record worktreeRecor
 	if err != nil {
 		return 0, err
 	}
+	var finalStatus func() int
 	if r.FormatStdout != nil {
 		runOpts.FormatStdout = func(out io.Writer) io.WriteCloser {
-			return r.FormatStdout(out, record.Branch)
+			var writer io.WriteCloser
+			writer, finalStatus = r.FormatStdout(out, record.Branch)
+			return writer
 		}
 	}
 	r.emit(Event{Phase: "Running agent"})
@@ -118,6 +122,11 @@ func (r Runtime) execute(ctx context.Context, opts Options, record worktreeRecor
 	}
 	if err != nil {
 		return 0, err
+	}
+	// Docker.Run drains and closes the writer before returning a normal exit.
+	// Pi JSON mode can exit zero after a final model failure.
+	if status == 0 && finalStatus != nil {
+		status = finalStatus()
 	}
 	if opts.PR || opts.Push {
 		r.emit(Event{Phase: "Publishing"})

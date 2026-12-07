@@ -39,8 +39,9 @@ recuperar espacio. Se reconstruirá si vuelve a ser necesaria.
 
 ## Adjuntar capturas o imágenes de referencia {#attach-screenshots-or-reference-images}
 
-Codex y Claude Code aceptan imágenes adjuntas. Pasa un archivo regular existente
-en tu entorno local por cada `--image`:
+Codex, Claude Code y Pi aceptan imágenes adjuntas. Pasa un archivo regular
+existente en tu entorno local por cada `--image`. Para Pi, elige un modelo que
+acepte imágenes.
 
 ```bash
 agent-sandbox run -a claude \
@@ -49,8 +50,8 @@ agent-sandbox run -a claude \
   -q "compare these screenshots and implement the resulting UI"
 ```
 
-Los adjuntos se montan en modo de solo lectura. opencode y pi los ignoran.
-`--image` selecciona un adjunto; `-i` selecciona una imagen base de Docker.
+Los adjuntos se montan en modo de solo lectura. opencode ignora las imágenes
+adjuntas. Usa `--image` para un adjunto y `-i` para una imagen base de Docker.
 
 ## Montar archivos de referencia {#mount-reference-files}
 

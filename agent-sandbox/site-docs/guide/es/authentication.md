@@ -1,8 +1,7 @@
 # Autenticación {#authentication}
 
-Elige la sesión del agente que ya tienes en tu entorno local o, para Codex y Claude Code,
-una clave de API. `agent-sandbox` no proporciona acceso a modelos: usas tu propia
-cuenta del proveedor.
+Usa la sesión del agente que ya tienes en tu entorno local o una clave de API
+para Codex, Claude Code o Pi. En ambos casos usas tu propia cuenta del proveedor.
 
 ## Usar tu sesión existente {#use-your-existing-host-session}
 
@@ -23,7 +22,7 @@ La herramienta valida y monta estas rutas existentes:
 | `pi` | `~/.pi/agent/` |
 
 Si falta alguna ruta, se produce un error; la herramienta no la crea.
-opencode y pi solo admiten este modo.
+opencode usa este modo.
 
 ## Usar una clave de API {#use-an-api-key}
 
@@ -32,6 +31,7 @@ Pasa `--apiKey <key>` a `run`, `resume`, `run-tui` o `resume-tui`:
 ```bash
 agent-sandbox run -a codex --apiKey "$OPENAI_API_KEY" -q "inspect this repository"
 agent-sandbox resume -b fix-login -a codex --apiKey "$OPENAI_API_KEY" --pr -q "add a regression test"
+agent-sandbox run -a pi -m openrouter/openai/gpt-6-luna --apiKey "$OPENROUTER_API_KEY" -q "inspect this repository"
 ```
 
 También puedes crear `agent-sandbox.json` en el directorio de ejecución.
@@ -54,6 +54,10 @@ agent-sandbox run
 ```
 
 Para Claude Code, usa `"agent": "claude"` y tu clave de API de Anthropic.
+Para Pi, configura `"agent": "pi"` y un identificador con formato
+`provider/model` en `model` o con `--model`. La autenticación con clave
+admite `openai`, `anthropic` y `openrouter`. Usa la sesión del equipo para el
+proveedor de ChatGPT `openai-codex` de Pi.
 En JSON, `apiKey` solo se admite en las secciones `run` y `resume`.
 
 En este modo, la clave se entrega al contenedor mediante la variable de entorno

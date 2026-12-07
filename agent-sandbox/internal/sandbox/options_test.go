@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/ernesto27/ai-tools/agent-sandbox/internal/docker"
 )
 
 func TestNewOptionsEffort(t *testing.T) {
@@ -262,11 +264,59 @@ func TestClaudeCredentialSelection(t *testing.T) {
 }
 
 func TestNewOptionsRejectsAPIKeyForOtherAgents(t *testing.T) {
-	for _, name := range []string{"opencode", "pi"} {
-		t.Run(name, func(t *testing.T) {
-			_, err := NewOptions(Options{AgentName: name, APIKey: "test-api-key", Branch: "test-branch"})
-			var usageErr UsageError
-			require.ErrorAs(t, err, &usageErr)
+	_, err := NewOptions(Options{AgentName: "opencode", APIKey: "test-api-key", Branch: "test-branch"})
+	var usageErr UsageError
+	require.ErrorAs(t, err, &usageErr)
+}
+
+func TestPiCredentialSelection(t *testing.T) {
+	const key = "test-api-key"
+	for _, tc := range []struct {
+		name, model, keyEnv string
+		createHostDir       bool
+	}{
+		{name: "host login", model: "openai-codex/gpt-6-luna", createHostDir: true},
+		{name: "OpenAI", model: "openai/gpt-6.1-sol", keyEnv: "OPENAI_API_KEY"},
+		{name: "Anthropic", model: "anthropic/claude-opus-5-5", keyEnv: "ANTHROPIC_API_KEY"},
+		{name: "OpenRouter with existing host login", model: "openrouter/openai/gpt-6-luna",
+			keyEnv: "OPENROUTER_API_KEY", createHostDir: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repoDir := setupDeleteTestRepo(t)
+			runGit(t, repoDir, "config", "user.name", "Test User")
+			runGit(t, repoDir, "config", "user.email", "test@example.com")
+			worktree := addDeleteTestWorktree(t, repoDir, "feature")
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			hostAgentDir := filepath.Join(home, ".pi", "agent")
+			input := Options{AgentName: "pi", Model: tc.model, Prompt: "inspect this"}
+			if tc.createHostDir {
+				require.NoError(t, os.MkdirAll(hostAgentDir, 0o700))
+			}
+			if tc.keyEnv != "" {
+				input.APIKey = key
+			}
+
+			opts, err := NewOptions(input)
+			require.NoError(t, err)
+			got, err := containerOptions(opts, worktree.Path)
+			require.NoError(t, err)
+			require.Equal(t, "pi", got.Entrypoint)
+			require.Contains(t, got.Args, tc.model)
+			require.Contains(t, got.Args, "json")
+			require.NotContains(t, strings.Join(got.Args, " "), key)
+			require.Len(t, got.Tmpfs, 1)
+			require.Equal(t, "/pi-home", got.Tmpfs[0].Path)
+			hasHostMount := slices.ContainsFunc(got.Mounts, func(mount docker.Mount) bool {
+				return mount.Host == hostAgentDir
+			})
+			require.Equal(t, tc.keyEnv == "", hasHostMount)
+			if tc.keyEnv == "" {
+				require.Contains(t, got.Env, "PI_CODING_AGENT_DIR=/pi-agent")
+			} else {
+				require.Contains(t, got.Env, "PI_CODING_AGENT_DIR=/pi-home/.pi/agent")
+				require.Contains(t, got.Env, tc.keyEnv+"="+key)
+			}
 		})
 	}
 }
@@ -285,7 +335,7 @@ func TestNewOptionsResolvesSupportedAgentImagePaths(t *testing.T) {
 	image := filepath.Join(t.TempDir(), "mockup.png")
 	require.NoError(t, os.WriteFile(image, []byte("not a real image"), 0o600))
 
-	for _, name := range []string{"codex", "claude"} {
+	for _, name := range []string{"codex", "claude", "pi"} {
 		t.Run(name, func(t *testing.T) {
 			opts, err := NewOptions(Options{AgentName: name, Prompt: "inspect it", Images: []string{image}})
 			require.NoError(t, err)
@@ -300,7 +350,7 @@ func TestNewOptionsResolvesSupportedAgentImagePaths(t *testing.T) {
 
 func TestNewOptionsRejectsNonRegularSupportedAgentImages(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"codex", "claude"} {
+	for _, name := range []string{"codex", "claude", "pi"} {
 		for _, image := range []string{filepath.Join(dir, "missing.png"), dir} {
 			t.Run(name+"/"+filepath.Base(image), func(t *testing.T) {
 				_, err := NewOptions(Options{AgentName: name, Prompt: "inspect it", Images: []string{image}})
@@ -313,15 +363,7 @@ func TestNewOptionsRejectsNonRegularSupportedAgentImages(t *testing.T) {
 
 func TestNewOptionsIgnoresImagesForUnsupportedAgents(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.png")
-	for _, name := range []string{"opencode", "pi"} {
-		t.Run(name, func(t *testing.T) {
-			opts, err := NewOptions(Options{AgentName: name, Prompt: "inspect it", Images: []string{missing}})
-			require.NoError(t, err)
-			{
-				got, want := opts.Images, []string{missing}
-				require.Equal(t, len(want), len(got))
-				require.Equal(t, want[0], got[0])
-			}
-		})
-	}
+	opts, err := NewOptions(Options{AgentName: "opencode", Prompt: "inspect it", Images: []string{missing}})
+	require.NoError(t, err)
+	require.Equal(t, []string{missing}, opts.Images)
 }

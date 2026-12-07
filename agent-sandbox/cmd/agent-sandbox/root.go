@@ -67,7 +67,7 @@ func newRootCmd() (*cobra.Command, *commandState) {
 			"for the terminal view, or run and resume for plain output. Run\n" +
 			"creates a worktree; resume continues one already recorded.\n\n" +
 			"Authentication comes from the agent's configuration directory on the host,\n" +
-			"or from --apiKey or apiKey in agent-sandbox.json for Codex or Claude.",
+			"or from --apiKey or apiKey in agent-sandbox.json for Codex, Claude Code, or Pi.",
 		Example: "  agent-sandbox run -a codex -q \"fix the login redirect loop\"\n" +
 			"  agent-sandbox resume -b fix-login -a codex -q \"add a regression test\"",
 
@@ -162,7 +162,7 @@ type runFlags struct {
 // publish behavior.
 func (f *runFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().StringVarP(&f.AgentName, flagAgent, "a", "", "agent to run ("+strings.Join(sandbox.AgentNames(), "|")+")")
-	cmd.Flags().StringVar(&f.APIKey, flagAPIKey, "", "provider API `key` for Codex or Claude (overrides JSON; empty uses host authentication)")
+	cmd.Flags().StringVar(&f.APIKey, flagAPIKey, "", "provider API `key` for Codex, Claude Code, or Pi (overrides JSON; empty uses host authentication)")
 	cmd.Flags().StringArrayVar(&f.Reviewers, flagReviewers, nil, "GitHub `username` to request on a new PR (repeatable; replaces JSON; empty alone clears; no effect on resume)")
 	cmd.Flags().StringVarP(&f.Model, flagModel, "m", "", "model to use (default: the agent's own)")
 	cmd.Flags().StringVar(&f.Effort, flagEffort, "", "agent effort (default: "+sandbox.DefaultEffort+"; supported values depend on the agent and model)")
@@ -173,7 +173,7 @@ func (f *runFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&f.NoVerification, flagNoVerification, false, "omit automatic verification instructions from the agent prompt")
 	cmd.Flags().StringVarP(&f.CommitMessage, flagCommitMessage, "c", "", "commit message (default: resolved prompt)")
 	cmd.Flags().StringArrayVarP(&f.FilePrompt, flagFilePrompt, "f", nil, "prompt file path (repeatable; contents joined in order)")
-	cmd.Flags().StringArrayVar(&f.Images, flagImage, nil, "image to attach to the initial Codex prompt (repeatable)")
+	cmd.Flags().StringArrayVar(&f.Images, flagImage, nil, "image to attach to the initial prompt for Codex, Claude Code, or Pi (repeatable)")
 	cmd.Flags().StringArrayVar(&f.Files, flagFile, nil, "file to mount read-only for the agent (repeatable)")
 	cmd.Flags().StringArrayVar(&f.Folders, flagFolder, nil, "folders to mount read-only for the agent")
 	cmd.Flags().BoolVar(&f.HostNetwork, flagHostNetwork, false, "access to host services from container")

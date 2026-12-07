@@ -16,7 +16,7 @@
 | `worktree-delete -b <branch> [--force]` | Elimina un worktree y su rama local. |
 | `worktree-delete-all [--yes]` | Elimina todas las tareas registradas del repositorio actual, incluidos los cambios sin confirmar. |
 
-Codex y Claude Code muestran un [registro compacto de actividad](running.md#read-the-compact-audit-feed)
+Codex, Claude Code y Pi muestran un [registro compacto de actividad](running.md#read-the-compact-audit-feed)
 en los cuatro comandos de ejecución. Los comandos de texto admiten redirección;
 los de interfaz de terminal requieren entrada y salida interactivas.
 
@@ -44,14 +44,14 @@ La tabla indica qué opciones se aplican también a los comandos con interfaz de
 | `--no-verification` | Omite las instrucciones de verificación automática en esta ejecución. Se aplica a los cuatro comandos de ejecución. Consulta [las evidencias de verificación](running.md#review-verification-evidence). |
 | `-b`, `--branch` | Rama de la tarea. Se genera en tareas nuevas si se omite; es obligatoria para continuar. |
 | `-a`, `--agent` | `codex`, `claude`, `opencode` o `pi`; obligatorio salvo que lo indique el JSON. |
-| `--apiKey <key>` | Clave del proveedor para Codex o Claude Code; reemplaza la de la sección JSON. `--apiKey=""` usa la autenticación del equipo. Sin abreviatura. |
+| `--apiKey <key>` | Clave del proveedor para Codex, Claude Code o Pi. Reemplaza la de la sección JSON. `--apiKey=""` usa la autenticación del equipo. Pi requiere un identificador `provider/model` cuando se usa una clave. |
 | `--reviewers <username>` | Repite por cada usuario GitHub. Reemplaza `run.reviewers`; `--reviewers=""` por sí solo lo vacía. Se valida pero se ignora al continuar. Sin abreviatura. |
 | `-m`, `--model` | Reemplaza el modelo seleccionado para el agente. |
 | `--effort` | Esfuerzo del agente. Por defecto `high`; el agente comprueba los niveles compatibles. |
 | `-q`, `--query` | Instrucciones de la tarea. |
 | `-f`, `--filePrompt` | Repetible. Lee las instrucciones desde archivos en orden, en lugar de `-q`. |
 | `-i`, `--baseImage` | Construye la imagen del sandbox desde una base externa compatible. |
-| `--image` | Adjunta una imagen a Codex o Claude Code; repite para varios archivos. |
+| `--image` | Adjunta una imagen a Codex, Claude Code o Pi. Repite la opción para adjuntar varios archivos. |
 | `--file` | Monta un archivo regular de solo lectura para cualquier agente; repite para varios. Consulta [archivos de referencia](environment.md#mount-reference-files). |
 | `--folder` | Monta un directorio existente de solo lectura para cualquier agente; repite para varios. Solo CLI. Consulta [carpetas de referencia](environment.md#mount-reference-folders). |
 | `-p`, `--push` | Pide al agente crear el commit y luego publica desde el equipo. |

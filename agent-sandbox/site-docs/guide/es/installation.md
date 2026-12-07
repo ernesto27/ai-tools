@@ -16,7 +16,7 @@ También necesitas:
 
 - Git y un repositorio Git en el que trabajar.
 - Docker instalado, en ejecución y accesible para tu usuario.
-- Un agente autenticado en tu entorno local o una clave de API para Codex o Claude Code.
+- Un agente autenticado en tu entorno local o una clave de API para Codex, Claude Code o Pi.
 
 ## Instalar la última versión {#install-the-latest-release}
 

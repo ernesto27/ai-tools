@@ -121,8 +121,10 @@ of two credential modes:
   mounts `.claude` and `.claude.json`; [opencode](../internal/agent/opencode.go)
   mounts configuration, data, and state; [pi](../internal/agent/pi.go) mounts `.pi/agent`.
 - `--apiKey` or section JSON `apiKey` authentication requires `APIKeyAgent`,
-  implemented by Codex and Claude. The key is supplied as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in
-  the container environment. These runs use a tmpfs home and do not mount host
+  implemented by Codex, Claude, and Pi. The key is supplied through the provider's
+  environment variable. Pi resolves the variable from the `provider/model` prefix
+  and accepts `openai`, `anthropic`, or `openrouter` in this mode. These runs use
+  a tmpfs home and do not mount host
   agent credentials. An explicit flag overrides the selected section, including
   `--apiKey=""`, which selects host authentication and its required mounts.
   Nonempty keys for other agents remain usage errors. Keys are not added to
@@ -279,7 +281,8 @@ use relevant project checks and report missing prerequisites as limitations.
 [Claude arguments](../internal/agent/claude.go) request print mode with
 `--output-format stream-json --verbose --include-partial-messages` for both
 credential modes and all four execution commands. [Codex arguments](../internal/agent/codex.go)
-request the non-interactive JSONL stream. CLI presentation in
+request the non-interactive JSONL stream. [Pi arguments](../internal/agent/pi.go)
+request one-shot JSONL mode with `--mode json`. CLI presentation in
 [agent_output.go](../cmd/agent-sandbox/agent_output.go) selects each agent's
 [decoder](../internal/agentoutput/) and supplies a stdout formatter through
 `Runtime.FormatStdout` and `RunOptions.FormatStdout`. Docker's non-TTY pump
@@ -302,14 +305,17 @@ cache creation. It maps top-level result `total_cost_usd` into the optional
 scope. Claude cache writes are included in input but are not separately exposed.
 The Codex decoder preserves input, cached input, and output, plus optional
 `usage.cache_write_input_tokens`. Codex reads and writes are already included
-in input. Both decoders calculate total as input plus output, and expose only
-the additional field belonging to their agent. Optional pointers preserve zero
-and omit missing or null values. Missing or null usage suppresses the usage
-event, including Claude results with cost alone. Each event remains separate;
-there is no accumulation across turns or resumed sessions.
+in input. The Pi decoder combines uncached input, cache reads, and cache writes
+and emits usage once for each completed assistant message with usage. Pi cache
+writes and cost are included when reported. Each decoder calculates total as
+input plus output. Optional pointers preserve zero and omit missing or null
+values. Missing or null usage suppresses the usage event, including Claude
+results with cost alone. Each event reports usage for its own message or turn.
 
-Stdin and terminal ownership retain their existing behavior. Exit status and
-publication depend on the container result, not JSON event contents.
+Pi's transcript includes tool starts, tool results, and completed assistant
+messages. When Docker reports exit status zero, the sandbox checks Pi's final
+assistant outcome after draining stdout. A final error, abort, or truncation
+produces exit status one before the publication check.
 
 ## Exit status
 

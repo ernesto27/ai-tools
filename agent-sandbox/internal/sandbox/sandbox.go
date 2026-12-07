@@ -247,7 +247,10 @@ func containerOptions(opts Options, worktreeDir string) (docker.RunOptions, erro
 		if !ok {
 			return docker.RunOptions{}, usageErrorf("apiKey is not supported for agent %s", opts.Agent.Name())
 		}
-		runOpts = keyed.APIKeyContainer(opts.APIKey)
+		runOpts, err = keyed.APIKeyContainer(opts.APIKey, opts.Model)
+		if err != nil {
+			return docker.RunOptions{}, NewUsageError(err)
+		}
 	} else {
 		runOpts, err = opts.Agent.Container(home)
 		if err != nil {

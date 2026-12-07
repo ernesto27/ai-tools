@@ -39,7 +39,7 @@ func TestAgentUsageDetails(t *testing.T) {
 			for _, trailing := range []string{"", "\n"} {
 				t.Run(fmt.Sprintf("%s/chunk=%d/newline=%t", tc.name, chunkSize, trailing != ""), func(t *testing.T) {
 					var out bytes.Buffer
-					writer := agentOutputFormatter(tc.agent)(&out, "branch")
+					writer, _ := agentOutputFormatter(tc.agent)(&out, "branch")
 					input := tc.input + trailing
 					for offset := 0; offset < len(input); offset += chunkSize {
 						_, err := writer.Write([]byte(input[offset:min(offset+chunkSize, len(input))]))

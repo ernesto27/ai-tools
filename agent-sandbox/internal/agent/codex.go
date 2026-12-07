@@ -41,7 +41,7 @@ func (c codex) Container(home string) (docker.RunOptions, error) {
 // APIKeyContainer keeps Codex's home in the disposable container. Mounting
 // the host's CODEX_HOME here would let this run see or change its subscription
 // login, and writing a login cache would persist the API key after the run.
-func (codex) APIKeyContainer(key string) docker.RunOptions {
+func (codex) APIKeyContainer(key, _ string) (docker.RunOptions, error) {
 	return docker.RunOptions{
 		Env: []string{
 			"HOME=/codex-home",
@@ -49,7 +49,7 @@ func (codex) APIKeyContainer(key string) docker.RunOptions {
 			"OPENAI_API_KEY=" + key,
 		},
 		Tmpfs: []docker.Tmpfs{{Path: "/codex-home", Options: "rw,exec,mode=1777"}},
-	}
+	}, nil
 }
 
 // APIKeyArgs selects a provider that reads the key for this process from its

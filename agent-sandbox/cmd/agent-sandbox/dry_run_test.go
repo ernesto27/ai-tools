@@ -31,6 +31,32 @@ func TestDryRunCLI(t *testing.T) {
 			absentDetails: []string{"Commit message", "Unused"},
 		},
 		{
+			name:          "Pi reads a configured OpenRouter key",
+			config:        `{"run":{"agent":"pi","model":"openrouter/openai/gpt-6-luna","apiKey":"pi-preview-key","query":"inspect"}}`,
+			args:          []string{"run", "--dry-run"},
+			wantPrompt:    "inspect\n",
+			wantDetails:   []string{"openrouter/openai/gpt-6-luna", "provider API key"},
+			absentDetails: []string{"pi-preview-key"},
+		},
+		{
+			name:          "Pi clears a configured key for subscription login",
+			config:        `{"run":{"agent":"pi","apiKey":"pi-preview-key","query":"inspect"}}`,
+			args:          []string{"run", "--dry-run", "--apiKey=", "-m", "openai-codex/gpt-6-luna"},
+			wantPrompt:    "inspect\n",
+			wantDetails:   []string{"openai-codex/gpt-6-luna", "host configuration"},
+			absentDetails: []string{"pi-preview-key"},
+		},
+		{
+			name:      "Pi API key needs a qualified model",
+			args:      []string{"run", "--dry-run", "-a", "pi", "--apiKey", "pi-preview-key", "-q", "inspect"},
+			wantError: "requires a model in provider/model format",
+		},
+		{
+			name:      "Pi API key rejects the subscription provider",
+			args:      []string{"run", "--dry-run", "-a", "pi", "--apiKey", "pi-preview-key", "-m", "openai-codex/gpt-6-luna", "-q", "inspect"},
+			wantError: `API-key authentication is unsupported for provider "openai-codex"`,
+		},
+		{
 			name:   "fresh PR with config and ordered prompt files",
 			config: `{"run":{"query":"config prompt","apiKey":"secret-preview-key","pr":true,"reviewers":["alice"]}}`,
 			args: []string{"run", "--dry-run", "-a", "codex", "-m", "cli-model",

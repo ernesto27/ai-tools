@@ -79,7 +79,7 @@ de salida habitual.
 
 ## Leer el registro compacto de actividad {#read-the-compact-audit-feed}
 
-Codex y Claude Code muestran automáticamente un registro compacto en `run`,
+Codex, Claude Code y Pi muestran automáticamente un registro compacto en `run`,
 `resume`, `run-tui` y `resume-tui`. Agrupa comandos, herramientas, cambios de
 archivos y mensajes del agente en entradas con hora.
 
@@ -141,7 +141,9 @@ Abre el worktree para ver los cambios completos.
 Las horas corresponden a tu entorno local. La duración aparece cuando se reciben
 los avisos de inicio y fin de una operación. Claude muestra estados como
 `completed` (completado) o `failed` (fallido). Se ocultan las actualizaciones
-parciales del texto y los mensajes finales repetidos.
+parciales del texto y los mensajes finales repetidos. Pi muestra cada mensaje
+completo del asistente una vez y emite una línea JSON cuando informa del uso de
+tokens.
 
 Una línea marca el final del registro, incluso si cancelas la ejecución.
 Revisa el código de salida y los mensajes de publicación para saber cómo terminó
@@ -195,7 +197,7 @@ Estos comandos comparten las opciones de ejecución y la configuración
 de salida. La interfaz de terminal requiere entrada y salida interactivas.
 
 El panel muestra el mismo [registro compacto](#read-the-compact-audit-feed) para
-Codex y Claude Code, con colores para actividad, avisos y fallos. La transcripción
+Codex, Claude Code y Pi, con colores para actividad, avisos y fallos. La transcripción
 guarda ese texto formateado. Los registros suelen estar en
 `~/.config/agent-sandbox/logs/`, respetando `XDG_CONFIG_HOME`; contienen el registro
 formateado, no los eventos JSON originales. En macOS están en

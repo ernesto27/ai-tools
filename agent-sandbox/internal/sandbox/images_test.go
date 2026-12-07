@@ -28,7 +28,7 @@ func TestAddImageMountsUsesAgentImageCapability(t *testing.T) {
 		{name: "codex", wantPaths: wantPaths, wantMounts: wantMounts},
 		{name: "claude", wantPaths: wantPaths, wantMounts: wantMounts},
 		{name: "opencode"},
-		{name: "pi"},
+		{name: "pi", wantPaths: wantPaths, wantMounts: wantMounts},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			selected, err := agent.Lookup(tt.name)

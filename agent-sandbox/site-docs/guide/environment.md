@@ -38,8 +38,9 @@ want to reclaim space. It will be rebuilt if needed again.
 
 ## Attach screenshots or reference images
 
-Codex and Claude Code accept image attachments. Pass an existing regular file
-on the host for each `--image`:
+Codex, Claude Code, and Pi accept image attachments. Pass an existing regular
+file on the host for each `--image`. For Pi, choose a model that accepts image
+input.
 
 ```bash
 agent-sandbox run -a claude \
@@ -48,8 +49,8 @@ agent-sandbox run -a claude \
   -q "compare these screenshots and implement the resulting UI"
 ```
 
-Attachments are mounted read-only. opencode and pi ignore them.
-`--image` selects an attachment; `-i` selects a Docker base image.
+Attachments are mounted read-only. opencode ignores image attachments.
+Use `--image` for an attachment and `-i` for a Docker base image.
 
 ## Mount reference files
 

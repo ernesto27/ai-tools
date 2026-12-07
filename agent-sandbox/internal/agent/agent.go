@@ -42,7 +42,7 @@ type Agent interface {
 // APIKeyAgent is implemented by agents that can use a key for one container
 // run without relying on or changing credentials stored on the host.
 type APIKeyAgent interface {
-	APIKeyContainer(key string) docker.RunOptions
+	APIKeyContainer(key, model string) (docker.RunOptions, error)
 	APIKeyArgs(model, effort, prompt string, images []string) []string
 }
 

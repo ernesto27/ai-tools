@@ -70,9 +70,11 @@ solo uses una, incluso si las opciones de la CLI reemplazan valores inválidos.
 Los cuatro comandos de ejecución aceptan `--apiKey <key>` y la opción repetible
 `--reviewers <username>`, sin abreviaturas. La clave de la CLI reemplaza la de
 la sección; `--apiKey=""` selecciona la autenticación del equipo y sus montajes
-requeridos. Solo Codex y Claude Code admiten claves no vacías. Los valores de las
-opciones son visibles en la lista de procesos del equipo; en equipos compartidos,
-prefiere `apiKey` en JSON y permite que solo tú puedas leer `agent-sandbox.json`
+requeridos. Codex, Claude Code y Pi admiten claves de API. Con una clave, Pi
+requiere un identificador `provider/model` y admite `openai`, `anthropic` y
+`openrouter`. Los valores de las opciones son visibles en la lista de procesos
+del equipo. En equipos compartidos, prefiere `apiKey` en JSON y permite que solo
+tú puedas leer `agent-sandbox.json`
 (por ejemplo, `chmod 600 agent-sandbox.json`), manteniéndolo fuera de Git
 (por ejemplo, en `.gitignore`). Consulta [autenticación](authentication.md).
 

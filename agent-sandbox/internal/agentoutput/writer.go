@@ -57,8 +57,8 @@ func (w *Writer) Write(p []byte) (int, error) {
 	}
 }
 
-// Close flushes trailing output, including on cancellation. The footer makes
-// no claim about execution or publication; the container exit is authoritative.
+// Close flushes trailing output, including on cancellation. The footer marks
+// the end of the transcript.
 func (w *Writer) Close() error {
 	if w.closed {
 		return w.err
@@ -71,6 +71,14 @@ func (w *Writer) Close() error {
 	w.started = nil
 	w.write(separator)
 	return w.err
+}
+
+// ExitStatus reports a completed outcome when the decoder provides one.
+func (w *Writer) ExitStatus() int {
+	if result, ok := w.decoder.(interface{ ExitStatus() int }); ok {
+		return result.ExitStatus()
+	}
+	return 0
 }
 
 func (w *Writer) consume(line []byte) {

@@ -78,10 +78,9 @@ exit status.
 
 ## Read the compact audit feed
 
-Codex and Claude Code automatically show a compact audit feed in `run`,
+Codex, Claude Code, and Pi automatically show a compact audit feed in `run`,
 `resume`, `run-tui`, and `resume-tui`. It groups commands, tool activity, file
-changes, and agent messages into timestamped entries. No extra flag is needed.
-opencode and pi keep their existing output format.
+changes, and agent messages into timestamped entries.
 
 For example, a Codex task might show:
 
@@ -144,7 +143,8 @@ receiving matching start and completion events on the host; they are omitted
 when no matching start was received. Claude command results show a status
 such as `completed` or `failed`, rather than inferring an exit code from text.
 Claude's token-level updates are omitted, and a final result matching the
-last assistant text is suppressed.
+last assistant text is suppressed. Pi displays each completed assistant
+message once and emits a JSON usage line when Pi reports usage.
 
 A closing separator marks the end of the feed, including cancellation. Check
 the command's exit status and publication messages to determine the task's
@@ -197,7 +197,7 @@ Use `run` or `resume` for `--dry-run`, scripts, and redirected output. The
 terminal UI requires interactive input and output.
 
 The output panel shows the same [compact audit feed](#read-the-compact-audit-feed)
-for Codex and Claude Code, with colors for activity, notices, and failures.
+for Codex, Claude Code, and Pi, with colors for activity, notices, and failures.
 The TUI transcript records that formatted text. Logs normally live under
 `~/.config/agent-sandbox/logs/`, honoring `XDG_CONFIG_HOME`; they contain the
 formatted feed rather than the original agent JSON event stream. On macOS,

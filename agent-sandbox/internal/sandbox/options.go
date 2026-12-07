@@ -88,8 +88,12 @@ func newOptions(opts Options, generateBranch bool) (Options, error) {
 	}
 	opts.Agent = selected
 	if opts.APIKey != "" {
-		if _, ok := selected.(agent.APIKeyAgent); !ok {
+		keyed, ok := selected.(agent.APIKeyAgent)
+		if !ok {
 			return Options{}, usageErrorf("apiKey is not supported for agent %s", selected.Name())
+		}
+		if _, err := keyed.APIKeyContainer(opts.APIKey, opts.Model); err != nil {
+			return Options{}, NewUsageError(err)
 		}
 	}
 

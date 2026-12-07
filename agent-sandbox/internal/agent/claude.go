@@ -48,7 +48,7 @@ func (c claude) Container(home string) (docker.RunOptions, error) {
 // APIKeyContainer gives this run an isolated home so it cannot read or change
 // the host's subscription login. Claude reads the key directly in print mode;
 // no login step or saved credential is needed.
-func (claude) APIKeyContainer(key string) docker.RunOptions {
+func (claude) APIKeyContainer(key, _ string) (docker.RunOptions, error) {
 	return docker.RunOptions{
 		Interactive: true,
 		Env: []string{
@@ -58,7 +58,7 @@ func (claude) APIKeyContainer(key string) docker.RunOptions {
 			"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0",
 		},
 		Tmpfs: []docker.Tmpfs{{Path: "/claude-home", Options: "rw,exec,mode=1777"}},
-	}
+	}, nil
 }
 
 func (c claude) APIKeyArgs(model, effort, prompt string, images []string) []string {

@@ -138,6 +138,10 @@ func TestStageWorkflowRunsOnlySelectedStageInProject(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	const fakeSandbox = `#!/bin/sh
 printf '%s %s\n' "$1" "$(pwd -P)" >> "$SOFT_FACTORY_TEST_CAPTURE"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = -f ]; then cat "$2" >> "$SOFT_FACTORY_TEST_CAPTURE.prompt"; fi
+  shift
+done
 exit 23
 `
 	require.NoError(t, os.WriteFile(filepath.Join(bin, "agent-sandbox"), []byte(fakeSandbox), 0700))
@@ -149,17 +153,19 @@ exit 23
 		stage        config.Stage
 		wantErr      string
 		wantCalls    []string
+		wantPrompt   string
 	}{
 		{"code review only", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}}}`, config.StageCodeReview, "",
-			[]string{"resume " + wantProject}},
+			[]string{"resume " + wantProject}, ""},
+		// Without reviews in the same call, risk classification states that no review evidence exists.
 		{"risk classification only", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}}}`, config.StageRiskClassification, "",
-			[]string{"resume " + wantProject}},
+			[]string{"resume " + wantProject}, "No review reports are available for this run."},
 		{"disabled stage still runs", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":{"codeReview":{"disabled":true}}}`,
-			config.StageCodeReview, "", []string{"resume " + wantProject}},
+			config.StageCodeReview, "", []string{"resume " + wantProject}, ""},
 		{"disabled risk classification still runs", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":{"riskClassification":{"disabled":true}}}`,
-			config.StageRiskClassification, "", []string{"resume " + wantProject}},
+			config.StageRiskClassification, "", []string{"resume " + wantProject}, ""},
 		{"disabled review changes still runs", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":{"reviewChanges":{"disabled":true}}}`,
-			config.StageReviewChanges, "", []string{"resume " + wantProject}},
+			config.StageReviewChanges, "", []string{"resume " + wantProject}, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
@@ -183,6 +189,11 @@ exit 23
 			}
 			require.NoError(t, readErr)
 			require.Equal(t, tt.wantCalls, strings.Split(strings.TrimSpace(string(calls)), "\n"))
+			if tt.wantPrompt != "" {
+				prompt, err := os.ReadFile(capture + ".prompt")
+				require.NoError(t, err)
+				require.Contains(t, string(prompt), tt.wantPrompt)
+			}
 		})
 	}
 

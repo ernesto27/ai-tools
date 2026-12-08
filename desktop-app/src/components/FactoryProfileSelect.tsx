@@ -8,15 +8,19 @@ interface Props {
   disabled?: boolean;
   fallbackLabel?: string;
   leading?: { value: string; label: string; disabled?: boolean }[];
+  id?: string;
+  label?: string;
   onChange: (id: string) => void;
 }
 
-export function FactoryProfileSelect({ profiles, value, disabled, fallbackLabel, leading, onChange }: Props) {
+export function FactoryProfileSelect({
+  profiles, value, disabled, fallbackLabel, leading, id = "factory-profile-select", label, onChange,
+}: Props) {
   const { t } = useTranslation();
   return (
     <label className="flex min-w-0 items-center gap-3">
-      <span>{t("factoryProfile")}</span>
-      <Select id="factory-profile-select" className="min-w-0 max-w-full" value={value} disabled={disabled}
+      <span>{label ?? t("factoryProfile")}</span>
+      <Select id={id} className="min-w-0 max-w-full" value={value} disabled={disabled}
         onChange={(event) => onChange(event.target.value)}>
         {(leading ?? [{ value: "", label: t("repositoryDefaultProfile") }]).map((option) => (
           <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>

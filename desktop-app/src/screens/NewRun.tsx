@@ -2,7 +2,9 @@ import { toUiMessage, messageText, type UiMessage } from "../messages";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { applyTaskInputs, invalidReviewerNames, withResumeBranch, type FactoryConfig } from "../config";
-import { loadGlobalConfiguration, loadRepositoryConfiguration, useFactoryProfiles } from "../factoryProfiles";
+import {
+  loadGlobalConfiguration, loadRepositoryConfiguration, useFactoryProfiles, type LaunchConfiguration,
+} from "../factoryProfiles";
 import { FactoryProfileSelect } from "../components/FactoryProfileSelect";
 import { useBranchRuns } from "../hooks/useBranchRuns";
 import { stageLabel, statusClass, statusLabel } from "../runStatus";
@@ -59,6 +61,11 @@ function savedTaskSource(values: TaskValues, configured: unknown): TaskSource {
   return values.trello.trim() ? "trello" : "task";
 }
 
+function extraBranchSuffix(name: string): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return slug || "profile";
+}
+
 type TrelloStatus = "loading" | "ready" | "missing" | "error";
 
 export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, desktopRuns }: Props) {
@@ -73,6 +80,8 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     task: "", file: createTaskFiles([]), folder: "", jira: "", trello: "",
   }));
   const [selectedRunName, setSelectedRunName] = useState<string | null>(null);
+  const [extraOpen, setExtraOpen] = useState(false);
+  const [extraChoice, setExtraChoice] = useState("");
   const branchRuns = useBranchRuns(repoPath, branch);
   const resumableRuns = branchRuns.entries.filter((entry) => {
     const lastStatus = entry.stages[entry.stages.length - 1]?.status;
@@ -215,6 +224,23 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     jiraUrl,
     trelloUrl,
   };
+  const extraProfiles = profileList.profiles.filter(({ id }) => id !== profileId);
+  const extraRepositoryAvailable = repository.state === "ready" && selected !== repositoryOption;
+  const extraValid = extraChoice === repositoryOption
+    ? extraRepositoryAvailable
+    : extraProfiles.some(({ id }) => id === extraChoice);
+  const extraActive = mode === RUN_MODE.RUN && extraOpen && extraValid;
+  const extraSuffix = extraChoice === repositoryOption ? "repo-default"
+    : extraBranchSuffix(extraProfiles.find(({ id }) => id === extraChoice)?.name ?? extraChoice);
+  const extraBranch = extraActive && targetBranch ? `${targetBranch}-${extraSuffix}` : "";
+  const imagePaths = imageFiles.map((file) => file.path).filter((path) => path.trim());
+  const extraConfiguration: LaunchConfiguration | null = !extraBranch ? null
+    : extraChoice === repositoryOption
+      ? repository.state === "ready"
+        ? { source: "repository", config: applyTaskInputs(repository.config, { ...activeTask, branch: extraBranch }) }
+        : null
+      : { source: "global", id: extraChoice, inputs: globalInputs };
+  const missingExtraProfile = mode === RUN_MODE.RUN && extraOpen && !extraValid;
   const missingRemoteUrl = mode !== RUN_MODE.RESUME
     && ((source === "jira" && !jiraUrl) || (choosingTrello && !trelloUrl));
   const missingTaskInput = mode === RUN_MODE.RUN && configurationReady
@@ -222,7 +248,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
     && !jiraUrl && !trelloUrl;
   const trelloBlocked = choosingTrello && trelloStatus !== "ready";
   const startDisabled = !configurationReady || missingRunBranch
-    || hasInvalidReviewers || missingRemoteUrl || missingTaskInput || trelloBlocked;
+    || hasInvalidReviewers || missingRemoteUrl || missingTaskInput || trelloBlocked || missingExtraProfile;
 
   function startRun() {
     if (mode === RUN_MODE.RESUME || startDisabled) return;
@@ -237,9 +263,19 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
           : { source: "repository", config: taskConfig },
         jiraUrl: jiraUrl || null,
         trelloUrl: trelloUrl || null,
-        imagePaths: imageFiles.map((file) => file.path).filter((path) => path.trim()),
+        imagePaths,
         noVerification,
       });
+      if (extraConfiguration) {
+        try {
+          desktopRuns.start({
+            mode, repo, repoPath, branch: extraBranch, configuration: extraConfiguration,
+            jiraUrl: jiraUrl || null, trelloUrl: trelloUrl || null, imagePaths, noVerification,
+          });
+        } catch (error) {
+          console.error("Could not start the extra profile run:", error);
+        }
+      }
       navigate({ screen: "run", repo, branch: targetBranch, runId: id });
     } catch (error) {
       setSaveError(toUiMessage(error));
@@ -284,21 +320,60 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
           <p className="-mt-3 text-base text-muted">{t(MODE_DESC[mode])}</p>
 
           <div className="flex min-w-0 flex-col gap-2">
-            <FactoryProfileSelect profiles={profileList.profiles} value={selected}
-              leading={[
-                { value: "", label: t("chooseFactoryConfiguration"), disabled: true },
-                ...(hasRepositoryOption ? [{ value: repositoryOption, label: t("repositoryDefaultProfile") }] : []),
-              ]}
-              fallbackLabel={profileId || undefined}
-              onChange={(value) => {
-                if (value === selected) return;
-                setLoadingConfig(true);
-                setConfigError(null);
-                if (mode === RUN_MODE.RUN) setLoadSavedInputs(false);
-                setSource("task");
-                setImageFiles(createTaskFiles([]));
-                setChoice(value);
-              }} />
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <FactoryProfileSelect profiles={profileList.profiles} value={selected}
+                leading={[
+                  { value: "", label: t("chooseFactoryConfiguration"), disabled: true },
+                  ...(hasRepositoryOption ? [{ value: repositoryOption, label: t("repositoryDefaultProfile") }] : []),
+                ]}
+                fallbackLabel={profileId || undefined}
+                onChange={(value) => {
+                  if (value === selected) return;
+                  if (value === extraChoice) setExtraChoice("");
+                  setLoadingConfig(true);
+                  setConfigError(null);
+                  if (mode === RUN_MODE.RUN) setLoadSavedInputs(false);
+                  setSource("task");
+                  setImageFiles(createTaskFiles([]));
+                  setChoice(value);
+                }} />
+              {mode === RUN_MODE.RUN && (
+                <OutlineButton disabled={!configurationReady || extraOpen} onClick={() => setExtraOpen(true)}>
+                  {t("runAlsoWithAnotherProfile")}
+                </OutlineButton>
+              )}
+            </div>
+            {mode === RUN_MODE.RUN && extraOpen && (
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
+                  <FactoryProfileSelect id="extra-factory-profile-select" label={t("alsoRunWith")}
+                    profiles={extraProfiles} value={extraValid ? extraChoice : ""}
+                    leading={[
+                      { value: "", label: t("chooseExtraProfile"), disabled: true },
+                      ...(extraRepositoryAvailable ? [{ value: repositoryOption, label: t("repositoryDefaultProfile") }] : []),
+                    ]}
+                    onChange={(value) => {
+                      setExtraChoice(value);
+                      setSaveError(null);
+                    }} />
+                  <OutlineButton aria-label={t("removeExtraProfile")}
+                    onClick={() => {
+                      setExtraOpen(false);
+                      setExtraChoice("");
+                    }}>
+                    {t("removeShort")}
+                  </OutlineButton>
+                </div>
+                {extraBranch && (
+                  <p className="text-sm text-muted">
+                    {t("extraRunBranch")} <span id="extra-run-branch" className="font-mono break-all text-ink">{extraBranch}</span>
+                  </p>
+                )}
+                {missingExtraProfile && (
+                  <p id="extra-profile-required" className="text-sm text-muted">{t("chooseExtraProfileOrRemove")}</p>
+                )}
+              </div>
+            )}
             {!profileList.loading && !profileList.error && repository.state === "missing" && !selected && (
               <div className="flex flex-wrap items-center gap-3">
                 <p role="status" className="text-sm text-muted">{t("chooseGlobalFactoryProfileToLaunch")}</p>
@@ -456,7 +531,8 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
               className="self-start"
               disabled={mode === RUN_MODE.RESUME ? resumeDisabled : startDisabled}
               aria-describedby={missingRemoteUrl || missingTaskInput ? "task-input-required"
-                : trelloBlocked ? "trello-launch-status" : undefined}
+                : trelloBlocked ? "trello-launch-status"
+                : missingExtraProfile ? "extra-profile-required" : undefined}
               onClick={mode === RUN_MODE.RESUME ? resumeRun : startRun}
             >
               {t(cta)}

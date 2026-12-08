@@ -547,6 +547,35 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     const preview = await readPreview();
     assert.deepEqual(preview.agentSandbox.run.filePrompt, ["task.txt"]);
     assert.equal(preview.agentSandbox.branch, "profile-input-check");
+
+    const extraButton = button("Run with another profile");
+    const extraPicker = "#extra-factory-profile-select";
+    await click(extraButton);
+    assert.equal(await (await visible(extraButton)).isEnabled(), false);
+    const extraHtml = await (await visible(extraPicker)).getHTML();
+    assert.equal(extraHtml.includes(">Profile for tests<"), false);
+    assert.equal(extraHtml.includes(">Second profile<"), true);
+    assert.equal(extraHtml.includes(">Repository default<"), true);
+    assert.equal(await (await visible(button("Start run"))).isEnabled(), false);
+    await visible("#extra-profile-required");
+    await (await visible(extraPicker)).selectByVisibleText("Second profile");
+    await text("#extra-run-branch", "profile-input-check-second-profile");
+    await (await visible(extraPicker)).selectByVisibleText("Repository default");
+    await text("#extra-run-branch", "profile-input-check-repo-default");
+    assert.equal(await (await visible(button("Start run"))).isEnabled(), true);
+    assert.equal((await readPreview()).agentSandbox.branch, "profile-input-check");
+    await browser.saveScreenshot(join(artifacts, "extra-profile-run.png"));
+    for (const name of ["Continue", "Resume"]) {
+      await click(newRunModeTab(name));
+      assert.equal(await browser.$(extraPicker).isExisting(), false);
+      assert.equal(await browser.$(extraButton).isExisting(), false);
+    }
+    await click(newRunModeTab("Run"));
+    await text("#extra-run-branch", "profile-input-check-repo-default");
+    await click('main button[aria-label="Remove extra profile"]');
+    assert.equal(await browser.$(extraPicker).isExisting(), false);
+    assert.equal(await (await visible(extraButton)).isEnabled(), true);
+
     await browser.saveScreenshot(join(artifacts, "global-profile-run.png"));
     await click(button("Start run"));
     await text("main h1", "Failed run");

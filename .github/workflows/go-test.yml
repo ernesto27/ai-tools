@@ -73,3 +73,33 @@ jobs:
           go build -o /tmp/agent-sandbox ./cmd/agent-sandbox
           /tmp/agent-sandbox --version
           bash -n install.sh
+
+  wget:
+    name: Test wget
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wget
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: wget/go.mod
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l cmd internal)"
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Run vet
+        run: go vet ./...
+
+      - name: Build CLI
+        run: go build -o /tmp/wget ./cmd/wget
+
+      - name: Check CLI help
+        run: /tmp/wget --version && /tmp/wget --help >/dev/null

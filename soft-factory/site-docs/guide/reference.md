@@ -7,6 +7,7 @@ Run workflow commands from your project directory.
 | `software-factory` | Implement using `run.branch`, then review code, review security, classify risk, and explain changes. |
 | `software-factory continue` | Continue implementation and all enabled stages using `resume.branch`. |
 | `software-factory resume <path>` | Recover a logged run from its saved stage status, appending to the same log folder; uses `resume.branch`. |
+| `software-factory stage NAME --project PATH --branch NAME` | Run exactly one stage on an existing branch, outside the pipeline order. See [Run one stage](#run-one-stage). |
 | `software-factory doctor` | Check `agent-sandbox`, `git`, and `docker` on `PATH`; no configuration required. |
 | `software-factory update` | Install the latest release using the bundled installer. |
 | `software-factory check-version` | Check GitHub for a newer stable release and print JSON with `latest` and `newer`. |
@@ -18,13 +19,13 @@ Run workflow commands from your project directory.
 | Flag | Purpose |
 | --- | --- |
 | `--jira URL` | Use a [Jira Cloud issue](providers-setup/jira.md) as the workflow task. |
-| `--trello URL` | Use a Trello card's title and description as the task for the default workflow, `continue`, or `resume`. |
+| `--trello URL` | Use a Trello card's title and description as the task for the default workflow, `continue`, `resume`, or `stage`. |
 | `--file PATH` | Run the default workflow with one local prompt file and a new branch. |
-| `--image PATH` | Append an image for implementation only; repeat for the default workflow or `continue`. |
+| `--image PATH` | Append an image for implementation only; repeat for the default workflow, `continue`, or `stage implementation`. |
 | `--dry-run` | Show a stage table with actions, agents, and planned publication, followed by settings and the shared task. Does not execute the workflow. Cannot be combined with `--detach`. |
-| `--detach` | Start the default workflow, `continue`, or `resume` in the background on Linux or macOS. |
-| `--no-verification` | Skip automatic Agent Sandbox verification instructions for the default workflow, `continue`, or `resume`. Existing verification files can still be attached to a PR. |
-| `-c`, `--config PATH` | Read this configuration file instead of `software-factory.json`; available for the default workflow, `continue`, `resume`, and `audit`. |
+| `--detach` | Start the default workflow, `continue`, `resume`, or `stage` in the background on Linux or macOS. |
+| `--no-verification` | Skip automatic Agent Sandbox verification instructions for the default workflow, `continue`, `resume`, or `stage`. Existing verification files can still be attached to a PR. |
+| `-c`, `--config PATH` | Read this configuration file instead of `software-factory.json`; available for the default workflow, `continue`, `resume`, `stage`, and `audit`. |
 | `-v`, `--version` | Print the release tag, or `dev` for a local build. |
 | `-h`, `--help` | Show command help. |
 
@@ -38,6 +39,31 @@ Empty or whitespace-only paths are rejected. You can combine `--image` with `--j
 ```bash
 software-factory continue --image 'screenshots/before, desktop.png' --image screenshots/after.png
 ```
+
+## Run one stage
+
+`stage` runs exactly one stage on an existing branch, at any moment, instead of
+the full pipeline. Like `stop`, it requires `--project` and `--branch`.
+
+```bash
+software-factory stage codeReview --project /path/to/project --branch fix-login
+```
+
+- Stage names are case-sensitive: `implementation`, `codeReview`,
+  `securityReview`, `riskClassification`, `reviewChanges`. Other names are
+  rejected with the list of valid stages. Run one stage per call.
+- Factory works from `--project`: `software-factory.json` (or `--config`),
+  `.env`, skills, documents, and logs resolve there, so you can run it from any
+  directory.
+- `implementation` resumes the branch with `agentSandbox.resume` settings, like
+  `continue`. `--image` is accepted only for `implementation`.
+- `riskClassification` uses only review reports produced in the same
+  invocation. On its own it runs without review evidence; it does not reuse
+  reports from earlier runs.
+- A stage disabled in configuration is rejected instead of skipped.
+- Logs go to a `stage-<local-timestamp>` folder that lists only the selected
+  stage. After a successful stage, the critical-files check and the pull
+  request execution summary run as in a full workflow.
 
 For Trello, set `TRELLO_API_KEY` and `TRELLO_API_TOKEN` in the environment or
 project-root `.env`. Use a read-only token from an account that can open the

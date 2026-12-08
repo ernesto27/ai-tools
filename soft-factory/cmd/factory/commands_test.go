@@ -122,7 +122,7 @@ func TestImageFlagRouting(t *testing.T) {
 }
 
 func TestHelpShowsConfigFlags(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"continue", "--help"}, {"resume", "--help"}, {"audit", "--help"}} {
+	for _, args := range [][]string{{"--help"}, {"continue", "--help"}, {"resume", "--help"}, {"audit", "--help"}, {"stage", "--help"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			var output bytes.Buffer
 			cmd := newRootCmd(func(workflowOptions) error {
@@ -140,7 +140,7 @@ func TestHelpShowsConfigFlags(t *testing.T) {
 }
 
 func TestHelpShowsNoVerificationFlag(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"continue", "--help"}, {"resume", "--help"}} {
+	for _, args := range [][]string{{"--help"}, {"continue", "--help"}, {"resume", "--help"}, {"stage", "--help"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			var output bytes.Buffer
 			cmd := newRootCmd(func(workflowOptions) error {

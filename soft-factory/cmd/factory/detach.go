@@ -19,6 +19,8 @@ type startupReply struct {
 func detachedArgs(opts workflowOptions) []string {
 	var args []string
 	switch {
+	case opts.Stage != "":
+		args = append(args, "stage", string(opts.Stage), "--project="+opts.Project, "--branch="+opts.Branch)
 	case opts.ResumePath != "":
 		args = append(args, "resume", opts.ResumePath)
 	case opts.Continue:

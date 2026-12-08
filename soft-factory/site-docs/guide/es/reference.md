@@ -13,18 +13,19 @@ Ejecuta los comandos del flujo de trabajo desde la carpeta del proyecto.
 | `software-factory audit --log /ruta/absoluta/a/etapa.log` | Genera un informe de auditoría HTML junto al registro usando el worktree existente de `resume.branch` o de la `branch` compartida. |
 | `software-factory scheduled-task` | Crea, edita, elimina o lista [flujos programados](#scheduled-tasks). |
 | `software-factory ps` | Lista tus flujos activos y el último estado de sus etapas. |
+| `software-factory stage NOMBRE --project RUTA --branch NOMBRE` | Ejecuta exactamente una etapa sobre una rama existente, fuera del orden del pipeline. Consulta [Ejecutar una etapa](#ejecutar-una-etapa). |
 | `software-factory stop --project RUTA --branch NOMBRE` | Solicita la detención ordenada de un flujo activo. |
 
 | Opción | Propósito |
 | --- | --- |
 | `--jira URL` | Usa una [incidencia de Jira Cloud](providers-setup/jira.md) como tarea del flujo. |
-| `--trello URL` | Usa el título y la descripción de una tarjeta de Trello como tarea en el flujo predeterminado, `continue` o `resume`. |
+| `--trello URL` | Usa el título y la descripción de una tarjeta de Trello como tarea en el flujo predeterminado, `continue`, `resume` o `stage`. |
 | `--file PATH` | Ejecuta el flujo predeterminado con un archivo de tarea local y una rama nueva. |
-| `--image PATH` | Añade una imagen solo para la implementación; se puede repetir en el flujo predeterminado o en `continue`. |
+| `--image PATH` | Añade una imagen solo para la implementación; se puede repetir en el flujo predeterminado, en `continue` o en `stage implementation`. |
 | `--dry-run` | Muestra una tabla de etapas con acciones, agentes y publicación prevista, seguida de la configuración y la tarea compartida. No ejecuta el flujo. No se puede combinar con `--detach`. |
-| `--detach` | Inicia el flujo predeterminado, `continue` o `resume` en segundo plano en Linux o macOS. |
-| `--no-verification` | Omite las instrucciones automáticas de verificación de Agent Sandbox en el flujo predeterminado, `continue` o `resume`. Los archivos de verificación existentes aún pueden adjuntarse a un PR. |
-| `-c`, `--config PATH` | Lee este archivo de configuración en lugar de `software-factory.json`; disponible para el flujo predeterminado, `continue`, `resume` y `audit`. |
+| `--detach` | Inicia el flujo predeterminado, `continue`, `resume` o `stage` en segundo plano en Linux o macOS. |
+| `--no-verification` | Omite las instrucciones automáticas de verificación de Agent Sandbox en el flujo predeterminado, `continue`, `resume` o `stage`. Los archivos de verificación existentes aún pueden adjuntarse a un PR. |
+| `-c`, `--config PATH` | Lee este archivo de configuración en lugar de `software-factory.json`; disponible para el flujo predeterminado, `continue`, `resume`, `stage` y `audit`. |
 | `-v`, `--version` | Muestra la etiqueta de la versión o `dev` para una compilación local. |
 | `-h`, `--help` | Muestra la ayuda del comando. |
 
@@ -39,6 +40,33 @@ vacías o que solo contengan espacios en blanco. Puedes combinar `--image` con `
 ```bash
 software-factory continue --image 'screenshots/before, desktop.png' --image screenshots/after.png
 ```
+
+## Ejecutar una etapa
+
+`stage` ejecuta exactamente una etapa sobre una rama existente, en cualquier
+momento, en lugar del pipeline completo. Igual que `stop`, requiere `--project`
+y `--branch`.
+
+```bash
+software-factory stage codeReview --project /ruta/al/proyecto --branch fix-login
+```
+
+- Los nombres de etapa distinguen mayúsculas: `implementation`, `codeReview`,
+  `securityReview`, `riskClassification`, `reviewChanges`. Otros nombres se
+  rechazan con la lista de etapas válidas. Se ejecuta una etapa por llamada.
+- Factory trabaja desde `--project`: `software-factory.json` (o `--config`),
+  `.env`, skills, documentos y registros se resuelven ahí, así que puedes
+  ejecutarlo desde cualquier directorio.
+- `implementation` retoma la rama con la configuración de `agentSandbox.resume`,
+  como `continue`. `--image` solo se acepta con `implementation`.
+- `riskClassification` usa solo informes de revisión producidos en la misma
+  invocación. Sola, se ejecuta sin evidencia de revisión; no reutiliza informes
+  de ejecuciones anteriores.
+- Una etapa deshabilitada en la configuración se rechaza en lugar de omitirse.
+- Los registros van a una carpeta `stage-<marca-de-tiempo-local>` que lista solo
+  la etapa seleccionada. Tras una etapa exitosa, la comprobación de archivos
+  críticos y el resumen de ejecución en el pull request se ejecutan como en un
+  flujo completo.
 
 Para Trello, define `TRELLO_API_KEY` y `TRELLO_API_TOKEN` en el entorno o en
 el archivo `.env` de la raíz del proyecto. Usa un token de solo lectura de

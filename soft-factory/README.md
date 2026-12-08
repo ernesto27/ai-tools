@@ -29,7 +29,7 @@ It is the single user-maintained workflow configuration source.
 
 By default, the CLI reads `software-factory.json` from the current working
 directory. Pass `--config PATH` (or `-c PATH`) to the default workflow,
-`continue`, `resume`, or `audit` to read another file, for example
+`continue`, `resume`, `stage`, or `audit` to read another file, for example
 `software-factory --config configs/staging.json`. Relative paths inside it stay
 relative to the current working directory. Scheduled tasks use the repository's
 `software-factory.json` by default. Use an absolute `--config` path to select a
@@ -363,9 +363,25 @@ Soft Factory runs these stages in order:
 4. Classify the final risk as **LOW**, **MEDIUM**, **HIGH**, or **UNKNOWN**.
 5. Write a read-only walkthrough of the final changes, including diff lines and flow diagrams.
 
+To run one stage on an existing branch at any moment, outside the pipeline
+order, use `stage` with the project directory and branch:
+
+```bash
+software-factory stage securityReview --project /path/to/project --branch fix-login
+```
+
+Valid stages are `implementation`, `codeReview`, `securityReview`,
+`riskClassification`, and `reviewChanges`; run one per call. Configuration,
+`.env`, skills, documents, and logs resolve from `--project`. `implementation`
+resumes the branch like `continue` and is the only stage that accepts
+`--image`. `riskClassification` uses only review reports from the same
+invocation, so on its own it runs without review evidence. Disabled stages are
+rejected. A successful stage appends its execution summary to the pull request.
+
 New workflows save logs in
 `~/.config/software-factory/logs/<project-folder>-<id>/<sanitized-branch>/run-<local-timestamp>/`.
-`continue` creates a `continue-<local-timestamp>` child. The project folder is
+`continue` creates a `continue-<local-timestamp>` child and `stage` a
+`stage-<local-timestamp>` child. The project folder is
 where you invoke Factory, including a project subfolder inside a monorepo.
 The ID is the first 12 hexadecimal characters of SHA-256 of that folder's
 cleaned absolute path, separating projects with the same local folder name.

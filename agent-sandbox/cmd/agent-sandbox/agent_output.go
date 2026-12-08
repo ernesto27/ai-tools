@@ -15,6 +15,8 @@ func agentOutputFormatter(name string) func(io.Writer, string) (io.WriteCloser, 
 		newDecoder = func() agentoutput.Decoder { return agentoutput.NewClaudeDecoder() }
 	case agentoutput.AgentPi:
 		newDecoder = func() agentoutput.Decoder { return agentoutput.NewPiDecoder() }
+	case agentoutput.AgentOpencode:
+		newDecoder = func() agentoutput.Decoder { return agentoutput.NewOpencodeDecoder() }
 	default:
 		return nil
 	}

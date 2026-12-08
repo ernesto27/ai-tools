@@ -263,10 +263,59 @@ func TestClaudeCredentialSelection(t *testing.T) {
 	}
 }
 
-func TestNewOptionsRejectsAPIKeyForOtherAgents(t *testing.T) {
+func TestNewOptionsRejectsOpencodeAPIKeyWithoutModel(t *testing.T) {
 	_, err := NewOptions(Options{AgentName: "opencode", APIKey: "test-api-key", Branch: "test-branch"})
 	var usageErr UsageError
 	require.ErrorAs(t, err, &usageErr)
+	require.EqualError(t, err, "opencode with apiKey requires a model in provider/model format")
+}
+
+func TestOpencodeCredentialSelection(t *testing.T) {
+	const key = "test-api-key"
+	for _, tc := range []struct {
+		name, keyEnv string
+	}{
+		{name: "host login"},
+		{name: "API key", keyEnv: "DEEPSEEK_API_KEY"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repoDir := setupDeleteTestRepo(t)
+			runGit(t, repoDir, "config", "user.name", "Test User")
+			runGit(t, repoDir, "config", "user.email", "test@example.com")
+			worktree := addDeleteTestWorktree(t, repoDir, "feature")
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			hostDirs := []string{
+				filepath.Join(home, ".config", "opencode"),
+				filepath.Join(home, ".local", "share", "opencode"),
+				filepath.Join(home, ".local", "state", "opencode"),
+			}
+			for _, dir := range hostDirs {
+				require.NoError(t, os.MkdirAll(dir, 0o700))
+			}
+			input := Options{AgentName: "opencode", Model: "deepseek/deepseek-v4-pro", Prompt: "inspect this"}
+			if tc.keyEnv != "" {
+				input.APIKey = key
+			}
+
+			opts, err := NewOptions(input)
+			require.NoError(t, err)
+			got, err := containerOptions(opts, worktree.Path)
+			require.NoError(t, err)
+			require.Equal(t, "opencode", got.Entrypoint)
+			require.Contains(t, got.Args, "deepseek/deepseek-v4-pro#high")
+			require.NotContains(t, strings.Join(got.Args, " "), key)
+			require.Len(t, got.Tmpfs, 1)
+			require.Equal(t, "/opencode-home", got.Tmpfs[0].Path)
+			hasHostMount := slices.ContainsFunc(got.Mounts, func(mount docker.Mount) bool {
+				return slices.Contains(hostDirs, mount.Host)
+			})
+			require.Equal(t, tc.keyEnv == "", hasHostMount)
+			if tc.keyEnv != "" {
+				require.Contains(t, got.Env, tc.keyEnv+"="+key)
+			}
+		})
+	}
 }
 
 func TestPiCredentialSelection(t *testing.T) {
@@ -335,7 +384,7 @@ func TestNewOptionsResolvesSupportedAgentImagePaths(t *testing.T) {
 	image := filepath.Join(t.TempDir(), "mockup.png")
 	require.NoError(t, os.WriteFile(image, []byte("not a real image"), 0o600))
 
-	for _, name := range []string{"codex", "claude", "pi"} {
+	for _, name := range []string{"codex", "claude", "opencode", "pi"} {
 		t.Run(name, func(t *testing.T) {
 			opts, err := NewOptions(Options{AgentName: name, Prompt: "inspect it", Images: []string{image}})
 			require.NoError(t, err)
@@ -350,7 +399,7 @@ func TestNewOptionsResolvesSupportedAgentImagePaths(t *testing.T) {
 
 func TestNewOptionsRejectsNonRegularSupportedAgentImages(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"codex", "claude", "pi"} {
+	for _, name := range []string{"codex", "claude", "opencode", "pi"} {
 		for _, image := range []string{filepath.Join(dir, "missing.png"), dir} {
 			t.Run(name+"/"+filepath.Base(image), func(t *testing.T) {
 				_, err := NewOptions(Options{AgentName: name, Prompt: "inspect it", Images: []string{image}})
@@ -359,11 +408,4 @@ func TestNewOptionsRejectsNonRegularSupportedAgentImages(t *testing.T) {
 			})
 		}
 	}
-}
-
-func TestNewOptionsIgnoresImagesForUnsupportedAgents(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "missing.png")
-	opts, err := NewOptions(Options{AgentName: "opencode", Prompt: "inspect it", Images: []string{missing}})
-	require.NoError(t, err)
-	require.Equal(t, []string{missing}, opts.Images)
 }

@@ -38,9 +38,9 @@ want to reclaim space. It will be rebuilt if needed again.
 
 ## Attach screenshots or reference images
 
-Codex, Claude Code, and Pi accept image attachments. Pass an existing regular
-file on the host for each `--image`. For Pi, choose a model that accepts image
-input.
+All four agents accept image attachments. Pass an existing regular
+file on the host for each `--image`. For Pi and opencode, choose a model that
+accepts image input.
 
 ```bash
 agent-sandbox run -a claude \

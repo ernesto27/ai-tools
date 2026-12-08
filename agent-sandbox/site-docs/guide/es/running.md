@@ -73,13 +73,15 @@ agent-sandbox run -a codex --effort low -q "inspect this repository"
 
 También puedes compartir `effort` en la [configuración JSON](configuration.md#set-effort-globally).
 El valor se pasa a `model_reasoning_effort` en Codex, `--effort` en Claude,
-`--variant` en opencode o `--thinking` en pi. Los valores admitidos dependen del
+la variante del modelo en opencode (`-m provider/model` pasa a ser
+`provider/model#<esfuerzo>`; sin `-m` se usan el modelo y la variante configurados
+en opencode) o `--thinking` en pi. Los valores admitidos dependen del
 agente y modelo; el agente informa los valores no compatibles con su código
 de salida habitual.
 
 ## Leer el registro compacto de actividad {#read-the-compact-audit-feed}
 
-Codex, Claude Code y Pi muestran automáticamente un registro compacto en `run`,
+Los cuatro agentes muestran automáticamente un registro compacto en `run`,
 `resume`, `run-tui` y `resume-tui`. Agrupa comandos, herramientas, cambios de
 archivos y mensajes del agente en entradas con hora.
 
@@ -197,7 +199,7 @@ Estos comandos comparten las opciones de ejecución y la configuración
 de salida. La interfaz de terminal requiere entrada y salida interactivas.
 
 El panel muestra el mismo [registro compacto](#read-the-compact-audit-feed) para
-Codex, Claude Code y Pi, con colores para actividad, avisos y fallos. La transcripción
+los cuatro agentes, con colores para actividad, avisos y fallos. La transcripción
 guarda ese texto formateado. Los registros suelen estar en
 `~/.config/agent-sandbox/logs/`, respetando `XDG_CONFIG_HOME`; contienen el registro
 formateado, no los eventos JSON originales. En macOS están en

@@ -121,7 +121,7 @@ ARG CLAUDE_CODE_VERSION=latest
 RUN npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
 
 ARG OPENCODE_VERSION=latest
-RUN npm install --global "opencode-ai@${OPENCODE_VERSION}"
+RUN npm install --global "@opencode/cli@${OPENCODE_VERSION}"
 
 ARG PI_VERSION=latest
 RUN npm install --global --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"

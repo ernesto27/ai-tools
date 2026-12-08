@@ -14,7 +14,7 @@ matching archive, verifies its SHA-256 checksum, and installs the binary to
 
 - Git, and a Git repository to work in.
 - Docker installed, running, and accessible to your user.
-- An authenticated agent on your host, or an API key for Codex, Claude Code, or Pi.
+- An authenticated agent on your host, or an API key for any of the four agents.
 
 
 ## Install the latest release

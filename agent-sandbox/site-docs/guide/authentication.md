@@ -1,7 +1,7 @@
 # Authentication
 
 Use your agent's existing host session, or supply an API key for Codex,
-Claude Code, or Pi. Both modes use your own provider account.
+Claude Code, opencode, or Pi. Both modes use your own provider account.
 
 ## Use your existing host session
 
@@ -22,7 +22,6 @@ The tool validates and mounts these existing paths:
 | `pi` | `~/.pi/agent/` |
 
 Missing paths cause an error; the tool does not create them for you.
-opencode uses this mode.
 
 ## Use an API key
 
@@ -32,6 +31,7 @@ Pass `--apiKey <key>` on `run`, `resume`, `run-tui`, or `resume-tui`:
 agent-sandbox run -a codex --apiKey "$OPENAI_API_KEY" -q "inspect this repository"
 agent-sandbox resume -b fix-login -a codex --apiKey "$OPENAI_API_KEY" --pr -q "add a regression test"
 agent-sandbox run -a pi -m openrouter/openai/gpt-6-luna --apiKey "$OPENROUTER_API_KEY" -q "inspect this repository"
+agent-sandbox run -a opencode -m deepseek/deepseek-v4-pro --apiKey "$DEEPSEEK_API_KEY" -q "inspect this repository"
 ```
 
 The flag has no shorthand and overrides the selected section's JSON `apiKey`.
@@ -60,6 +60,9 @@ For Claude Code, use `"agent": "claude"` and your Anthropic API key instead.
 For Pi, set `"agent": "pi"` and a `provider/model` ID in `model` or with
 `--model`. API-key mode supports `openai`, `anthropic`, and `openrouter`.
 Use host authentication for Pi's `openai-codex` ChatGPT provider.
+For opencode, set `"agent": "opencode"` and a `provider/model` ID. API-key mode
+supports `deepseek`, `openrouter`, `openai`, `anthropic`, and `opencode`, and
+does not load your host `opencode.json`.
 In JSON, `apiKey` is supported only in the `run` and `resume` sections.
 
 In this mode, the key is supplied to the container as the provider's environment

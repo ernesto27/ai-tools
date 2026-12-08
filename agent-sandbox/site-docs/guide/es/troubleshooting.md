@@ -27,7 +27,7 @@ tu instalación de Docker.
 Ejecuta e inicia sesión con tu agente en el equipo primero. Comprueba todas las
 rutas de la [página de autenticación](authentication.md), incluida `~/.claude.json`
 para Claude Code. No crees archivos vacíos para saltarte la comprobación.
-También puedes usar una clave de API con Codex, Claude Code o Pi.
+También puedes usar una clave de API con cualquiera de los cuatro agentes.
 
 ## La primera ejecución es lenta o falla la preparación de la imagen {#the-first-run-is-slow-or-image-preparation-fails}
 
@@ -72,7 +72,7 @@ las transcripciones suelen estar en `~/.config/agent-sandbox/logs/`, respetando
 
 ## El registro muestra `! OUTPUT` o `? EVENT` {#the-feed-shows-output-or-event}
 
-Codex, Claude Code y Pi usan el [registro compacto de actividad](running.md#read-the-compact-audit-feed).
+Los cuatro agentes usan el [registro compacto de actividad](running.md#read-the-compact-audit-feed).
 `! OUTPUT` incluye un diagnóstico de decodificación y la línea original.
 `? EVENT` puede indicar un evento no compatible, un reintento de API o un aviso
 del servidor MCP. Ninguna etiqueta determina por sí sola si la tarea terminó

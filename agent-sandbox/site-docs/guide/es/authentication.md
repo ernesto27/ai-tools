@@ -1,7 +1,7 @@
 # Autenticación {#authentication}
 
 Usa la sesión del agente que ya tienes en tu entorno local o una clave de API
-para Codex, Claude Code o Pi. En ambos casos usas tu propia cuenta del proveedor.
+para Codex, Claude Code, opencode o Pi. En ambos casos usas tu propia cuenta del proveedor.
 
 ## Usar tu sesión existente {#use-your-existing-host-session}
 
@@ -22,7 +22,6 @@ La herramienta valida y monta estas rutas existentes:
 | `pi` | `~/.pi/agent/` |
 
 Si falta alguna ruta, se produce un error; la herramienta no la crea.
-opencode usa este modo.
 
 ## Usar una clave de API {#use-an-api-key}
 
@@ -32,6 +31,7 @@ Pasa `--apiKey <key>` a `run`, `resume`, `run-tui` o `resume-tui`:
 agent-sandbox run -a codex --apiKey "$OPENAI_API_KEY" -q "inspect this repository"
 agent-sandbox resume -b fix-login -a codex --apiKey "$OPENAI_API_KEY" --pr -q "add a regression test"
 agent-sandbox run -a pi -m openrouter/openai/gpt-6-luna --apiKey "$OPENROUTER_API_KEY" -q "inspect this repository"
+agent-sandbox run -a opencode -m deepseek/deepseek-v4-pro --apiKey "$DEEPSEEK_API_KEY" -q "inspect this repository"
 ```
 
 También puedes crear `agent-sandbox.json` en el directorio de ejecución.
@@ -58,6 +58,9 @@ Para Pi, configura `"agent": "pi"` y un identificador con formato
 `provider/model` en `model` o con `--model`. La autenticación con clave
 admite `openai`, `anthropic` y `openrouter`. Usa la sesión del equipo para el
 proveedor de ChatGPT `openai-codex` de Pi.
+Para opencode, configura `"agent": "opencode"` y un identificador
+`provider/model`. La autenticación con clave admite `deepseek`, `openrouter`,
+`openai`, `anthropic` y `opencode`, y no carga tu `opencode.json` del equipo.
 En JSON, `apiKey` solo se admite en las secciones `run` y `resume`.
 
 En este modo, la clave se entrega al contenedor mediante la variable de entorno

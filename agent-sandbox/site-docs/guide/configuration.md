@@ -69,8 +69,10 @@ is being used, including when CLI flags override invalid values.
 All four execution commands accept `--apiKey <key>` and repeatable
 `--reviewers <username>`, without shorthands. The API key flag replaces the
 selected section's key; `--apiKey=""` selects host authentication and its required
-mounts. Codex, Claude Code, and Pi accept API keys. With a key, Pi requires a
-`provider/model` ID and supports `openai`, `anthropic`, and `openrouter`.
+mounts. All four agents accept API keys. With a key, Pi requires a
+`provider/model` ID and supports `openai`, `anthropic`, and `openrouter`;
+opencode also requires one and supports `deepseek`, `openrouter`, `openai`,
+`anthropic`, and `opencode`.
 Flag values are visible in the host process list. On shared hosts, prefer JSON
 `apiKey` and keep `agent-sandbox.json` readable only by you (for example,
 `chmod 600 agent-sandbox.json`) and out of Git (for example, listed in

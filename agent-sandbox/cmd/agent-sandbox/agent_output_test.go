@@ -56,6 +56,16 @@ func TestAgentOutputFormatter(t *testing.T) {
 		{"pi failed tool without a start", agentoutput.AgentPi,
 			`{"type":"tool_execution_end","toolCallId":"one","toolName":"bash","result":{"content":[{"type":"text","text":"command failed"}]},"isError":true}`,
 			"TIME  ! FAILED\n            bash\n            failed\n            command failed\n\n"},
+		{"opencode command, text and usage", agentoutput.AgentOpencode,
+			`{"type":"tool_use","part":{"type":"tool","id":"call_1","tool":"shell","state":{"status":"completed","input":{"command":"echo hi"},"output":"hi","metadata":{"metadata":{"exit":0}}}}}` + "\n" +
+				`{"type":"text","part":{"type":"text","text":"done"}}` + "\n" +
+				`{"type":"step_finish","part":{"reason":"stop","cost":0,"tokens":{"input":10,"output":3,"reasoning":2,"cache":{"read":4,"write":0}}}}`,
+			"TIME  + RESULT\n            echo hi\n            exit 0\n\n" +
+				"TIME    AGENT\n            done\n\n" +
+				`{"type":"usage","agent":"opencode","usage":{"input_tokens":14,"cached_input_tokens":4,"output_tokens":5,"total_tokens":19,"total_cost_usd":0,"cache_write_input_tokens":0}}` + "\n"},
+		{"opencode run error", agentoutput.AgentOpencode,
+			`{"type":"error","error":{"type":"provider.no-route","message":"Model unavailable: deepseek/missing"}}`,
+			"TIME  ! FAILED\n            Model unavailable: deepseek/missing\n\n"},
 		{"empty", agentoutput.AgentClaude, "", ""},
 	} {
 		for _, chunk := range []struct {
@@ -86,9 +96,7 @@ func TestAgentOutputFormatter(t *testing.T) {
 			})
 		}
 	}
-	for _, name := range []string{"opencode", "unknown"} {
-		require.Nil(t, agentOutputFormatter(name))
-	}
+	require.Nil(t, agentOutputFormatter("unknown"))
 }
 
 func TestAgentOutputFormatterStreamsLargeEvents(t *testing.T) {

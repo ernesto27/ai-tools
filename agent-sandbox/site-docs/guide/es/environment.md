@@ -39,9 +39,9 @@ recuperar espacio. Se reconstruirá si vuelve a ser necesaria.
 
 ## Adjuntar capturas o imágenes de referencia {#attach-screenshots-or-reference-images}
 
-Codex, Claude Code y Pi aceptan imágenes adjuntas. Pasa un archivo regular
-existente en tu entorno local por cada `--image`. Para Pi, elige un modelo que
-acepte imágenes.
+Los cuatro agentes aceptan imágenes adjuntas. Pasa un archivo regular
+existente en tu entorno local por cada `--image`. Para Pi y opencode, elige un
+modelo que acepte imágenes.
 
 ```bash
 agent-sandbox run -a claude \

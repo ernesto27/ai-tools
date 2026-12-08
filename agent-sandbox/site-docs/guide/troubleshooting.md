@@ -26,7 +26,7 @@ Docker or correct your user's access using your Docker installation's guidance.
 Run and authenticate your selected agent on the host first. Check every path
 listed on the [authentication page](authentication.md), including
 `~/.claude.json` for Claude Code. Do not create empty files to bypass the check.
-Codex, Claude Code, and Pi also support API-key authentication.
+All four agents also support API-key authentication.
 
 ## The first run is slow, or image preparation fails
 
@@ -70,7 +70,7 @@ TUI transcripts normally live under `~/.config/agent-sandbox/logs/`, honoring
 
 ## The feed shows `! OUTPUT` or `? EVENT`
 
-Codex, Claude Code, and Pi use the [compact audit feed](running.md#read-the-compact-audit-feed).
+All four agents use the [compact audit feed](running.md#read-the-compact-audit-feed).
 `! OUTPUT` includes a decoding diagnostic and the original output line.
 `? EVENT` can report an unsupported event type, an API retry, or an MCP server
 notice. Neither label alone determines whether the task succeeded; check the

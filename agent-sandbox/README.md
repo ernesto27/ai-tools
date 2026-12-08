@@ -52,9 +52,8 @@ go build -o agent-sandbox ./cmd/agent-sandbox
 - Docker running.
 - Git and a Git repository: run the command from any directory inside the
   repository.
-- An authenticated session for the selected agent on the host or, for Codex,
-  Claude Code, and Pi, an API key through `--apiKey` or `./agent-sandbox.json`.
-  opencode requires the host session.
+- An authenticated session for the selected agent on the host, or an API key
+  through `--apiKey` or `./agent-sandbox.json`.
 
 | Agent | Host configuration when not using `apiKey` |
 | --- | --- |
@@ -110,7 +109,7 @@ agent-sandbox resume [--dry-run] [--no-verification] -b <branch> -a <codex|claud
 | --- | --- |
 | `-b`, `--branch` | Optional. Branch for the separate worktree; generated if omitted. |
 | `-a`, `--agent` | Required. One of `codex`, `claude`, `opencode`, or `pi`. |
-| `--apiKey <key>` | Optional. Provider API key for Codex, Claude Code, or Pi on `run`, `resume`, `run-tui`, and `resume-tui`. Overrides the section's JSON key. `--apiKey=""` selects host authentication. Pi requires a `provider/model` ID when using a key. |
+| `--apiKey <key>` | Optional. Provider API key for Codex, Claude Code, opencode, or Pi on `run`, `resume`, `run-tui`, and `resume-tui`. Overrides the section's JSON key. `--apiKey=""` selects host authentication. Pi and opencode require a `provider/model` ID when using a key. |
 | `--reviewers <username>` | Optional. Repeat for each GitHub username on `run`, `resume`, `run-tui`, and `resume-tui`. Replaces `run.reviewers`; `--reviewers=""` alone clears it. Validated but has no effect on resume. No shorthand. |
 | `-m`, `--model` | Optional. Overrides the model selected by the agent. |
 | `--effort` | Optional. Agent effort; defaults to `high`. Passed through without checking supported levels. |
@@ -127,9 +126,9 @@ agent-sandbox resume [--dry-run] [--no-verification] -b <branch> -a <codex|claud
 | `-c`, `--commitMessage` | Optional. With `--push` or `--pr`, instructs the agent to use this exact message for the commit inside the container. |
 | `-f`, `--filePrompt` | Repeatable. Files whose contents form the agent instructions in order, instead of `-q` or `--query`. |
 | `--file <path>` | Optional and repeatable. Mounts any existing regular file read-only for every agent. Filenames are preserved under `/agent-sandbox-files/<number>/`; a filename-to-container-path list is added to the prompt. |
-| `--image <file>` | Optional and repeatable. Attaches images to the initial prompt for Codex, Claude Code, or Pi. Each path must be an existing regular file on the host. Pi requires a model that accepts image input. |
+| `--image <file>` | Optional and repeatable. Attaches images to the initial prompt for any of the four agents. Each path must be an existing regular file on the host. Pi and opencode require a model that accepts image input. |
 
-Codex, Claude Code, and Pi display tool activity and assistant messages during a
+All four agents display tool activity and assistant messages during a
 run in the CLI and TUI. Usage appears as a JSON line when the agent reports it.
 
 Without `-p`/`--push` or `--pr`, changes remain uncommitted in the worktree.
@@ -319,16 +318,21 @@ without re-requesting them. `resume` and `resume-tui` validate reviewer flag syn
 then ignore valid values, including clearing: they preserve existing reviewers.
 With `--pr`, resume still requires an existing open PR.
 
-### API keys for Codex, Claude Code, and Pi
+### API keys
 
 All four execution commands accept `--apiKey <key>`, without a shorthand.
 It overrides the selected section's JSON `apiKey`. Omit the flag to use that
 section's key and existing defaults. Pass `--apiKey=""` to clear a configured
 key and use host authentication, including its required configuration mounts.
-Codex, Claude Code, and Pi pass keys to the container environment and use a
+All four agents pass keys to the container environment and use a
 disposable home. For Pi, set a model in `provider/model` format with `--model`
 or JSON `model`. Pi API-key mode supports `openai`, `anthropic`, and `openrouter`.
 The `openai-codex` provider uses Pi's host ChatGPT sign-in.
+opencode also requires a `provider/model` model. Its API-key mode supports
+`deepseek`, `openrouter`, `openai`, `anthropic`, and `opencode`; the key goes to
+the provider's variable (for example `DEEPSEEK_API_KEY`), and the container gets
+none of your opencode configuration, so custom providers and MCP servers from
+`opencode.json` are unavailable.
 A `--apiKey` value is part of the host process arguments for the whole run, so
 other local users and processes can read it from the process list (for example
 `ps`), and a literal value may be saved in shell history. Referencing an
@@ -341,6 +345,7 @@ Git (for example, listed in `.gitignore`).
 agent-sandbox run -a codex --apiKey "$OPENAI_API_KEY" -q "inspect this repository"
 agent-sandbox resume -b fix-login -a codex --apiKey "$OPENAI_API_KEY" --pr -q "add a regression test"
 agent-sandbox run -a pi -m openrouter/openai/gpt-6-luna --apiKey "$OPENROUTER_API_KEY" -q "inspect this repository"
+agent-sandbox run -a opencode -m deepseek/deepseek-v4-pro --apiKey "$DEEPSEEK_API_KEY" -q "inspect this repository"
 ```
 
 Alternatively, add `apiKey` to the `run` or `resume` JSON section you will execute.
@@ -430,7 +435,9 @@ agent-sandbox run -a codex --effort low -q "inspect this repository"
 ```
 
 The value is passed to Codex's `model_reasoning_effort`, Claude's `--effort`,
-opencode's `--variant`, or pi's `--thinking`. Supported levels depend on the
+opencode's model variant (`-m provider/model` becomes `provider/model#<effort>`;
+without `-m`, opencode's configured model and variant apply), or pi's
+`--thinking`. Supported levels depend on the
 agent and model; the agent reports unsupported values and its exit status is
 propagated. The sandbox does not validate levels or modify host agent settings.
 
@@ -504,7 +511,7 @@ Read the prompt from multiple files:
 agent-sandbox run -b prompt-file-test -a codex -f context.md -f task.md
 ```
 
-Attach one or more images to the initial prompt for Codex, Claude Code, or Pi.
+Attach one or more images to the initial prompt for any of the four agents.
 
 ```bash
 agent-sandbox run -a claude \

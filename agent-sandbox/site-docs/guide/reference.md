@@ -16,7 +16,7 @@
 | `worktree-delete -b <branch> [--force]` | Remove a worktree and its local branch. |
 | `worktree-delete-all [--yes]` | Remove all registered tasks for the current repository, including uncommitted work. |
 
-Codex, Claude Code, and Pi show a [compact audit feed](running.md#read-the-compact-audit-feed)
+All four agents show a [compact audit feed](running.md#read-the-compact-audit-feed)
 in all four execution commands. Plain commands support redirection; TUI commands
 require interactive terminal input and output.
 
@@ -43,14 +43,14 @@ The table shows which flags also apply to the TUI commands.
 | `--no-verification` | Omit automatic verification instructions for this invocation. Applies to all four execution commands. See [verification evidence](running.md#review-verification-evidence). |
 | `-b`, `--branch` | Task branch. Generated for new tasks if omitted; required for resumes. |
 | `-a`, `--agent` | `codex`, `claude`, `opencode`, or `pi`; required unless supplied by JSON. |
-| `--apiKey <key>` | Provider API key for Codex, Claude Code, or Pi. Overrides the section's JSON key. `--apiKey=""` selects host authentication. Pi requires a `provider/model` ID when using a key. |
+| `--apiKey <key>` | Provider API key for Codex, Claude Code, opencode, or Pi. Overrides the section's JSON key. `--apiKey=""` selects host authentication. Pi and opencode require a `provider/model` ID when using a key. |
 | `--reviewers <username>` | Repeat for each GitHub username. Replaces `run.reviewers`; `--reviewers=""` alone clears it. Validated but ignored on resume. No shorthand. |
 | `-m`, `--model` | Override the model selected for the agent. |
 | `--effort` | Agent effort. Defaults to `high`; the agent checks supported levels. |
 | `-q`, `--query` | Task instructions. |
 | `-f`, `--filePrompt` | Repeatable. Read task instructions from files in order, instead of `-q`. |
 | `-i`, `--baseImage` | Build the sandbox image from a compatible external base. |
-| `--image` | Attach an image to Codex, Claude Code, or Pi. Repeat for multiple files. |
+| `--image` | Attach an image to any of the four agents. Repeat for multiple files. |
 | `--file` | Mount a regular file read-only for any agent; repeat for multiple files. See [reference files](environment.md#mount-reference-files). |
 | `--folder` | Mount an existing directory read-only for any agent; repeat for multiple folders. CLI only. See [reference folders](environment.md#mount-reference-folders). |
 | `-p`, `--push` | Ask the agent to commit, then push from the host. |

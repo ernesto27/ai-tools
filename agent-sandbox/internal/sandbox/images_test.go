@@ -27,7 +27,7 @@ func TestAddImageMountsUsesAgentImageCapability(t *testing.T) {
 	}{
 		{name: "codex", wantPaths: wantPaths, wantMounts: wantMounts},
 		{name: "claude", wantPaths: wantPaths, wantMounts: wantMounts},
-		{name: "opencode"},
+		{name: "opencode", wantPaths: wantPaths, wantMounts: wantMounts},
 		{name: "pi", wantPaths: wantPaths, wantMounts: wantMounts},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -40,4 +40,23 @@ func TestAddImageMountsUsesAgentImageCapability(t *testing.T) {
 			require.Equal(t, tt.wantMounts, runOpts.Mounts)
 		})
 	}
+}
+
+// textOnlyAgent keeps the capability honest now that every registered agent
+// accepts images: it is the only way to reach the unsupported branch.
+type textOnlyAgent struct{ agent.Agent }
+
+func (textOnlyAgent) SupportsImages() bool { return false }
+
+func TestAddImageMountsSkipsAgentsWithoutImageSupport(t *testing.T) {
+	codex, err := agent.Lookup("codex")
+	require.NoError(t, err)
+
+	runOpts := docker.RunOptions{}
+	paths := addImageMounts(&runOpts, Options{
+		Agent:  textOnlyAgent{codex},
+		Images: []string{"/host/mockup.png"},
+	})
+	require.Nil(t, paths)
+	require.Empty(t, runOpts.Mounts)
 }

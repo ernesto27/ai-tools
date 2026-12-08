@@ -72,13 +72,15 @@ agent-sandbox run -a codex --effort low -q "inspect this repository"
 
 You can also set a shared `effort` in [JSON configuration](configuration.md#set-effort-globally).
 The value goes to Codex's `model_reasoning_effort`, Claude's `--effort`,
-opencode's `--variant`, or pi's `--thinking`. Supported values depend on the
+opencode's model variant (`-m provider/model` becomes `provider/model#<effort>`;
+without `-m`, opencode's configured model and variant apply), or pi's
+`--thinking`. Supported values depend on the
 agent and model; unsupported values are reported by the agent with its normal
 exit status.
 
 ## Read the compact audit feed
 
-Codex, Claude Code, and Pi automatically show a compact audit feed in `run`,
+All four agents automatically show a compact audit feed in `run`,
 `resume`, `run-tui`, and `resume-tui`. It groups commands, tool activity, file
 changes, and agent messages into timestamped entries.
 
@@ -197,7 +199,7 @@ Use `run` or `resume` for `--dry-run`, scripts, and redirected output. The
 terminal UI requires interactive input and output.
 
 The output panel shows the same [compact audit feed](#read-the-compact-audit-feed)
-for Codex, Claude Code, and Pi, with colors for activity, notices, and failures.
+for all four agents, with colors for activity, notices, and failures.
 The TUI transcript records that formatted text. Logs normally live under
 `~/.config/agent-sandbox/logs/`, honoring `XDG_CONFIG_HOME`; they contain the
 formatted feed rather than the original agent JSON event stream. On macOS,

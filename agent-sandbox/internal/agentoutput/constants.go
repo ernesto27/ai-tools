@@ -4,6 +4,7 @@ const (
 	AgentCodex    = "codex"
 	AgentClaude   = "claude"
 	AgentPi       = "pi"
+	AgentOpencode = "opencode"
 	separator     = "---------------------------------------------\n"
 	timeLayout    = "15:04:05"
 	detailIndent  = "            "

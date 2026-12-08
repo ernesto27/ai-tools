@@ -473,3 +473,14 @@ func TestBranchDirectoryRejectsSymlinks(t *testing.T) {
 		})
 	}
 }
+
+func TestNewRunStageCommand(t *testing.T) {
+	prepareLogTestDirectory(t)
+	run, err := NewRun("feature", CommandStage, []config.Stage{config.StageCodeReview})
+	require.NoError(t, err)
+	t.Cleanup(func() { run.Finish(nil) })
+	require.True(t, strings.HasPrefix(filepath.Base(run.Path()), CommandStage+"-"), run.Path())
+
+	_, err = NewRun("feature", "review", nil)
+	require.EqualError(t, err, `unsupported execution log command "review"`)
+}

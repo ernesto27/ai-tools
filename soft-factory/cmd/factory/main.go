@@ -50,14 +50,17 @@ func main() {
 
 // workflowOptions holds the parsed command-line inputs for one workflow run.
 type workflowOptions struct {
-	JiraURL        string
-	TrelloURL      string
-	TaskFile       string
-	Images         []string
-	ConfigPath     string
-	Continue       bool
-	ResumePath     string
-	StartStage     config.Stage
+	JiraURL    string
+	TrelloURL  string
+	TaskFile   string
+	Images     []string
+	ConfigPath string
+	Continue   bool
+	ResumePath string
+	StartStage config.Stage
+	// Stage, when set, runs only this stage; Project is the directory to work from.
+	Stage          config.Stage
+	Project        string
 	Branch         string
 	NoVerification bool
 
@@ -65,6 +68,12 @@ type workflowOptions struct {
 }
 
 func runWorkflow(opts workflowOptions) error {
+	if opts.Project != "" {
+		// Configuration, .env, skills, documents, and logs all resolve from the project directory.
+		if err := os.Chdir(opts.Project); err != nil {
+			return fmt.Errorf("change to project directory: %w", err)
+		}
+	}
 	if err := loadEnvironment(); err != nil {
 		return err
 	}
@@ -85,7 +94,15 @@ func runWorkflow(opts workflowOptions) error {
 		cfg.AgentSandbox.Run.FilePrompt = &paths
 	}
 
+	if opts.Stage != "" {
+		// An explicitly selected stage runs even when configuration disables it.
+		enableStage(&cfg, opts.Stage)
+	}
+
 	shouldRun := func(stage config.Stage) bool {
+		if opts.Stage != "" {
+			return stage == opts.Stage
+		}
 		return opts.StartStage == "" || slices.Index(config.Stages, stage) >= slices.Index(config.Stages, opts.StartStage)
 	}
 
@@ -141,6 +158,10 @@ func runWorkflow(opts workflowOptions) error {
 		command = executionlog.CommandContinue
 	}
 	planned := plannedStages(cfg)
+	if opts.Stage != "" {
+		command = executionlog.CommandStage
+		planned = []config.Stage{opts.Stage}
+	}
 	if opts.ResumePath != "" {
 		runLog, err = executionlog.OpenRun(opts.ResumePath, branch, planned)
 	} else {
@@ -229,7 +250,8 @@ func runWorkflow(opts workflowOptions) error {
 				disabledReviews = append(disabledReviews, review.stage)
 			}
 			if !shouldRun(review.stage) {
-				if !cfg.StageDisabled(review.stage) && shouldRun(config.StageRiskClassification) && !cfg.StageDisabled(config.StageRiskClassification) {
+				// A single-stage run uses only reports produced in this invocation.
+				if opts.Stage == "" && !cfg.StageDisabled(review.stage) && shouldRun(config.StageRiskClassification) && !cfg.StageDisabled(config.StageRiskClassification) {
 					filename := ".soft-factory-stage-changes-" + rand.Text() + "-review.txt"
 					worktree, err := executionlog.WorktreeForBranch(ctx, branch)
 					if err != nil {
@@ -275,7 +297,7 @@ func runWorkflow(opts workflowOptions) error {
 		if err := runStage(input, cfg, config.StageReviewChanges, "\nStarting final change walkthrough...", func() error {
 			return sandbox.ReviewChanges(input)
 		}); err != nil {
-			if input.Context.Err() != nil || opts.ResumePath != "" {
+			if input.Context.Err() != nil || opts.ResumePath != "" || opts.Stage != "" {
 				return err
 			}
 			fmt.Fprintf(os.Stderr, "Warning: final change walkthrough unavailable: %v; continuing execution.\n", err)
@@ -347,6 +369,22 @@ func workflowBranch(cfg config.Config, opts workflowOptions) (string, bool) {
 		return *section.Branch, true
 	}
 	return settings.Branch, settings.Branch != ""
+}
+
+// enableStage clears the configuration disable flag for one stage.
+func enableStage(cfg *config.Config, stage config.Stage) {
+	switch stage {
+	case config.StageImplementation:
+		cfg.Stages.Implementation.Disabled = false
+	case config.StageCodeReview:
+		cfg.Stages.CodeReview.Disabled = false
+	case config.StageSecurityReview:
+		cfg.Stages.SecurityReview.Disabled = false
+	case config.StageRiskClassification:
+		cfg.Stages.RiskClassification.Disabled = false
+	case config.StageReviewChanges:
+		cfg.Stages.ReviewChanges.Disabled = false
+	}
 }
 
 // plannedStages lists enabled stage identifiers in pipeline order.

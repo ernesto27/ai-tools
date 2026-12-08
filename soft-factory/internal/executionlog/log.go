@@ -31,6 +31,8 @@ const (
 	CommandRun = "run"
 	// CommandContinue identifies a continued workflow invocation.
 	CommandContinue = "continue"
+	// CommandStage identifies a single-stage invocation.
+	CommandStage = "stage"
 
 	StatusInterrupted = "INTERRUPTED"
 	StatusFailed      = "FAILED"
@@ -79,14 +81,14 @@ type Run struct {
 }
 
 // NewRun initializes a private invocation directory under the branch's log folder.
-// command identifies the invocation as "run" or "continue".
+// command identifies the invocation as "run", "continue", or "stage".
 // planned lists, in order, the stage labels this run will execute; stages
 // disabled for the run are omitted from the header.
 func NewRun(branch, command string, planned []config.Stage) (*Run, error) {
 	if strings.TrimSpace(branch) == "" {
 		return nil, fmt.Errorf("execution log requires a branch")
 	}
-	if command != CommandRun && command != CommandContinue {
+	if command != CommandRun && command != CommandContinue && command != CommandStage {
 		return nil, fmt.Errorf("unsupported execution log command %q", command)
 	}
 	workingDirectory, err := os.Getwd()

@@ -73,6 +73,7 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	root.AddCommand(newVersionCheckCmd())
 	root.AddCommand(newContinueCmd(run))
 	root.AddCommand(newResumeCmd(run))
+	root.AddCommand(newStageCmd(run))
 	root.AddCommand(newAuditCmd())
 	root.AddCommand(newScheduledTaskCmd())
 	root.AddCommand(newProcessesCmd())

@@ -62,7 +62,7 @@ software-factory stage codeReview --project /ruta/al/proyecto --branch fix-login
 - `riskClassification` usa solo informes de revisión producidos en la misma
   invocación. Sola, se ejecuta sin evidencia de revisión; no reutiliza informes
   de ejecuciones anteriores.
-- Una etapa deshabilitada en la configuración se rechaza en lugar de omitirse.
+- La etapa seleccionada se ejecuta aunque `stages.<name>.disabled` sea `true`.
 - Los registros van a una carpeta `stage-<marca-de-tiempo-local>` que lista solo
   la etapa seleccionada. Tras una etapa exitosa, la comprobación de archivos
   críticos y el resumen de ejecución en el pull request se ejecutan como en un

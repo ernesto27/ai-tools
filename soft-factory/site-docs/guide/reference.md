@@ -60,7 +60,7 @@ software-factory stage codeReview --project /path/to/project --branch fix-login
 - `riskClassification` uses only review reports produced in the same
   invocation. On its own it runs without review evidence; it does not reuse
   reports from earlier runs.
-- A stage disabled in configuration is rejected instead of skipped.
+- The selected stage runs even when `stages.<name>.disabled` is `true`.
 - Logs go to a `stage-<local-timestamp>` folder that lists only the selected
   stage. After a successful stage, the critical-files check and the pull
   request execution summary run as in a full workflow.

@@ -375,8 +375,8 @@ Valid stages are `implementation`, `codeReview`, `securityReview`,
 `.env`, skills, documents, and logs resolve from `--project`. `implementation`
 resumes the branch like `continue` and is the only stage that accepts
 `--image`. `riskClassification` uses only review reports from the same
-invocation, so on its own it runs without review evidence. Disabled stages are
-rejected. A successful stage appends its execution summary to the pull request.
+invocation, so on its own it runs without review evidence. The selected stage
+runs even when `stages.<name>.disabled` is true. A successful stage appends its execution summary to the pull request.
 
 New workflows save logs in
 `~/.config/software-factory/logs/<project-folder>-<id>/<sanitized-branch>/run-<local-timestamp>/`.

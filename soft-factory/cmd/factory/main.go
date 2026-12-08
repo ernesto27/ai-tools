@@ -94,8 +94,9 @@ func runWorkflow(opts workflowOptions) error {
 		cfg.AgentSandbox.Run.FilePrompt = &paths
 	}
 
-	if opts.Stage != "" && cfg.StageDisabled(opts.Stage) {
-		return fmt.Errorf("stage %s is disabled in configuration", opts.Stage)
+	if opts.Stage != "" {
+		// An explicitly selected stage runs even when configuration disables it.
+		enableStage(&cfg, opts.Stage)
 	}
 
 	shouldRun := func(stage config.Stage) bool {
@@ -368,6 +369,22 @@ func workflowBranch(cfg config.Config, opts workflowOptions) (string, bool) {
 		return *section.Branch, true
 	}
 	return settings.Branch, settings.Branch != ""
+}
+
+// enableStage clears the configuration disable flag for one stage.
+func enableStage(cfg *config.Config, stage config.Stage) {
+	switch stage {
+	case config.StageImplementation:
+		cfg.Stages.Implementation.Disabled = false
+	case config.StageCodeReview:
+		cfg.Stages.CodeReview.Disabled = false
+	case config.StageSecurityReview:
+		cfg.Stages.SecurityReview.Disabled = false
+	case config.StageRiskClassification:
+		cfg.Stages.RiskClassification.Disabled = false
+	case config.StageReviewChanges:
+		cfg.Stages.ReviewChanges.Disabled = false
+	}
 }
 
 // plannedStages lists enabled stage identifiers in pipeline order.

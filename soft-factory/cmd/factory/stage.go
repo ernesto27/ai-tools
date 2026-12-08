@@ -22,7 +22,7 @@ func newStageCmd(run func(workflowOptions) error) *cobra.Command {
 			"Factory works from --project: software-factory.json (or --config), .env, skills, documents, and logs\n" +
 			"resolve there. The implementation stage resumes the branch with agentSandbox.resume settings.\n" +
 			"riskClassification uses only review reports produced in the same invocation, so on its own it runs\n" +
-			"without review evidence. A stage disabled in configuration is rejected. After a successful stage,\n" +
+			"without review evidence. The selected stage runs even when configuration disables it. After a successful stage,\n" +
 			"the execution summary is appended to the branch's pull request as in a full run.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

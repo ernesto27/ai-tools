@@ -131,6 +131,8 @@ func TestStageWorkflowRunsOnlySelectedStageInProject(t *testing.T) {
 	git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
 		"commit", "--allow-empty", "-qm", "initial")
 	require.NoError(t, os.WriteFile(filepath.Join(project, "task.txt"), []byte("Stage task"), 0600))
+	// Stages run on an existing branch worktree, as created by an earlier workflow.
+	git("worktree", "add", "-q", "-b", "feature-x", filepath.Join(t.TempDir(), "feature-x"))
 
 	bin := t.TempDir()
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -152,8 +154,12 @@ exit 23
 			[]string{"resume " + wantProject}},
 		{"risk classification only", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}}}`, config.StageRiskClassification, "",
 			[]string{"resume " + wantProject}},
-		{"disabled stage", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":{"codeReview":{"disabled":true}}}`,
-			config.StageCodeReview, "stage codeReview is disabled in configuration", nil},
+		{"disabled stage still runs", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":{"codeReview":{"disabled":true}}}`,
+			config.StageCodeReview, "", []string{"resume " + wantProject}},
+		{"disabled risk classification still runs", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":{"riskClassification":{"disabled":true}}}`,
+			config.StageRiskClassification, "", []string{"resume " + wantProject}},
+		{"disabled review changes still runs", `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":{"reviewChanges":{"disabled":true}}}`,
+			config.StageReviewChanges, "", []string{"resume " + wantProject}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())

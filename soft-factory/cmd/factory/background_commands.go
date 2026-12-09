@@ -77,11 +77,19 @@ func activeStage(logDir string) (string, string) {
 
 func newStopCmd() *cobra.Command {
 	var project, branch string
+	var wait bool
 	cmd := &cobra.Command{
 		Use:   "stop",
 		Short: "Request a graceful stop by project and branch",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if wait {
+				if err := executionlog.StopActiveAndWait(project, branch); err != nil {
+					return err
+				}
+				_, err := fmt.Fprintf(cmd.OutOrStdout(), "Workflow stopped for branch %q in %q.\n", branch, project)
+				return err
+			}
 			if err := executionlog.StopActive(project, branch); err != nil {
 				return err
 			}
@@ -91,6 +99,7 @@ func newStopCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&project, "project", "", "Project directory")
 	cmd.Flags().StringVar(&branch, "branch", "", "Exact workflow branch name")
+	cmd.Flags().BoolVar(&wait, "wait", false, "Wait up to 60 seconds for the workflow to exit")
 	_ = cmd.MarkFlagRequired("project")
 	_ = cmd.MarkFlagRequired("branch")
 	return cmd

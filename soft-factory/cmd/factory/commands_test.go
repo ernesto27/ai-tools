@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -192,6 +193,46 @@ func TestVersionFlags(t *testing.T) {
 
 			got, want := output.String(), releaseTag+"\n"
 			assert.Equal(t, want, got)
+		})
+	}
+}
+
+func TestDetachedAuditArgs(t *testing.T) {
+	require.Equal(t, []string{"audit", "--log=/l/run.log"}, detachedAuditArgs("/l/run.log", ""))
+	require.Equal(t, []string{"audit", "--log=/l/run.log", "--config=alt.json"}, detachedAuditArgs("/l/run.log", "alt.json"))
+}
+
+func TestAuditSubcommands(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	project := t.TempDir()
+	tests := []struct {
+		name    string
+		args    []string
+		wantOut string
+		wantErr string
+	}{
+		{name: "detach rejects relative log", args: []string{"audit", "--log", "run.log", "--detach"}, wantErr: "absolute log path"},
+		{name: "stop requires log", args: []string{"audit", "stop"}, wantErr: "log"},
+		{name: "stop without audit", args: []string{"audit", "stop", "--log", filepath.Join(project, "run.log")}, wantErr: "no active audit"},
+		{name: "ps without audits", args: []string{"audit", "ps"}, wantOut: "No active audits.\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var output bytes.Buffer
+			cmd := newRootCmd(func(workflowOptions) error {
+				require.FailNow(t, "audit invoked the workflow")
+				return nil
+			})
+			cmd.SetArgs(tt.args)
+			cmd.SetOut(&output)
+			cmd.SetErr(io.Discard)
+			err := cmd.Execute()
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.wantOut, output.String())
 		})
 	}
 }

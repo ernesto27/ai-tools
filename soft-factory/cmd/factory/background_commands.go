@@ -29,7 +29,7 @@ func dispatchWorkflow(cmd *cobra.Command, opts workflowOptions, run func(workflo
 	if !detach {
 		return run(opts)
 	}
-	pid, err := startDetached(detachedArgs(opts))
+	pid, err := startDetached(detachedArgs(opts), nil)
 	if err != nil {
 		return err
 	}

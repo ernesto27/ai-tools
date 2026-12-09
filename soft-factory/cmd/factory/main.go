@@ -33,8 +33,21 @@ var version = "dev"
 
 const factoryConfigFile = "software-factory.json"
 
+// reportDetachedStartup is set when this process is a detached child; commands
+// other than workflows call it once they are past startup validation.
+var reportDetachedStartup func(error)
+
 func main() {
 	report := startupReporter()
+	started := false
+	if report != nil {
+		send := report
+		report = func(err error) {
+			started = started || err == nil
+			send(err)
+		}
+	}
+	reportDetachedStartup = report
 	err := newRootCmd(func(opts workflowOptions) error {
 		opts.reportStartup = report
 		return runWorkflow(opts)
@@ -43,7 +56,11 @@ func main() {
 		if report != nil {
 			report(err)
 		}
-		fmt.Fprintln(os.Stderr, "Error:", err)
+		// The detached parent prints startup failures; a refused child must not
+		// write them into output it shares with a running process.
+		if report == nil || started {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+		}
 		os.Exit(1)
 	}
 }

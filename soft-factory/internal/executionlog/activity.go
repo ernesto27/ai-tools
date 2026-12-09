@@ -71,7 +71,12 @@ func TrackActive(dir, branch string) (*os.File, error) {
 }
 
 func publishActivity(file *os.File, path string, run ActiveRun) error {
-	if err := json.NewEncoder(file).Encode(run); err != nil {
+	return publishRecord(file, path, run)
+}
+
+// publishRecord writes record, locks file, and renames it into place.
+func publishRecord(file *os.File, path string, record any) error {
+	if err := json.NewEncoder(file).Encode(record); err != nil {
 		return fmt.Errorf("write activity file: %w", err)
 	}
 	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {

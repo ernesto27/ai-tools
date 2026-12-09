@@ -47,7 +47,9 @@ func detachedArgs(opts workflowOptions) []string {
 	return args
 }
 
-func startDetached(args []string) (int, error) {
+// startDetached re-executes Soft Factory in a new session. When output is not
+// nil, it receives the child's stdout and stderr.
+func startDetached(args []string, output *os.File) (int, error) {
 	executable, err := os.Executable()
 	if err != nil {
 		return 0, fmt.Errorf("resolve Soft Factory executable: %w", err)
@@ -64,6 +66,9 @@ func startDetached(args []string) (int, error) {
 	child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	child.ExtraFiles = []*os.File{writer} // Inherited as descriptor 3.
 	child.Env = append(child.Environ(), startupPipeEnv+"=1")
+	if output != nil {
+		child.Stdout, child.Stderr = output, output
+	}
 	if err := child.Start(); err != nil {
 		return 0, fmt.Errorf("start detached workflow: %w", err)
 	}

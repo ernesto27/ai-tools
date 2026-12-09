@@ -34,13 +34,9 @@ func requestStop(project, branch string) (ActiveRun, error) {
 	if strings.TrimSpace(project) == "" || strings.TrimSpace(branch) == "" {
 		return ActiveRun{}, fmt.Errorf("project and branch must be non-empty")
 	}
-	path, err := filepath.Abs(project)
+	path, err := resolveProject(project)
 	if err != nil {
-		return ActiveRun{}, fmt.Errorf("resolve project path: %w", err)
-	}
-	path, err = filepath.EvalSymlinks(path)
-	if err != nil {
-		return ActiveRun{}, fmt.Errorf("resolve project directory: %w", err)
+		return ActiveRun{}, err
 	}
 
 	runs, err := ListActive()
@@ -71,22 +67,39 @@ func requestStop(project, branch string) (ActiveRun, error) {
 }
 
 // waitInactive polls the run's activity lock until the workflow releases it.
-// The kernel releases the lock whenever the process exits, including crashes.
 func waitInactive(run ActiveRun, timeout, interval time.Duration) error {
-	path := filepath.Join(run.LogDir, activityFilename)
+	return waitUnlocked(filepath.Join(run.LogDir, activityFilename), "workflow", run.PID, timeout, interval)
+}
+
+// waitUnlocked polls a lock file until its holder releases it.
+// The kernel releases the lock whenever the process exits, including crashes.
+func waitUnlocked(path, label string, pid int, timeout, interval time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
 		file, err := openActiveFile(path)
 		if err != nil {
-			return fmt.Errorf("check workflow PID %d: %w", run.PID, err)
+			return fmt.Errorf("check %s PID %d: %w", label, pid, err)
 		}
 		if file == nil {
 			return nil
 		}
 		file.Close()
 		if !time.Now().Before(deadline) {
-			return fmt.Errorf("workflow PID %d is still running after %s", run.PID, timeout)
+			return fmt.Errorf("%s PID %d is still running after %s", label, pid, timeout)
 		}
 		time.Sleep(interval)
 	}
+}
+
+// resolveProject returns the absolute project path with symlinks resolved.
+func resolveProject(project string) (string, error) {
+	path, err := filepath.Abs(project)
+	if err != nil {
+		return "", fmt.Errorf("resolve project path: %w", err)
+	}
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", fmt.Errorf("resolve project directory: %w", err)
+	}
+	return path, nil
 }

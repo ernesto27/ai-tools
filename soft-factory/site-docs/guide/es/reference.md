@@ -14,7 +14,7 @@ Ejecuta los comandos del flujo de trabajo desde la carpeta del proyecto.
 | `software-factory scheduled-task` | Crea, edita, elimina o lista [flujos programados](#scheduled-tasks). |
 | `software-factory ps` | Lista tus flujos activos y el último estado de sus etapas. |
 | `software-factory stage NOMBRE --project RUTA --branch NOMBRE` | Ejecuta exactamente una etapa sobre una rama existente, fuera del orden del pipeline. Consulta [Ejecutar una etapa](#ejecutar-una-etapa). |
-| `software-factory stop --project RUTA --branch NOMBRE` | Solicita la detención ordenada de un flujo activo. |
+| `software-factory stop --project RUTA --branch NOMBRE [--wait]` | Solicita la detención ordenada de un flujo activo. Con `--wait`, espera a que termine. |
 
 | Opción | Propósito |
 | --- | --- |
@@ -116,8 +116,18 @@ muestra `ps`:
 software-factory stop --project "/ruta/al/proyecto" --branch fix-login
 ```
 
-El comando solicita la detención cuando coincide exactamente un flujo activo.
-Vuelve a consultar `ps` para confirmar que el proceso terminó. Para retomar la
+El comando solicita la detención cuando coincide exactamente un flujo activo y
+termina de inmediato. Vuelve a consultar `ps` para confirmar que el proceso
+terminó, o agrega `--wait` para esperar hasta que el flujo finalice:
+
+```bash
+software-factory stop --project "/ruta/al/proyecto" --branch fix-login --wait
+```
+
+Con `--wait`, el comando muestra `Workflow stopped` cuando el proceso termina.
+Si el flujo sigue en ejecución después de 60 segundos, falla con
+`workflow PID N is still running after 1m0s` y deja el flujo en ejecución.
+Para retomar la
 ejecución interrumpida, consulta la
 [guía de recuperación](workflow.md#resume-a-failed-or-interrupted-run).
 

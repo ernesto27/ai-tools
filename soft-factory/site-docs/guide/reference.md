@@ -14,7 +14,7 @@ Run workflow commands from your project directory.
 | `software-factory audit --log /absolute/path/to/stage.log` | Generate an HTML audit report next to the log using the existing `resume.branch` worktree or shared `branch`. |
 | `software-factory scheduled-task` | Create, edit, delete, or list [scheduled workflows](#scheduled-tasks). |
 | `software-factory ps` | List your active workflows and their latest stage status. |
-| `software-factory stop --project PATH --branch NAME` | Request a graceful stop for one active workflow. |
+| `software-factory stop --project PATH --branch NAME [--wait]` | Request a graceful stop for one active workflow. With `--wait`, block until it exits. |
 
 | Flag | Purpose |
 | --- | --- |
@@ -108,8 +108,18 @@ To stop a run, use the project path and exact branch shown by `ps`:
 software-factory stop --project "/path/to/project" --branch fix-login
 ```
 
-The command sends a stop request when exactly one active workflow matches.
-Check `ps` again to confirm it has exited. To recover the interrupted run, see
+The command sends a stop request when exactly one active workflow matches and
+returns immediately. Check `ps` again to confirm it has exited, or add `--wait`
+to block until the workflow exits:
+
+```bash
+software-factory stop --project "/path/to/project" --branch fix-login --wait
+```
+
+With `--wait`, the command prints `Workflow stopped` after the process exits.
+If the workflow is still running after 60 seconds, it fails with
+`workflow PID N is still running after 1m0s` and leaves the workflow running.
+To recover the interrupted run, see
 [Resume a failed or interrupted run](workflow.md#resume-a-failed-or-interrupted-run).
 
 ## Schedule a workflow {#scheduled-tasks}

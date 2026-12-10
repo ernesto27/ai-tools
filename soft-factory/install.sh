@@ -107,7 +107,12 @@ else
         exit 1
     fi
 
-    GH_ARCHIVE="gh_${GH_VERSION}_${GH_OS}_${GH_ARCH}.tar.gz"
+    GH_DIRECTORY="gh_${GH_VERSION}_${GH_OS}_${GH_ARCH}"
+    if [[ "$OS" == Darwin ]]; then
+        GH_ARCHIVE="${GH_DIRECTORY}.zip"
+    else
+        GH_ARCHIVE="${GH_DIRECTORY}.tar.gz"
+    fi
     GH_BASE_URL="https://github.com/${GH_REPO}/releases/download/v${GH_VERSION}"
     echo "Downloading GitHub CLI ${GH_VERSION} for ${GH_OS}/${GH_ARCH} ..."
     "${DOWNLOAD[@]}" "${GH_BASE_URL}/${GH_ARCHIVE}" > "$TMP_DIR/$GH_ARCHIVE"
@@ -122,9 +127,13 @@ else
         exit 1
     fi
 
-    tar -xzf "$TMP_DIR/$GH_ARCHIVE" -C "$TMP_DIR"
+    if [[ "$OS" == Darwin ]]; then
+        unzip -q "$TMP_DIR/$GH_ARCHIVE" "${GH_DIRECTORY}/bin/gh" -d "$TMP_DIR"
+    else
+        tar -xzf "$TMP_DIR/$GH_ARCHIVE" -C "$TMP_DIR"
+    fi
     mkdir -p "$INSTALL_DIR"
-    install -m 755 "$TMP_DIR/gh_${GH_VERSION}_${GH_OS}_${GH_ARCH}/bin/gh" "$INSTALL_DIR/gh"
+    install -m 755 "$TMP_DIR/${GH_DIRECTORY}/bin/gh" "$INSTALL_DIR/gh"
     echo "GitHub CLI installed to ${INSTALL_DIR}/gh"
 fi
 

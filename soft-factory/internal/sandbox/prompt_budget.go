@@ -27,7 +27,9 @@ type promptCandidate struct {
 }
 
 // stagePromptBudget bounds the bytes added by the pinned sandbox's FullPrompt.
-// Revisit the reserve and manifest row estimate when that assembly changes.
+// The reserve covers what the assembly adds without a per-argument source:
+// verification, completion, and commit instructions. Revisit the reserve, the
+// manifest row estimate, and the per-image estimate when that assembly changes.
 func stagePromptBudget(args []string) (int, string) {
 	budget := linuxPromptBytes - sandboxPromptReserve
 	fileCount := 0
@@ -43,6 +45,10 @@ func stagePromptBudget(args []string) (int, string) {
 			budget -= 2*len(strconv.Quote(filepath.Base(value))) + 128
 		case "--commitMessage":
 			budget -= len(strconv.Quote(value))
+		case "--image":
+			// Image-capable agents prepend one container image path per image,
+			// "/agent-sandbox-images/<index><extension>", to the stage prompt.
+			budget -= len(filepath.Base(value)) + 48
 		}
 	}
 	reference := fmt.Sprintf("/agent-sandbox-files/%d/%s", fileCount+1, contextFilename)

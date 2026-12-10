@@ -86,20 +86,30 @@ func TestPromptSandboxHelper(t *testing.T) {
 	if stderr := os.Getenv("SOFT_FACTORY_PROMPT_STDERR"); stderr != "" {
 		fmt.Fprintln(os.Stderr, stderr)
 	}
-	if os.Getenv("SOFT_FACTORY_PROMPT_FAIL") == "1" {
-		os.Exit(17)
+	if stdout := os.Getenv("SOFT_FACTORY_PROMPT_STDOUT"); stdout != "" {
+		fmt.Fprintln(os.Stdout, stdout)
 	}
 	// Emulate agent-authored reports in the host worktree, never /workspace itself.
-	for _, path := range regexp.MustCompile(`/workspace/\.soft-factory-[A-Za-z0-9._-]+`).FindAllString(capture.Prompt, -1) {
-		content := "No code changes made.\n"
-		if strings.HasSuffix(path, "-review.txt") && os.Getenv("SOFT_FACTORY_SECURITY_REPORT") != "" {
-			content = os.Getenv("SOFT_FACTORY_SECURITY_REPORT")
+	// The reports land in the invocation directory, like a relative agent write.
+	writeReports := func() {
+		for _, path := range regexp.MustCompile(`/workspace/\.soft-factory-[A-Za-z0-9._-]+`).FindAllString(capture.Prompt, -1) {
+			content := "No code changes made.\n"
+			if strings.HasSuffix(path, "-review.txt") && os.Getenv("SOFT_FACTORY_SECURITY_REPORT") != "" {
+				content = os.Getenv("SOFT_FACTORY_SECURITY_REPORT")
+			}
+			if strings.HasPrefix(filepath.Base(path), ".soft-factory-risk-result-") && strings.HasSuffix(path, ".json") {
+				content = `{"classification":"LOW"}`
+			}
+			require.NoError(t, os.WriteFile(filepath.Base(path), []byte(content), 0600))
 		}
-		if strings.HasPrefix(filepath.Base(path), ".soft-factory-risk-result-") && strings.HasSuffix(path, ".json") {
-			content = `{"classification":"LOW"}`
-		}
-		require.NoError(t, os.WriteFile(filepath.Base(path), []byte(content), 0600))
 	}
+	if os.Getenv("SOFT_FACTORY_PROMPT_FAIL") == "1" {
+		if os.Getenv("SOFT_FACTORY_PROMPT_PARTIAL_REPORT") == "1" {
+			writeReports()
+		}
+		os.Exit(17)
+	}
+	writeReports()
 }
 
 func preparePromptSandbox(t *testing.T) string {
@@ -566,6 +576,7 @@ func TestWalkthroughKeepsSandboxStderrOnFailure(t *testing.T) {
 	preparePromptSandbox(t)
 	t.Setenv("SOFT_FACTORY_PROMPT_FAIL", "1")
 	t.Setenv("SOFT_FACTORY_PROMPT_STDERR", "fixture sandbox error")
+	t.Setenv("SOFT_FACTORY_PROMPT_STDOUT", "fixture sandbox stdout")
 	run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
 	require.NoError(t, err)
 	defer run.Finish(nil)
@@ -577,6 +588,50 @@ func TestWalkthroughKeepsSandboxStderrOnFailure(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(run.Path(), "05-reviewChanges.log"))
 	require.NoError(t, err)
 	require.Contains(t, string(data), "--- OUTPUT (stderr) ---\nfixture sandbox error")
+	// The walkthrough streams its own stdout to the terminal only.
+	require.NotContains(t, string(data), "fixture sandbox stdout")
 	_, err = os.Stat(filepath.Join(run.Path(), "05-reviewChanges.md"))
 	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
+// Stages other than the walkthrough keep sandbox stdout in the stage log, where
+// execution-log parsing reads token usage and cost.
+func TestImplementationKeepsSandboxStdout(t *testing.T) {
+	preparePromptSandbox(t)
+	t.Setenv("SOFT_FACTORY_PROMPT_STDERR", "fixture sandbox error")
+	t.Setenv("SOFT_FACTORY_PROMPT_STDOUT", "fixture sandbox stdout")
+	run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+	require.NoError(t, err)
+	defer run.Finish(nil)
+	run.StartStage(config.StageImplementation)
+	require.NoError(t, Run(TaskContext{Config: taskFileConfig(t), Branch: "main", Log: run}))
+	run.FinishStage(nil)
+	data, err := os.ReadFile(filepath.Join(run.Path(), "01-implementation.log"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), "--- OUTPUT ---\nfixture sandbox stdout")
+	require.Contains(t, string(data), "--- OUTPUT (stderr) ---\nfixture sandbox error")
+}
+
+// A failed walkthrough removes its partial report from the project directory,
+// not only from the worktree root.
+func TestFailedWalkthroughRemovesProjectReport(t *testing.T) {
+	preparePromptSandbox(t)
+	root, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Mkdir(filepath.Join(root, "project"), 0o700))
+	t.Chdir(filepath.Join(root, "project"))
+	t.Setenv("SOFT_FACTORY_PROMPT_FAIL", "1")
+	t.Setenv("SOFT_FACTORY_PROMPT_PARTIAL_REPORT", "1")
+	run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+	require.NoError(t, err)
+	defer run.Finish(nil)
+	run.StartStage(config.StageReviewChanges)
+	err = ReviewChanges(TaskContext{TaskOverride: "task", Branch: "main", Log: run})
+	require.ErrorContains(t, err, "exit status 17")
+	run.FinishStage(err)
+	for _, directory := range []string{root, filepath.Join(root, "project")} {
+		left, globErr := filepath.Glob(filepath.Join(directory, ".soft-factory-review-changes-*.md"))
+		require.NoError(t, globErr)
+		require.Empty(t, left, "partial walkthrough left in %s", directory)
+	}
 }

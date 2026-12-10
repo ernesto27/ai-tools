@@ -96,9 +96,10 @@ func TestPrepareStagePromptByteBoundary(t *testing.T) {
 
 func TestStagePromptBudgetSandboxOverhead(t *testing.T) {
 	message := strings.Repeat("x", 20_000)
-	args := []string{"resume", "--commitMessage", message, "--file", filepath.Join(t.TempDir(), "config.txt")}
+	args := []string{"resume", "--commitMessage", message, "--file", filepath.Join(t.TempDir(), "config.txt"), "--image=/host/mockup.png"}
 	budget, reference := stagePromptBudget(args)
-	want := linuxPromptBytes - sandboxPromptReserve - len(strconv.Quote(message)) - 2*len(strconv.Quote("config.txt")) - 128
+	want := linuxPromptBytes - sandboxPromptReserve - len(strconv.Quote(message)) - 2*len(strconv.Quote("config.txt")) - 128 -
+		len("mockup.png") - 48
 	if budget != want || reference != "/agent-sandbox-files/2/factory-context.txt" {
 		t.Fatalf("budget=%d reference=%s, want %d bytes and attachment 2", budget, reference, want)
 	}

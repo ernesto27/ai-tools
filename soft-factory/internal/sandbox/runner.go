@@ -207,7 +207,13 @@ func ReviewChanges(input TaskContext) error {
 	defer cleanup()
 	_, err = execute(options)
 	if err != nil {
+		// Remove a partial walkthrough wherever the agent wrote it, without
+		// letting cleanup replace the subprocess failure.
 		os.Remove(source)
+		candidates, _ := executionlog.StageReportCandidates(input.Context, input.Branch, filepath.Base(source))
+		for _, candidate := range candidates {
+			os.Remove(candidate)
+		}
 		return err
 	}
 	resolvedSource, locateErr := executionlog.StageReportPath(input.Context, input.Branch, filepath.Base(source))

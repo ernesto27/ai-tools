@@ -1,6 +1,6 @@
 import { toUiMessage, messageText, type UiMessage } from "../messages";
 import { useTranslation } from "react-i18next";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { applyTaskInputs, invalidReviewerNames, withResumeBranch, type FactoryConfig } from "../config";
 import {
   loadGlobalConfiguration, loadRepositoryConfiguration, useFactoryProfiles, type LaunchConfiguration,
@@ -70,7 +70,8 @@ type TrelloStatus = "loading" | "ready" | "missing" | "error";
 
 export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, desktopRuns }: Props) {
   const { t } = useTranslation();
-  const [loadSavedInputs, setLoadSavedInputs] = useState(mode !== RUN_MODE.RUN);
+  const [loadSavedInputs] = useState(mode !== RUN_MODE.RUN);
+  const draftInitialized = useRef(false);
   const [source, setSource] = useState<TaskSource>("task");
   const [imageFiles, setImageFiles] = useState<TaskFile[]>(() => createTaskFiles([]));
   const [runBranch, setRunBranch] = useState("");
@@ -143,6 +144,9 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
         if (!active) return;
 
         setLoaded({ selection: selected, config });
+        if (config === null || draftInitialized.current) return;
+        draftInitialized.current = true;
+
         const defaults = loadSavedInputs ? config : null;
         setRunBranch(defaults?.agentSandbox?.branch ?? "");
         setReviewerEdit(null);
@@ -332,9 +336,6 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
                   if (value === extraChoice) setExtraChoice("");
                   setLoadingConfig(true);
                   setConfigError(null);
-                  if (mode === RUN_MODE.RUN) setLoadSavedInputs(false);
-                  setSource("task");
-                  setImageFiles(createTaskFiles([]));
                   setChoice(value);
                 }} />
               {mode === RUN_MODE.RUN && (

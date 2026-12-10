@@ -2,6 +2,7 @@ import { toggleThemeInSettings } from "./themeChecks.js";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runModelAutocompleteChecks } from "./modelAutocompleteChecks.js";
 import { runSkillAutocompleteChecks } from "./skillAutocompleteChecks.js";
 import { runStageTimingChecks } from "./stageTimingChecks.js";
@@ -170,6 +171,19 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     const element = await visible(selector);
     await element.waitForClickable({ timeout: 15_000 });
     await element.click();
+  }
+
+  async function browseForImage(index, path) {
+    await click(`${imagesPanel} button[aria-label="Browse for Image ${index + 1}"]`);
+    const chooser = command("xdotool", ["search", "--sync", "--onlyvisible", "--name", "^Select images$"],
+      { timeout: 10_000 }).trim();
+    assert.match(chooser, /^\d+$/);
+    command("xdotool", ["windowfocus", "--sync", chooser, "key", "--clearmodifiers", "ctrl+l", "ctrl+a"]);
+    command("xdotool", ["type", "--clearmodifiers", path + " "]);
+    // Allow GTK to resolve the typed path before activating Open.
+    command("xdotool", ["sleep", "0.5", "key", "--clearmodifiers", "Return"]);
+    await browser.waitUntil(async () => (await imageValues())[index] === path,
+      { timeout: 15_000, timeoutMsg: "Expected the chosen path in the image row" });
   }
 
   async function openRepo() {
@@ -541,12 +555,44 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
       assert.equal(await (await visible(picker)).getValue(), "Profile for tests");
     }
 
+    const taskDraft = "Keep this task when switching profiles";
+    const imageDraft = fileURLToPath(new URL("../src-tauri/icons/icon.png", import.meta.url));
+    await click(taskTab("Task"));
+    await (await visible('main textarea[placeholder="Describe what you want to implement…"]')).setValue(taskDraft);
+    await click(taskTab("Images"));
+    await browseForImage(0, imageDraft);
     await click(taskTab("File"));
     await (await visible('main input[placeholder="feature/my-task"]')).setValue("profile-input-check");
     await (await visible('main input[placeholder="Path to your task file"]')).setValue("task.txt");
-    const preview = await readPreview();
-    assert.deepEqual(preview.agentSandbox.run.filePrompt, ["task.txt"]);
-    assert.equal(preview.agentSandbox.branch, "profile-input-check");
+    await click(verificationLabel);
+    await selectProfile("Second profile");
+    const runPreview = await readPreview();
+    assert.deepEqual(runPreview.agentSandbox.run.filePrompt, ["task.txt"]);
+    assert.equal(runPreview.agentSandbox.branch, "profile-input-check");
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
+
+    await click(newRunModeTab("Continue"));
+    await click(verificationLabel);
+    await selectProfile("Profile for tests");
+    const continuePreview = await readPreview();
+    assert.deepEqual(continuePreview.agentSandbox.run.filePrompt, ["task.txt"]);
+    assert.equal(continuePreview.agentSandbox.resume.branch, branch);
+    assert.equal(await (await visible(verificationCheckbox)).isSelected(), true);
+
+    await click(newRunModeTab("Resume"));
+    await selectProfile("Second profile");
+    assert.equal((await readPreview()).agentSandbox.resume.branch, branch);
+    await click(newRunModeTab("Run"));
+    const restoredRunPreview = await readPreview();
+    assert.deepEqual(restoredRunPreview.agentSandbox.run.filePrompt, ["task.txt"]);
+    assert.equal(restoredRunPreview.agentSandbox.branch, "profile-input-check");
+    await click(taskTab("Task"));
+    assert.equal((await readPreview()).agentSandbox.run.query, taskDraft);
+    await click(taskTab("Images"));
+    assert.deepEqual(await imageValues(), [imageDraft]);
+    await click(`${imagesPanel} button[aria-label="Remove image 1"]`);
+    await click(taskTab("File"));
+    await selectProfile("Profile for tests");
 
     const extraButton = button("Run with another profile");
     const extraPicker = "#extra-factory-profile-select";
@@ -767,16 +813,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
         await click('//main//*[@role="region" and @aria-label="Images"]//button[normalize-space(.)="Add image"]');
         assert.equal(await browser.execute((input) => document.activeElement === input, (await imageRows())[index]), true);
       }
-      await click(`${imagesPanel} button[aria-label="Browse for Image ${index + 1}"]`);
-      const chooser = command("xdotool", ["search", "--sync", "--onlyvisible", "--name", "^Select images$"],
-        { timeout: 10_000 }).trim();
-      assert.match(chooser, /^\d+$/);
-      command("xdotool", ["windowfocus", "--sync", chooser, "key", "--clearmodifiers", "ctrl+l", "ctrl+a"]);
-      command("xdotool", ["type", "--clearmodifiers", path + " "]);
-      // Allow GTK to resolve the typed path before activating Open.
-      command("xdotool", ["sleep", "0.5", "key", "--clearmodifiers", "Return"]);
-      await browser.waitUntil(async () => (await imageValues())[index] === path,
-        { timeout: 15_000, timeoutMsg: "Expected the chosen path in the image row" });
+      await browseForImage(index, path);
     }
 
     await click(taskTab("File"));

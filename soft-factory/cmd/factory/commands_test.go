@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"soft-factory/internal/executionlog"
 )
 
 func TestRootCmdRouting(t *testing.T) {
@@ -235,4 +238,51 @@ func TestAuditSubcommands(t *testing.T) {
 			require.Equal(t, tt.wantOut, output.String())
 		})
 	}
+}
+
+func TestProcessesJSON(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	project, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	t.Chdir(project)
+
+	run := func(args ...string) string {
+		t.Helper()
+		var output bytes.Buffer
+		cmd := newRootCmd(func(workflowOptions) error {
+			require.FailNow(t, "ps invoked the workflow")
+			return nil
+		})
+		cmd.SetArgs(args)
+		cmd.SetOut(&output)
+		cmd.SetErr(io.Discard)
+		require.NoError(t, cmd.Execute())
+		return output.String()
+	}
+
+	require.Equal(t, "[]\n", run("ps", "--json"))
+	require.Equal(t, "[]\n", run("audit", "ps", "--json"))
+
+	dir := filepath.Join(home, ".config", "software-factory", "logs", "project", "branch", "run")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	lease, err := executionlog.TrackActive(dir, "feature/login")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = lease.Close() })
+
+	var runs []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(run("ps", "--json")), &runs))
+	require.Equal(t, []map[string]any{{
+		"pid": float64(os.Getpid()), "project": project, "branch": "feature/login",
+	}}, runs)
+
+	audit, err := executionlog.TrackAudit("feature/login", "/logs/run.log")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = audit.Close() })
+
+	var audits []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(run("audit", "ps", "--json")), &audits))
+	require.Equal(t, []map[string]any{{
+		"pid": float64(os.Getpid()), "project": project, "branch": "feature/login", "log": "/logs/run.log",
+	}}, audits)
 }

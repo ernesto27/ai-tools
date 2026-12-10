@@ -11,8 +11,9 @@ Ejecuta los comandos del flujo de trabajo desde la carpeta del proyecto.
 | `software-factory update` | Instala la última versión mediante el instalador incluido. |
 | `software-factory check-version` | Consulta GitHub para buscar una versión estable más nueva y muestra JSON con `latest` y `newer`. |
 | `software-factory audit --log /ruta/absoluta/a/etapa.log` | Genera un informe de auditoría HTML junto al registro usando el worktree existente de `resume.branch` o de la `branch` compartida. |
+| `software-factory audit ps [--json]` | Lista las auditorías activas con su PID, ruta del proyecto, rama y ruta del registro. Con `--json`, muestra un arreglo JSON. |
 | `software-factory scheduled-task` | Crea, edita, elimina o lista [flujos programados](#scheduled-tasks). |
-| `software-factory ps` | Lista tus flujos activos y el último estado de sus etapas. |
+| `software-factory ps [--json]` | Lista tus flujos activos y el último estado de sus etapas. Con `--json`, muestra un arreglo JSON. Consulta [Leer las listas de procesos desde scripts](#script-the-process-lists). |
 | `software-factory stage NOMBRE --project RUTA --branch NOMBRE` | Ejecuta exactamente una etapa sobre una rama existente, fuera del orden del pipeline. Consulta [Ejecutar una etapa](#ejecutar-una-etapa). |
 | `software-factory stop --project RUTA --branch NOMBRE [--wait]` | Solicita la detención ordenada de un flujo activo. Con `--wait`, espera a que termine. |
 
@@ -130,6 +131,25 @@ Si el flujo sigue en ejecución después de 60 segundos, falla con
 Para retomar la
 ejecución interrumpida, consulta la
 [guía de recuperación](workflow.md#resume-a-failed-or-interrupted-run).
+
+### Leer las listas de procesos desde scripts {#script-the-process-lists}
+
+Agrega `--json` a `ps` o `audit ps` cuando otro programa lea la lista. Cada
+comando muestra un arreglo JSON, con un objeto por proceso activo, y muestra
+`[]` cuando no hay nada activo:
+
+```bash
+software-factory ps --json
+# [{"pid":4821,"project":"/ruta/al/proyecto","branch":"fix-login"}]
+
+software-factory audit ps --json
+# [{"pid":4907,"project":"/ruta/al/proyecto","branch":"fix-login","log":"/ruta/a/etapa.log"}]
+```
+
+Los objetos de flujo no incluyen las columnas de etapa ni de estado. Si falla
+la consulta, el error se escribe en stderr, el comando termina con un código
+distinto de cero y no se escribe nada en stdout. Sin `--json`, ambos comandos
+muestran la tabla habitual.
 
 ## Programar un flujo de trabajo {#scheduled-tasks}
 

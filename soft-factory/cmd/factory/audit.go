@@ -142,8 +142,17 @@ func newAuditStopCmd() *cobra.Command {
 	return cmd
 }
 
+// auditProcessJSON is the `audit ps --json` contract; it is independent of executionlog.ActiveAudit.
+type auditProcessJSON struct {
+	PID     int    `json:"pid"`
+	Project string `json:"project"`
+	Branch  string `json:"branch"`
+	Log     string `json:"log"`
+}
+
 func newAuditProcessesCmd() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	cmd := &cobra.Command{
 		Use:   "ps",
 		Short: "List active audits",
 		Args:  cobra.NoArgs,
@@ -151,6 +160,13 @@ func newAuditProcessesCmd() *cobra.Command {
 			audits, err := executionlog.ListAudits()
 			if err != nil {
 				return err
+			}
+			if asJSON {
+				processes := make([]auditProcessJSON, 0, len(audits))
+				for _, audit := range audits {
+					processes = append(processes, auditProcessJSON{PID: audit.PID, Project: audit.Project, Branch: audit.Branch, Log: audit.Log})
+				}
+				return writeJSON(cmd.OutOrStdout(), processes)
 			}
 			if len(audits) == 0 {
 				_, err := fmt.Fprintln(cmd.OutOrStdout(), "No active audits.")
@@ -164,4 +180,6 @@ func newAuditProcessesCmd() *cobra.Command {
 			return table.Flush()
 		},
 	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print active audits as a JSON array")
+	return cmd
 }

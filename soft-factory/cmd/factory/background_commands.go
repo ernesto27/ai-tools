@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -37,8 +40,26 @@ func dispatchWorkflow(cmd *cobra.Command, opts workflowOptions, run func(workflo
 	return err
 }
 
+// processJSON is the `ps --json` contract; it is independent of executionlog.ActiveRun.
+type processJSON struct {
+	PID     int    `json:"pid"`
+	Project string `json:"project"`
+	Branch  string `json:"branch"`
+}
+
+// writeJSON encodes value completely before writing, so a failure never leaves partial JSON on stdout.
+func writeJSON(w io.Writer, value any) error {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(value); err != nil {
+		return fmt.Errorf("encode JSON output: %w", err)
+	}
+	_, err := w.Write(buf.Bytes())
+	return err
+}
+
 func newProcessesCmd() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	cmd := &cobra.Command{
 		Use:   "ps",
 		Short: "List active Soft Factory workflows",
 		Args:  cobra.NoArgs,
@@ -46,6 +67,13 @@ func newProcessesCmd() *cobra.Command {
 			entries, err := executionlog.ListActive()
 			if err != nil {
 				return err
+			}
+			if asJSON {
+				processes := make([]processJSON, 0, len(entries))
+				for _, entry := range entries {
+					processes = append(processes, processJSON{PID: entry.PID, Project: entry.Project, Branch: entry.Branch})
+				}
+				return writeJSON(cmd.OutOrStdout(), processes)
 			}
 			if len(entries) == 0 {
 				_, err := fmt.Fprintln(cmd.OutOrStdout(), "No active software-factory workflows.")
@@ -60,6 +88,8 @@ func newProcessesCmd() *cobra.Command {
 			return table.Flush()
 		},
 	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print active workflows as a JSON array")
+	return cmd
 }
 
 func activeStage(logDir string) (string, string) {

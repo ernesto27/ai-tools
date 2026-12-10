@@ -12,8 +12,9 @@ Run workflow commands from your project directory.
 | `software-factory update` | Install the latest release using the bundled installer. |
 | `software-factory check-version` | Check GitHub for a newer stable release and print JSON with `latest` and `newer`. |
 | `software-factory audit --log /absolute/path/to/stage.log` | Generate an HTML audit report next to the log using the existing `resume.branch` worktree or shared `branch`. |
+| `software-factory audit ps [--json]` | List active audits with their PID, project path, branch, and log path. With `--json`, print a JSON array instead. |
 | `software-factory scheduled-task` | Create, edit, delete, or list [scheduled workflows](#scheduled-tasks). |
-| `software-factory ps` | List your active workflows and their latest stage status. |
+| `software-factory ps [--json]` | List your active workflows and their latest stage status. With `--json`, print a JSON array instead. See [Script the process lists](#script-the-process-lists). |
 | `software-factory stop --project PATH --branch NAME [--wait]` | Request a graceful stop for one active workflow. With `--wait`, block until it exits. |
 
 | Flag | Purpose |
@@ -121,6 +122,25 @@ If the workflow is still running after 60 seconds, it fails with
 `workflow PID N is still running after 1m0s` and leaves the workflow running.
 To recover the interrupted run, see
 [Resume a failed or interrupted run](workflow.md#resume-a-failed-or-interrupted-run).
+
+### Script the process lists {#script-the-process-lists}
+
+Add `--json` to `ps` or `audit ps` when another program reads the list. Each
+command prints one JSON array, one object per active process, and prints `[]`
+when nothing is active:
+
+```bash
+software-factory ps --json
+# [{"pid":4821,"project":"/path/to/project","branch":"fix-login"}]
+
+software-factory audit ps --json
+# [{"pid":4907,"project":"/path/to/project","branch":"fix-login","log":"/path/to/stage.log"}]
+```
+
+Workflow objects do not include the stage or status columns. If listing fails,
+the error goes to stderr, the command exits with a non-zero status, and
+nothing is printed to stdout. Without `--json`, both commands print the usual
+table.
 
 ## Schedule a workflow {#scheduled-tasks}
 

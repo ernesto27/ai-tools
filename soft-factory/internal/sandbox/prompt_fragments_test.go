@@ -10,7 +10,7 @@ import (
 
 func TestTaskPromptFragments(t *testing.T) {
 	for _, documents := range []string{"", "documents {{literal}} <code> 100%"} {
-		got, err := buildTaskPrompt(TaskContext{TaskOverride: "task", Documents: documents})
+		got, err := renderTaskPrompt("task", documents)
 		require.NoError(t, err)
 		want := "# Task\n\ntask"
 		if documents != "" {

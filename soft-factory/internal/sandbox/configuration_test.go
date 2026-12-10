@@ -66,7 +66,8 @@ func TestRunTransportsConfiguredReviewers(t *testing.T) {
 	require.NoError(t, Run(TaskContext{Config: cfg}))
 
 	got := readPromptCapture(t, capture)
-	require.Equal(t, []string{"run", "--pr=true", "--filePrompt", "task.txt", "--filePrompt", "second task.md", "--reviewers", "alice", "--reviewers", "bob"}, got.Args)
+	require.Len(t, got.Args, 8)
+	require.Equal(t, []string{"run", "-f", got.Args[2], "--pr=true", "--reviewers", "alice", "--reviewers", "bob"}, got.Args)
 	require.Equal(t, "file task {{literal}} 100%\n\nsecond task", got.Prompt)
 	assertNoConfigArtifacts(t)
 }
@@ -200,7 +201,7 @@ func TestMissingUnifiedTaskPath(t *testing.T) {
 		t.Run(settings, func(t *testing.T) {
 			t.Chdir(t.TempDir())
 			require.NoError(t, os.WriteFile("agent-sandbox.json", []byte(`{"run":{"filePrompt":["legacy task.txt"]}}`), 0600))
-			_, err := buildTaskPrompt(TaskContext{Config: decodeConfig(t, settings)})
+			_, err := taskText(TaskContext{Config: decodeConfig(t, settings)})
 			require.ErrorContains(t, err, "software-factory.json: agentSandbox.run.filePrompt")
 			if strings.Contains(settings, "missing task.txt") {
 				require.ErrorIs(t, err, os.ErrNotExist)
@@ -218,7 +219,13 @@ func TestRunningChildCancellationCleanup(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	result := make(chan error, 1)
-	go func() { result <- Run(TaskContext{Config: taskFileConfig(t), Continue: true, Context: ctx}) }()
+	cfg := taskFileConfig(t)
+	go func() {
+		result <- Run(TaskContext{
+			Config: cfg, Continue: true, Context: ctx,
+			Documents: strings.Repeat("context\n", stagePromptLimit),
+		})
+	}()
 	deadline := time.After(5 * time.Second)
 	ticker := time.NewTicker(5 * time.Millisecond)
 	defer ticker.Stop()
@@ -244,8 +251,10 @@ waiting:
 		require.FailNow(t, "child did not stop on interruption")
 	}
 	got := readPromptCapture(t, capture)
+	require.Contains(t, got.Args, "-f")
+	require.Contains(t, got.Args, "--file")
 	for i, arg := range got.Args {
-		if arg == "-f" {
+		if arg == "-f" || arg == "--file" {
 			_, err := os.Stat(got.Args[i+1])
 			require.ErrorIs(t, err, os.ErrNotExist)
 		}

@@ -494,13 +494,10 @@ func StageReportPath(ctx context.Context, branch, filename string) (string, erro
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Errorf("inspect stage report %q: %w", rootPath, err)
 	}
-	// Agents may write a relative report in the project directory instead of
-	// the worktree root. Map only the invocation directory, not arbitrary files.
-	prefix, err := exec.CommandContext(collectionCtx, "git", "rev-parse", "--show-prefix").Output()
+	projectPath, err := stageReportProjectPath(collectionCtx, worktree, filename)
 	if err != nil {
-		return "", fmt.Errorf("resolve project directory for stage report: %w", err)
+		return "", err
 	}
-	projectPath := filepath.Join(worktree, strings.TrimSuffix(string(prefix), "\n"), filename)
 	if projectPath != rootPath {
 		if _, err := os.Lstat(projectPath); err == nil {
 			return projectPath, nil
@@ -509,6 +506,42 @@ func StageReportPath(ctx context.Context, branch, filename string) (string, erro
 		}
 	}
 	return rootPath, nil
+}
+
+// StageReportCandidates lists every host path StageReportPath would inspect, so
+// callers can remove a partial report without knowing where the agent wrote it.
+// A failed project-directory lookup still returns the worktree-root candidate
+// next to its error, keeping best-effort cleanup possible.
+func StageReportCandidates(ctx context.Context, branch, filename string) ([]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	collectionCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	worktree, err := WorktreeForBranch(collectionCtx, branch)
+	if err != nil {
+		return nil, err
+	}
+	rootPath := filepath.Join(worktree, filename)
+	projectPath, err := stageReportProjectPath(collectionCtx, worktree, filename)
+	if err != nil {
+		return []string{rootPath}, err
+	}
+	if projectPath == rootPath {
+		return []string{rootPath}, nil
+	}
+	return []string{rootPath, projectPath}, nil
+}
+
+// stageReportProjectPath maps a report written relative to the invocation
+// directory. Agents may write there instead of the worktree root. Map only the
+// invocation directory, not arbitrary files.
+func stageReportProjectPath(ctx context.Context, worktree, filename string) (string, error) {
+	prefix, err := exec.CommandContext(ctx, "git", "rev-parse", "--show-prefix").Output()
+	if err != nil {
+		return "", fmt.Errorf("resolve project directory for stage report: %w", err)
+	}
+	return filepath.Join(worktree, strings.TrimSuffix(string(prefix), "\n"), filename), nil
 }
 
 // WorktreeForBranch resolves a branch's host worktree for reports and Git evidence.

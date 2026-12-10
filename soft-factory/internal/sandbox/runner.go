@@ -31,8 +31,10 @@ type ExecuteOptions struct {
 	Args              []string
 	ReportName        string
 	Prompt            string
+	PromptAttachment  string
 	Context           context.Context
 	Log               *executionlog.Run
+	StderrOnly        bool
 	ChangeSummaryFile string
 	RiskResultFile    string
 	// NoVerification forwards --no-verification to Agent Sandbox.
@@ -74,59 +76,40 @@ func Run(input TaskContext) error {
 	if input.Continue {
 		mode = "resume"
 	}
-	args := []string{mode}
-
-	var prompt string
-	var changesFilename string
-	run := input.Config.AgentSandbox.Run
-	hasFileOnlyPrompt := run != nil && run.FilePrompt != nil && len(*run.FilePrompt) > 0 && run.Query == nil
-	if !hasFileOnlyPrompt || input.TaskOverride != "" || input.Documents != "" || input.Log != nil || input.Continue || input.CustomSkills.Implementation != nil {
-		var err error
-		if input.TaskOverride != "" || input.Documents != "" {
-			prompt, err = buildTaskPrompt(input)
-		} else {
-			// Snapshot the source before launch so later edits cannot change the
-			// executed prompt independently of the saved log.
-			prompt, err = readConfiguredTask(input.Config.AgentSandbox)
-		}
-		if err != nil {
-			return err
-		}
-
-		additionalSkill, err := customSkillPrompt(input.CustomSkills.Implementation, false)
-		if err != nil {
-			return err
-		}
-		prompt += additionalSkill
-
-		prompt, changesFilename, err = input.Log.StageChangesPrompt(prompt)
-		if err != nil {
-			return err
-		}
-		path, err := writePrompt(prompt)
-		if err != nil {
-			return err
-		}
-		defer os.Remove(path)
-
-		args = append(args, "-f", path)
+	task, err := taskText(input)
+	if err != nil {
+		return err
 	}
-
-	args = appendStageArgs(args, input.Config.Stages.Implementation)
-	_, err := execute(ExecuteOptions{
-		Config:            input.Config,
-		BranchSet:         input.BranchSet,
-		Stage:             config.StageImplementation,
-		StageConfig:       input.Config.Stages.Implementation,
-		Args:              args,
-		Branch:            input.Branch,
-		Prompt:            prompt,
-		Context:           input.Context,
-		Log:               input.Log,
-		ChangeSummaryFile: changesFilename,
-		NoVerification:    input.NoVerification,
+	additionalSkill, err := customSkillPrompt(input.CustomSkills.Implementation, false)
+	if err != nil {
+		return err
+	}
+	suffix, changesFilename, err := input.Log.StageChangesPrompt("")
+	if err != nil {
+		return err
+	}
+	options, cleanup, err := prepareStagePrompt(ExecuteOptions{
+		Config: input.Config, BranchSet: input.BranchSet, Stage: config.StageImplementation,
+		StageConfig: input.Config.Stages.Implementation, Branch: input.Branch,
+		Args:    appendStageArgs([]string{mode, "-f", ""}, input.Config.Stages.Implementation),
+		Context: input.Context, Log: input.Log, ChangeSummaryFile: changesFilename,
+		NoVerification: input.NoVerification,
+	}, input.Documents, changeSnapshot{}, func(documents, _ string) (string, error) {
+		prompt := task
+		if input.TaskOverride != "" || documents != "" {
+			var err error
+			prompt, err = renderTaskPrompt(task, documents)
+			if err != nil {
+				return "", err
+			}
+		}
+		return prompt + additionalSkill + suffix, nil
 	})
-
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	_, err = execute(options)
 	return err
 }
 
@@ -175,7 +158,7 @@ func ReviewChanges(input TaskContext) error {
 	if err != nil {
 		return fmt.Errorf("read review-changes skill: %w", err)
 	}
-	task, err := buildTaskPrompt(input)
+	task, err := taskText(input)
 	if err != nil {
 		return err
 	}
@@ -193,56 +176,60 @@ func ReviewChanges(input TaskContext) error {
 	if err != nil {
 		return err
 	}
-	prompt, err := prompts.Render("review-changes.txt", map[string]any{
-		"ReportPath": executionlog.ContainerReportPath(filepath.Base(source)),
-		"Skill":      string(skill), "AdditionalSkill": additionalSkill,
-		"Task": task, "HostEvidence": snapshot.Text,
-	})
-	if err != nil {
-		return err
-	}
-	path, err := writePrompt(prompt)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(path)
-
-	args := []string{"resume", "--push=false", "--pr=false", "-f", path}
-
+	args := []string{"resume", "--push=false", "--pr=false", "-f", ""}
 	args = appendStageArgs(args, input.Config.Stages.ReviewChanges)
-	// The walkthrough keeps subprocess output live-only, so record its
-	// configured selection before executing without a stream logger.
-	selection, agent, model, provider := selectionDetails(input.Config, args[0], config.StageReviewChanges, input.Config.Stages.ReviewChanges)
-	input.Log.Selection(selection.Agent, selection.Model)
-	input.Log.Details(agent, model, provider)
-
-	_, err = execute(ExecuteOptions{
+	options := ExecuteOptions{
 		Config:         input.Config,
 		BranchSet:      input.BranchSet,
 		Stage:          config.StageReviewChanges,
 		StageConfig:    input.Config.Stages.ReviewChanges,
 		Args:           args,
 		Branch:         input.Branch,
-		Prompt:         prompt,
 		Context:        input.Context,
-		Log:            nil,
+		Log:            input.Log,
+		StderrOnly:     true,
 		NoVerification: input.NoVerification,
+	}
+	options, cleanup, err := prepareStagePrompt(options, input.Documents, snapshot, func(documents, evidence string) (string, error) {
+		taskPrompt, err := renderTaskPrompt(task, documents)
+		if err != nil {
+			return "", err
+		}
+		return prompts.Render("review-changes.txt", map[string]any{
+			"ReportPath": executionlog.ContainerReportPath(filepath.Base(source)),
+			"Skill":      string(skill), "AdditionalSkill": additionalSkill,
+			"Task": taskPrompt, "HostEvidence": evidence,
+		})
 	})
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	_, err = execute(options)
+	if err != nil {
+		// Remove a partial walkthrough wherever the agent wrote it, without
+		// letting cleanup replace the subprocess failure.
+		os.Remove(source)
+		candidates, _ := executionlog.StageReportCandidates(input.Context, input.Branch, filepath.Base(source))
+		for _, candidate := range candidates {
+			os.Remove(candidate)
+		}
+		return err
+	}
 	resolvedSource, locateErr := executionlog.StageReportPath(input.Context, input.Branch, filepath.Base(source))
 	if locateErr != nil {
-		return errors.Join(err, locateErr)
+		return locateErr
 	}
 	source = resolvedSource
 	destination := filepath.Join(input.Log.Path(), "05-"+string(config.StageReviewChanges)+".md")
-	archiveErr := archiveReport(source, destination, false)
-	if archiveErr != nil {
-		return errors.Join(err, archiveErr)
+	if archiveErr := archiveReport(source, destination, false); archiveErr != nil {
+		return archiveErr
 	}
 	fmt.Printf("\nReport saved: %s\n", destination)
 	if removeErr := os.Remove(source); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-		return errors.Join(err, fmt.Errorf("remove temporary change walkthrough %q: %w", source, removeErr))
+		return fmt.Errorf("remove temporary change walkthrough %q: %w", source, removeErr)
 	}
-	return err
+	return nil
 }
 
 // LoadProjectSkill resolves and reads a named skill before a workflow starts.
@@ -276,14 +263,7 @@ func review(input TaskContext, stage config.Stage, skillPath, additionalSkill st
 		return "", fmt.Errorf("read review skill %q: %w", skillPath, err)
 	}
 
-	task, err := buildTaskPrompt(input)
-	if err != nil {
-		return "", err
-	}
-
-	prompt, err := prompts.Render("review.txt", map[string]any{
-		"Skill": string(skill), "AdditionalSkill": additionalSkill, "Task": task,
-	})
+	task, err := taskText(input)
 	if err != nil {
 		return "", err
 	}
@@ -301,19 +281,12 @@ func review(input TaskContext, stage config.Stage, skillPath, additionalSkill st
 	if err != nil {
 		return "", err
 	}
-	prompt += reportInstructions
-
-	prompt, changesFilename, err := input.Log.StageChangesPrompt(prompt)
+	suffix, changesFilename, err := input.Log.StageChangesPrompt("")
 	if err != nil {
 		return "", err
 	}
-	path, err := writePrompt(prompt)
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(path)
 
-	args := []string{"resume", "-f", path}
+	args := []string{"resume", "-f", ""}
 	args = appendStageArgs(args, settings)
 
 	options := ExecuteOptions{
@@ -323,12 +296,28 @@ func review(input TaskContext, stage config.Stage, skillPath, additionalSkill st
 		StageConfig:       settings,
 		Args:              args,
 		Branch:            input.Branch,
-		Prompt:            prompt,
 		Context:           input.Context,
 		Log:               input.Log,
 		ChangeSummaryFile: changesFilename,
 		NoVerification:    input.NoVerification,
 	}
+	options, cleanup, err := prepareStagePrompt(options, input.Documents, changeSnapshot{}, func(documents, _ string) (string, error) {
+		taskPrompt, err := renderTaskPrompt(task, documents)
+		if err != nil {
+			return "", err
+		}
+		prompt, err := prompts.Render("review.txt", map[string]any{
+			"Skill": string(skill), "AdditionalSkill": additionalSkill, "Task": taskPrompt,
+		})
+		if err != nil {
+			return "", err
+		}
+		return prompt + reportInstructions + suffix, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	defer cleanup()
 	_, runErr := execute(options)
 	if runErr == nil && input.Log != nil {
 		source, archiveErr := executionlog.StageReportPath(input.Context, input.Branch, reviewFilename)
@@ -342,27 +331,23 @@ func review(input TaskContext, stage config.Stage, skillPath, additionalSkill st
 	return reviewFilename, runErr
 }
 
-func buildTaskPrompt(input TaskContext) (string, error) {
-	task := input.TaskOverride
-	if task == "" {
-		var err error
-		task, err = readConfiguredTask(input.Config.AgentSandbox)
-		if err != nil {
-			return "", err
-		}
+func taskText(input TaskContext) (string, error) {
+	if input.TaskOverride != "" {
+		return input.TaskOverride, nil
 	}
+	return readConfiguredTask(input.Config.AgentSandbox)
+}
+
+func renderTaskPrompt(task, documents string) (string, error) {
 	prompt, err := prompts.Render("task.txt", map[string]any{"Task": task})
+	if err != nil || documents == "" {
+		return prompt, err
+	}
+	contextPrompt, err := prompts.Render("supporting-context.txt", map[string]any{"Documents": documents})
 	if err != nil {
 		return "", err
 	}
-	if input.Documents != "" {
-		contextPrompt, err := prompts.Render("supporting-context.txt", map[string]any{"Documents": input.Documents})
-		if err != nil {
-			return "", err
-		}
-		prompt += contextPrompt
-	}
-	return prompt, nil
+	return prompt + contextPrompt, nil
 }
 
 func readConfiguredTask(settings sandboxconfig.Config) (string, error) {
@@ -443,6 +428,9 @@ func execute(options ExecuteOptions) (string, error) {
 		ctx = context.Background()
 	}
 	args, effectiveAgent := sandboxArgs(options)
+	if options.PromptAttachment != "" {
+		args = append(args, "--file", options.PromptAttachment)
+	}
 	// Keep the credential out of the argument list used for execution logs.
 	childArgs := args
 	if key := sandboxAPIKey(effectiveAgent); key != "" {
@@ -484,7 +472,9 @@ func execute(options ExecuteOptions) (string, error) {
 		}
 		stderr = stdout
 	} else if options.Log != nil {
-		stdout = io.MultiWriter(options.Log.Stream("stdout"), stdout)
+		if !options.StderrOnly {
+			stdout = io.MultiWriter(options.Log.Stream("stdout"), stdout)
+		}
 		stderr = io.MultiWriter(options.Log.Stream("stderr"), stderr)
 	}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -707,7 +697,7 @@ func RiskClassification(input TaskContext, reportFiles []string, disabledReviews
 		return fmt.Errorf("read risk-classification skill: %w", err)
 	}
 
-	task, err := buildTaskPrompt(input)
+	task, err := taskText(input)
 	if err != nil {
 		return err
 	}
@@ -723,26 +713,12 @@ func RiskClassification(input TaskContext, reportFiles []string, disabledReviews
 	if input.Config.Stages.SecurityReview.SaveFindings && !input.Config.StageDisabled(config.StageSecurityReview) {
 		reviewEvidence += "\nSecurity review uses saveFindings: findings and suggested fixes were intentionally left unapplied. Do not describe them as fixed.\n"
 	}
-	prompt, err := prompts.Render("risk-classification.txt", map[string]any{
-		"ReportDirectory": executionlog.ContainerReportPath(""),
-		"Skill":           string(skill), "AdditionalSkill": additionalSkill,
-		"Task": task, "ReviewEvidence": reviewEvidence,
-	})
+	suffix, resultFilename, err := input.Log.RiskResultPrompt("")
 	if err != nil {
 		return err
 	}
 
-	prompt, resultFilename, err := input.Log.RiskResultPrompt(prompt)
-	if err != nil {
-		return err
-	}
-	path, err := writePrompt(prompt)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(path)
-
-	args := []string{"resume", "--push=false", "--pr=false", "-f", path}
+	args := []string{"resume", "--push=false", "--pr=false", "-f", ""}
 	args = appendStageArgs(args, input.Config.Stages.RiskClassification)
 
 	options := ExecuteOptions{
@@ -752,7 +728,6 @@ func RiskClassification(input TaskContext, reportFiles []string, disabledReviews
 		StageConfig:    input.Config.Stages.RiskClassification,
 		Args:           args,
 		Branch:         input.Branch,
-		Prompt:         prompt,
 		Context:        input.Context,
 		Log:            input.Log,
 		RiskResultFile: resultFilename,
@@ -761,6 +736,25 @@ func RiskClassification(input TaskContext, reportFiles []string, disabledReviews
 	if input.Log == nil {
 		options.ReportName = string(config.StageRiskClassification)
 	}
+	options, cleanup, err := prepareStagePrompt(options, input.Documents, changeSnapshot{}, func(documents, _ string) (string, error) {
+		taskPrompt, err := renderTaskPrompt(task, documents)
+		if err != nil {
+			return "", err
+		}
+		prompt, err := prompts.Render("risk-classification.txt", map[string]any{
+			"ReportDirectory": executionlog.ContainerReportPath(""),
+			"Skill":           string(skill), "AdditionalSkill": additionalSkill,
+			"Task": taskPrompt, "ReviewEvidence": reviewEvidence,
+		})
+		if err != nil {
+			return "", err
+		}
+		return prompt + suffix, nil
+	})
+	if err != nil {
+		return err
+	}
+	defer cleanup()
 	_, err = execute(options)
 
 	return err

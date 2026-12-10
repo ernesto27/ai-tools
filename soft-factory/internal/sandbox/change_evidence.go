@@ -16,6 +16,7 @@ import (
 type changeSnapshot struct {
 	Text     string
 	Worktree string
+	Overview string
 }
 
 func changeEvidence(ctx context.Context, branch string) (changeSnapshot, error) {
@@ -60,6 +61,7 @@ func changeEvidence(ctx context.Context, branch string) (changeSnapshot, error) 
 			}
 		}
 	}
+	snapshot.Overview = evidence.String()
 	fmt.Fprintf(&evidence, "Tracked file patch against base:\n%s\n", emptyLabel(patch))
 	snapshot.Text = evidence.String()
 	return snapshot, nil

@@ -17,7 +17,7 @@ func securityFindings(input TaskContext) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read security review skill: %w", err)
 	}
-	task, err := buildTaskPrompt(input)
+	task, err := taskText(input)
 	if err != nil {
 		return "", err
 	}
@@ -35,25 +35,28 @@ func securityFindings(input TaskContext) (string, error) {
 	if input.CustomSkills.SecurityReview != nil {
 		additional = input.CustomSkills.SecurityReview.Content
 	}
-	prompt, err := prompts.Render("security-findings.txt", map[string]any{
-		"Skill": string(skill), "AdditionalSkill": additional, "Task": task,
-		"HostEvidence": snapshot.Text, "ReportPath": executionlog.ContainerReportPath(filename),
-	})
-	if err != nil {
-		return "", err
-	}
-	path, err := writePrompt(prompt)
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(path)
 	settings := input.Config.Stages.SecurityReview.StageConfig
-	_, runErr := execute(ExecuteOptions{
+	options := ExecuteOptions{
 		Config: input.Config, BranchSet: input.BranchSet, Stage: config.StageSecurityReview,
-		StageConfig: settings, Args: appendStageArgs([]string{"resume", "-f", path}, settings),
-		Branch: input.Branch, Prompt: prompt, Context: input.Context, Log: input.Log,
+		StageConfig: settings, Args: appendStageArgs([]string{"resume", "-f", ""}, settings),
+		Branch: input.Branch, Context: input.Context, Log: input.Log,
 		NoVerification: input.NoVerification,
+	}
+	options, cleanup, err := prepareStagePrompt(options, input.Documents, snapshot, func(documents, evidence string) (string, error) {
+		taskPrompt, err := renderTaskPrompt(task, documents)
+		if err != nil {
+			return "", err
+		}
+		return prompts.Render("security-findings.txt", map[string]any{
+			"Skill": string(skill), "AdditionalSkill": additional, "Task": taskPrompt,
+			"HostEvidence": evidence, "ReportPath": executionlog.ContainerReportPath(filename),
+		})
 	})
+	if err != nil {
+		return "", err
+	}
+	defer cleanup()
+	_, runErr := execute(options)
 	// Collect only this attempt's dedicated final report, including on failure.
 	// Collection errors warn and never change execution or re-enable corrections.
 	if input.Log != nil {

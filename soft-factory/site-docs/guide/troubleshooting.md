@@ -77,6 +77,12 @@ an error so recovery can be retried. Check whether `reviewChanges` is disabled,
 then check terminal warnings and [reports](reports.md). If execution logging
 is unavailable, the workflow can proceed but cannot save the final walkthrough.
 
+Soft Factory checks each workflow prompt before starting Agent Sandbox. If it
+exceeds the 112 KiB budget, Soft Factory moves eligible context to a read-only
+attachment and checks the prompt again. If the required text still exceeds the
+budget, the stage log lists the prompt size and effective limit. When the
+walkthrough subprocess fails, check its stage log for sandbox stderr.
+
 ## The PR execution summary could not be appended
 
 A `Warning: append PR execution summary` does not change the workflow result.

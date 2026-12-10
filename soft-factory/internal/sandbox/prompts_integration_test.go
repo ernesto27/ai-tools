@@ -25,6 +25,7 @@ type promptCapture struct {
 	Directory           string
 	Args                []string
 	Prompt              string
+	Attachment          string
 }
 
 // A controlled subprocess receives the same -f file as a real sandbox.
@@ -67,6 +68,13 @@ func TestPromptSandboxHelper(t *testing.T) {
 			promptContents = append(promptContents, string(text))
 		}
 	}
+	for i, arg := range args {
+		if arg == "--file" && i+1 < len(args) && filepath.Base(args[i+1]) == contextFilename {
+			text, err := os.ReadFile(args[i+1])
+			require.NoError(t, err)
+			capture.Attachment = string(text)
+		}
+	}
 	capture.Prompt = strings.Join(promptContents, "\n\n")
 	data, err := json.Marshal(capture)
 	require.NoError(t, err)
@@ -75,20 +83,33 @@ func TestPromptSandboxHelper(t *testing.T) {
 		<-interrupted
 		os.Exit(130)
 	}
-	if os.Getenv("SOFT_FACTORY_PROMPT_FAIL") == "1" {
-		os.Exit(17)
+	if stderr := os.Getenv("SOFT_FACTORY_PROMPT_STDERR"); stderr != "" {
+		fmt.Fprintln(os.Stderr, stderr)
+	}
+	if stdout := os.Getenv("SOFT_FACTORY_PROMPT_STDOUT"); stdout != "" {
+		fmt.Fprintln(os.Stdout, stdout)
 	}
 	// Emulate agent-authored reports in the host worktree, never /workspace itself.
-	for _, path := range regexp.MustCompile(`/workspace/\.soft-factory-[A-Za-z0-9._-]+`).FindAllString(capture.Prompt, -1) {
-		content := "No code changes made.\n"
-		if strings.HasSuffix(path, "-review.txt") && os.Getenv("SOFT_FACTORY_SECURITY_REPORT") != "" {
-			content = os.Getenv("SOFT_FACTORY_SECURITY_REPORT")
+	// The reports land in the invocation directory, like a relative agent write.
+	writeReports := func() {
+		for _, path := range regexp.MustCompile(`/workspace/\.soft-factory-[A-Za-z0-9._-]+`).FindAllString(capture.Prompt, -1) {
+			content := "No code changes made.\n"
+			if strings.HasSuffix(path, "-review.txt") && os.Getenv("SOFT_FACTORY_SECURITY_REPORT") != "" {
+				content = os.Getenv("SOFT_FACTORY_SECURITY_REPORT")
+			}
+			if strings.HasPrefix(filepath.Base(path), ".soft-factory-risk-result-") && strings.HasSuffix(path, ".json") {
+				content = `{"classification":"LOW"}`
+			}
+			require.NoError(t, os.WriteFile(filepath.Base(path), []byte(content), 0600))
 		}
-		if strings.HasPrefix(filepath.Base(path), ".soft-factory-risk-result-") && strings.HasSuffix(path, ".json") {
-			content = `{"classification":"LOW"}`
-		}
-		require.NoError(t, os.WriteFile(filepath.Base(path), []byte(content), 0600))
 	}
+	if os.Getenv("SOFT_FACTORY_PROMPT_FAIL") == "1" {
+		if os.Getenv("SOFT_FACTORY_PROMPT_PARTIAL_REPORT") == "1" {
+			writeReports()
+		}
+		os.Exit(17)
+	}
+	writeReports()
 }
 
 func preparePromptSandbox(t *testing.T) string {
@@ -295,12 +316,12 @@ func TestImplementationPromptModes(t *testing.T) {
 			got := readPromptCapture(t, path)
 			want := "file task {{literal}} 100%"
 			require.Equal(t, want, got.Prompt)
-			wantArgs := []string{"run", "--branch", "main", "--filePrompt", "task.txt"}
+			mode := "run"
 			if continuing {
-				require.Len(t, got.Args, 5)
-				wantArgs = []string{"resume", "-f", got.Args[2], "--branch", "main"}
+				mode = "resume"
 			}
-			require.Equal(t, wantArgs, got.Args)
+			require.Len(t, got.Args, 5)
+			require.Equal(t, []string{mode, "-f", got.Args[2], "--branch", "main"}, got.Args)
 		})
 	}
 }
@@ -404,20 +425,18 @@ func TestMultipleTaskFilesIntegration(t *testing.T) {
 			require.NotContains(t, got.Args, "missing-resume.txt")
 			if mode == "run" {
 				require.Equal(t, combined, got.Prompt)
-				require.Equal(t, []string{"run", "--branch", "main", "--filePrompt", "task.txt", "--filePrompt", "a,b c.md"}, got.Args)
-			} else {
-				require.NotContains(t, got.Args, "task.txt")
-				require.NotContains(t, got.Args, "a,b c.md")
-				prompts := 0
-				for i, arg := range got.Args {
-					if arg == "-f" {
-						prompts++
-						_, statErr := os.Stat(got.Args[i+1])
-						require.ErrorIs(t, statErr, os.ErrNotExist)
-					}
-				}
-				require.Equal(t, 1, prompts)
 			}
+			require.NotContains(t, got.Args, "task.txt")
+			require.NotContains(t, got.Args, "a,b c.md")
+			prompts := 0
+			for i, arg := range got.Args {
+				if arg == "-f" {
+					prompts++
+					_, statErr := os.Stat(got.Args[i+1])
+					require.ErrorIs(t, statErr, os.ErrNotExist)
+				}
+			}
+			require.Equal(t, 1, prompts)
 			assertNoConfigArtifacts(t)
 		})
 	}
@@ -461,4 +480,158 @@ func TestMissingTaskFileStopsGeneratedStage(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "factory-prompt-*.txt"))
 	require.NoError(t, err)
 	require.Empty(t, files)
+}
+
+func TestOversizedStagePrompts(t *testing.T) {
+	for _, tc := range []struct {
+		stage    config.Stage
+		resume   bool
+		findings bool
+		run      func(TaskContext) error
+	}{
+		{stage: config.StageImplementation, run: Run},
+		{stage: config.StageImplementation, resume: true, run: Run},
+		{stage: config.StageCodeReview, run: func(input TaskContext) error { _, err := Review(input); return err }},
+		{stage: config.StageSecurityReview, run: func(input TaskContext) error { _, err := SecurityReview(input); return err }},
+		{stage: config.StageSecurityReview, findings: true, run: func(input TaskContext) error { _, err := SecurityReview(input); return err }},
+		{stage: config.StageRiskClassification, run: func(input TaskContext) error { return RiskClassification(input, nil, nil) }},
+		{stage: config.StageReviewChanges, run: ReviewChanges},
+	} {
+		t.Run(fmt.Sprintf("%s/resume=%t/findings=%t", tc.stage, tc.resume, tc.findings), func(t *testing.T) {
+			capturePath := preparePromptSandbox(t)
+			patch := strings.Repeat("long tracked source change\n", 7000)
+			require.NoError(t, os.WriteFile("tracked.txt", []byte(patch), 0600))
+			const attachment = "existing.txt"
+			require.NoError(t, os.WriteFile(attachment, []byte("existing"), 0600))
+			cfg := decodeConfig(t, `{"file":["existing.txt"],"run":{"filePrompt":["task.txt"]}}`)
+			cfg.Stages.SecurityReview.SaveFindings = tc.findings
+			run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+			require.NoError(t, err)
+			defer run.Finish(nil)
+			run.StartStage(tc.stage)
+			const task = "Original task and required plan"
+			documents := strings.Repeat("supplementary evidence\n", 7000)
+			input := TaskContext{Config: cfg, Log: run, Branch: "main", Continue: tc.resume, TaskOverride: task, Documents: documents}
+			require.NoError(t, tc.run(input))
+			got := readPromptCapture(t, capturePath)
+			require.LessOrEqual(t, len(got.Prompt), stagePromptLimit)
+			require.Contains(t, got.Prompt, task)
+			require.Contains(t, got.Prompt, "/agent-sandbox-files/2/factory-context.txt")
+			require.Contains(t, got.Attachment, documents)
+			require.Contains(t, got.Args, attachment)
+			mount := got.Args[len(got.Args)-2:]
+			require.Equal(t, "--file", mount[0])
+			require.Equal(t, contextFilename, filepath.Base(mount[1]))
+			_, err = os.Stat(mount[1])
+			require.ErrorIs(t, err, os.ErrNotExist)
+			for i, arg := range got.Args {
+				if arg == "-f" {
+					_, err = os.Stat(got.Args[i+1])
+					require.ErrorIs(t, err, os.ErrNotExist)
+				}
+			}
+			if tc.findings || tc.stage == config.StageReviewChanges {
+				require.Contains(t, got.Prompt, "Git status (one entry per file):")
+				require.Contains(t, got.Attachment, "Tracked file patch against base:")
+				require.Contains(t, got.Attachment, strings.Repeat("+long tracked source change\n", 7000))
+			}
+			if tc.stage == config.StageReviewChanges {
+				_, err = os.Stat(filepath.Join(run.Path(), "05-reviewChanges.md"))
+				require.NoError(t, err)
+			}
+			run.FinishStage(nil)
+			logPaths, err := filepath.Glob(filepath.Join(run.Path(), "*.log"))
+			require.NoError(t, err)
+			require.NotEmpty(t, logPaths)
+			var logs strings.Builder
+			for _, path := range logPaths {
+				data, err := os.ReadFile(path)
+				require.NoError(t, err)
+				logs.Write(data)
+			}
+			require.Contains(t, logs.String(), "Moved to read-only attachment:")
+			require.Contains(t, logs.String(), "supplementary documents")
+			if tc.findings || tc.stage == config.StageReviewChanges {
+				require.Contains(t, logs.String(), "Moved to read-only attachment: host Git evidence, supplementary documents")
+			}
+			require.NoError(t, os.Remove(capturePath))
+			input.TaskOverride = strings.Repeat("ñ", stagePromptLimit)
+			require.ErrorContains(t, tc.run(input), "stage prompt exceeds budget")
+			_, err = os.Stat(capturePath)
+			require.ErrorIs(t, err, os.ErrNotExist)
+		})
+	}
+}
+
+func TestOversizedConfiguredTaskDoesNotLaunch(t *testing.T) {
+	capturePath := preparePromptSandbox(t)
+	require.NoError(t, os.WriteFile("supplemental-task.txt", []byte(strings.Repeat("x", stagePromptLimit)), 0600))
+	cfg := decodeConfig(t, `{"run":{"filePrompt":["task.txt","supplemental-task.txt"]}}`)
+	require.ErrorContains(t, Run(TaskContext{Config: cfg, Branch: "main"}), "stage prompt exceeds budget")
+	_, err := os.Stat(capturePath)
+	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestWalkthroughKeepsSandboxStderrOnFailure(t *testing.T) {
+	preparePromptSandbox(t)
+	t.Setenv("SOFT_FACTORY_PROMPT_FAIL", "1")
+	t.Setenv("SOFT_FACTORY_PROMPT_STDERR", "fixture sandbox error")
+	t.Setenv("SOFT_FACTORY_PROMPT_STDOUT", "fixture sandbox stdout")
+	run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+	require.NoError(t, err)
+	defer run.Finish(nil)
+	run.StartStage(config.StageReviewChanges)
+	err = ReviewChanges(TaskContext{Config: taskFileConfig(t), Branch: "main", Log: run})
+	require.ErrorContains(t, err, "exit status 17")
+	require.NotContains(t, err.Error(), "lstat")
+	run.FinishStage(err)
+	data, err := os.ReadFile(filepath.Join(run.Path(), "05-reviewChanges.log"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), "--- OUTPUT (stderr) ---\nfixture sandbox error")
+	// The walkthrough streams its own stdout to the terminal only.
+	require.NotContains(t, string(data), "fixture sandbox stdout")
+	_, err = os.Stat(filepath.Join(run.Path(), "05-reviewChanges.md"))
+	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
+// Stages other than the walkthrough keep sandbox stdout in the stage log, where
+// execution-log parsing reads token usage and cost.
+func TestImplementationKeepsSandboxStdout(t *testing.T) {
+	preparePromptSandbox(t)
+	t.Setenv("SOFT_FACTORY_PROMPT_STDERR", "fixture sandbox error")
+	t.Setenv("SOFT_FACTORY_PROMPT_STDOUT", "fixture sandbox stdout")
+	run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+	require.NoError(t, err)
+	defer run.Finish(nil)
+	run.StartStage(config.StageImplementation)
+	require.NoError(t, Run(TaskContext{Config: taskFileConfig(t), Branch: "main", Log: run}))
+	run.FinishStage(nil)
+	data, err := os.ReadFile(filepath.Join(run.Path(), "01-implementation.log"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), "--- OUTPUT ---\nfixture sandbox stdout")
+	require.Contains(t, string(data), "--- OUTPUT (stderr) ---\nfixture sandbox error")
+}
+
+// A failed walkthrough removes its partial report from the project directory,
+// not only from the worktree root.
+func TestFailedWalkthroughRemovesProjectReport(t *testing.T) {
+	preparePromptSandbox(t)
+	root, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Mkdir(filepath.Join(root, "project"), 0o700))
+	t.Chdir(filepath.Join(root, "project"))
+	t.Setenv("SOFT_FACTORY_PROMPT_FAIL", "1")
+	t.Setenv("SOFT_FACTORY_PROMPT_PARTIAL_REPORT", "1")
+	run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+	require.NoError(t, err)
+	defer run.Finish(nil)
+	run.StartStage(config.StageReviewChanges)
+	err = ReviewChanges(TaskContext{TaskOverride: "task", Branch: "main", Log: run})
+	require.ErrorContains(t, err, "exit status 17")
+	run.FinishStage(err)
+	for _, directory := range []string{root, filepath.Join(root, "project")} {
+		left, globErr := filepath.Glob(filepath.Join(directory, ".soft-factory-review-changes-*.md"))
+		require.NoError(t, globErr)
+		require.Empty(t, left, "partial walkthrough left in %s", directory)
+	}
 }

@@ -15,8 +15,8 @@ import (
 func TestWorktreeListAndBranchesUseCurrentRepositoryRecords(t *testing.T) {
 	repoDir := setupListTestRepo(t)
 	records := []worktreeRecord{
-		{Repo: repoDir, Branch: "short", Path: "/worktrees/short"},
-		{Repo: repoDir, Branch: "much-longer", Path: "/worktrees/much-longer"},
+		{Repo: repoDir, Project: repoDir, Branch: "short", Path: "/worktrees/short"},
+		{Repo: repoDir, Project: repoDir, Branch: "much-longer", Path: "/worktrees/much-longer"},
 		{Repo: t.TempDir(), Branch: "other-repo", Path: "/worktrees/other"},
 	}
 	for _, record := range records {
@@ -30,7 +30,7 @@ func TestWorktreeListAndBranchesUseCurrentRepositoryRecords(t *testing.T) {
 	require.Equal(t, wantWorktrees, found.worktrees)
 
 	var out bytes.Buffer
-	require.NoError(t, WorktreeList(repoDir, &out))
+	require.NoError(t, WorktreeList(repoDir, false, &out))
 	wantOutput := "much-longer  /worktrees/much-longer\n" +
 		"short        /worktrees/short\n"
 	require.Equal(t, wantOutput, out.String())
@@ -38,6 +38,30 @@ func TestWorktreeListAndBranchesUseCurrentRepositoryRecords(t *testing.T) {
 	branches, err := WorktreeBranches(".")
 	require.NoError(t, err)
 	require.Equal(t, []string{"much-longer", "short"}, branches)
+}
+
+func TestResumableWorktreeKeepsOriginalProject(t *testing.T) {
+	repo := setupListTestRepo(t)
+	projectA := filepath.Join(repo, "project-a")
+	projectB := filepath.Join(repo, "project-b")
+	require.NoError(t, os.Mkdir(projectA, 0o755))
+	require.NoError(t, os.Mkdir(projectB, 0o755))
+	record := worktreeRecord{
+		Repo: repo, Project: projectA, Branch: "feature", Path: t.TempDir(),
+	}
+	require.NoError(t, recordWorktree(record))
+	config, err := configPaths()
+	require.NoError(t, err)
+	original, err := os.ReadFile(config.StateFile)
+	require.NoError(t, err)
+
+	changeToDir(t, projectB)
+	_, resumed, err := resumableWorktree(record.Branch)
+	require.NoError(t, err)
+	require.Equal(t, record, resumed)
+	current, err := os.ReadFile(config.StateFile)
+	require.NoError(t, err)
+	require.Equal(t, original, current)
 }
 
 func TestPrintWorktrees(t *testing.T) {
@@ -112,7 +136,7 @@ func TestWorktreeListEmpty(t *testing.T) {
 	repoDir := setupListTestRepo(t)
 
 	var out bytes.Buffer
-	require.NoError(t, WorktreeList(repoDir, &out))
+	require.NoError(t, WorktreeList(repoDir, false, &out))
 	require.Equal(t, "", out.String())
 }
 
@@ -174,7 +198,7 @@ func TestWorktreeBranchesReturnsRegistryValues(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			repoDir := setupListTestRepo(t)
 			path := filepath.Join(t.TempDir(), "worktree")
-			record := worktreeRecord{Repo: repoDir, Path: path, Branch: "feature"}
+			record := worktreeRecord{Repo: repoDir, Project: repoDir, Path: path, Branch: "feature"}
 			want := []string{"feature"}
 			switch kind {
 			case "directory":
@@ -200,7 +224,7 @@ func TestWorktreeBranchesReturnsRegistryValues(t *testing.T) {
 			branches, err := WorktreeBranches(repoDir)
 			require.NoError(t, err)
 			require.Equal(t, want, branches)
-			entries, err := WorktreeEntries(repoDir)
+			entries, err := WorktreeEntries(repoDir, false)
 			require.NoError(t, err)
 			if len(want) == 0 {
 				require.Empty(t, entries)
@@ -238,11 +262,11 @@ func TestWorktreeListingIgnoresTimestamps(t *testing.T) {
 			repoDir := setupListTestRepo(t)
 			for i, branch := range []string{"middle", "z-last", "a-first"} {
 				require.NoError(t, recordWorktree(worktreeRecord{
-					Repo: repoDir, Branch: branch, Path: "/worktrees/" + branch, Created: tt.created[i],
+					Repo: repoDir, Project: repoDir, Branch: branch, Path: "/worktrees/" + branch, Created: tt.created[i],
 				}))
 			}
 			for range 2 {
-				entries, err := WorktreeEntries(repoDir)
+				entries, err := WorktreeEntries(repoDir, false)
 				require.NoError(t, err)
 				require.Equal(t, []WorktreeEntry{
 					{Branch: "a-first", Path: "/worktrees/a-first"},
@@ -253,7 +277,7 @@ func TestWorktreeListingIgnoresTimestamps(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, []string{"a-first", "z-last", "middle"}, branches)
 				var out bytes.Buffer
-				require.NoError(t, WorktreeList(repoDir, &out))
+				require.NoError(t, WorktreeList(repoDir, false, &out))
 				require.Equal(t, "a-first  /worktrees/a-first\nz-last   /worktrees/z-last\nmiddle   /worktrees/middle\n", out.String())
 			}
 			found, err := sandboxWorktrees(repoDir)

@@ -11,6 +11,7 @@ import (
 // worktreeRecord is one worktree the sandbox created.
 type worktreeRecord struct {
 	Repo       string    `json:"repo"`
+	Project    string    `json:"project,omitempty"`
 	Path       string    `json:"path"`
 	Branch     string    `json:"branch"`
 	BaseBranch string    `json:"base_branch,omitempty"`

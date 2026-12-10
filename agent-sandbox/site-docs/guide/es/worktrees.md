@@ -39,6 +39,18 @@ JSON devuelve `[]`. Los fallos conservan los diagnósticos en stderr y un códig
 de salida distinto de cero. `--repo` solo se aplica a la lista; los otros comandos
 seleccionan el repositorio desde el directorio actual.
 
+Usa `--project` para enumerar los worktrees iniciados desde la carpeta seleccionada:
+
+```bash
+agent-sandbox worktree-list --json --repo /ruta/al/repositorio/project-a --project
+```
+
+Agent Sandbox guarda la carpeta canónica desde la que se creó cada worktree.
+Ambos modos requieren que el worktree tenga un proyecto registrado. El filtro
+busca esa carpeta exacta, incluso si seleccionas la raíz Git. Omite la opción
+para enumerar los worktrees de todo el repositorio. Reanudar un worktree
+conserva su proyecto original.
+
 Las rutas de worktrees y registros respetan `XDG_CONFIG_HOME` en Linux.
 Los worktrees comparten metadatos Git con el repositorio original; proporcionan
 archivos y ramas separados, no un aislamiento completo del repositorio.

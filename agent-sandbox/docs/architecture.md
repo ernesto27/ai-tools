@@ -96,19 +96,21 @@ On Linux this normally means `~/.config`, honoring `XDG_CONFIG_HOME`.
 The slug combines the repository basename with a short hash of its resolved path.
 New runs refuse existing worktree paths.
 
-[worktreestate.go](../internal/sandbox/worktreestate.go) records repository,
-path, branch, base branch, and creation time. Worktree management selects only
+[worktreestate.go](../internal/sandbox/worktreestate.go) records the Git root,
+canonical starting project, path, branch, base branch, and creation time.
+Older records may lack a project. Worktree management selects only
 registered sandbox worktrees; manually created worktrees are outside its scope.
 A run records its worktree before starting the agent and rolls back creation
 if registration fails. Delete commands rewrite the registry.
 [worktreelock.go](../internal/sandbox/worktreelock.go) coordinates resume and deletion.
 
 `worktree-list --repo` supplies an explicit directory to the shared repository
-lookup; other worktree commands retain current-directory selection. Text
-and JSON listing both keep stale records without inspecting worktree paths.
-The JSON path uses `WorktreeBranches` in [list.go](../internal/sandbox/list.go),
-then [worktree.go](../cmd/agent-sandbox/worktree.go) projects branch-only objects.
-Subsequent worktree actions handle invalid paths.
+lookup. [list.go](../internal/sandbox/list.go) lists records with a project.
+With `--project`, it filters them by the canonical selected directory.
+Text and JSON use the same filter and keep stale records without inspecting
+worktree paths. The JSON
+writer in [worktree.go](../cmd/agent-sandbox/worktree.go) emits branch and path.
+Resume reuses the recorded worktree and its original project.
 
 ## Authentication and container mounts
 

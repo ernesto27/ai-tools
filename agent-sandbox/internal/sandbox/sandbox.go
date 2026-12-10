@@ -55,6 +55,10 @@ func Run(ctx context.Context, opts Options, runtime Runtime) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	projectDir, err := filepath.EvalSymlinks(executionDir)
+	if err != nil {
+		return 0, fmt.Errorf("resolve project directory: %w", err)
+	}
 
 	repo, err := git.Open(executionDir)
 	if err != nil {
@@ -111,6 +115,7 @@ func Run(ctx context.Context, opts Options, runtime Runtime) (int, error) {
 	// missing from the state file is one no worktree verb can see afterwards.
 	record := worktreeRecord{
 		Repo:       repo.Dir,
+		Project:    projectDir,
 		Path:       worktreeDir,
 		Branch:     opts.Branch,
 		BaseBranch: baseBranch,

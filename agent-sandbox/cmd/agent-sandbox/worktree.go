@@ -58,20 +58,23 @@ func newResumeCmd(state *commandState) *cobra.Command {
 func newWorktreeListCmd() *cobra.Command {
 	var repoDir string
 	var jsonOutput bool
+	var projectOnly bool
 	cmd := &cobra.Command{
-		Use:   commandWorktreeList + " [--repo <directory>] [--json]",
+		Use:   commandWorktreeList + " [--repo <directory>] [--project] [--json]",
 		Short: "List the worktrees the sandbox added to a repository",
 		Long: "List sandbox worktrees for the repository containing the current directory\n" +
 			"or --repo. Text output shows branch and path, including stale records.\n" +
 			"Both formats use reverse registration order, newest registered first.\n" +
+			"With --project, list worktrees started from the selected directory.\n" +
+			"Both modes require a recorded project.\n" +
 			"With --json, return registered records as objects containing branch and path.\n" +
 			"No matches returns []. Worktree directories are not checked when listing.",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !jsonOutput {
-				return sandbox.WorktreeList(repoDir, cmd.OutOrStdout())
+				return sandbox.WorktreeList(repoDir, projectOnly, cmd.OutOrStdout())
 			}
-			entries, err := sandbox.WorktreeEntries(repoDir)
+			entries, err := sandbox.WorktreeEntries(repoDir, projectOnly)
 			if err != nil {
 				return err
 			}
@@ -79,6 +82,7 @@ func newWorktreeListCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&repoDir, "repo", ".", "directory inside the repository to list (defaults to current directory)")
+	cmd.Flags().BoolVar(&projectOnly, "project", false, "only list worktrees owned by the selected directory")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "output registered branch and path objects as a JSON array")
 	return cmd
 }

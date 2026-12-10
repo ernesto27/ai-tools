@@ -576,12 +576,23 @@ agent-sandbox worktree-delete-all --yes
 inside a Git repository and resolves its root. Without `--repo`, it uses the
 current directory. Only records belonging to that repository are selected.
 
+Use `--project` to list worktrees started from the selected directory:
+
+```bash
+agent-sandbox worktree-list --json --repo /path/to/repository/project-a --project
+```
+
+Agent Sandbox records the canonical starting directory for each new worktree.
+Both listing modes require a recorded project. The project filter matches
+that exact directory, including when you select the Git root. Resuming a
+worktree preserves its owner.
+
 `--json` returns an array of objects containing `branch` and `path`, for example
 `[{"branch":"fix-login","path":"/home/user/.config/agent-sandbox/worktrees/repo-hash/fix-login"}]`,
 in reverse registration order, newest registered first. The path is the recorded
-worktree directory; sandbox-created worktrees have absolute paths. It includes
-all registered records for that repository without checking or resolving their
-worktree paths. No matches returns `[]`. Without `--json` (or with `--json=false`), text
+worktree directory; sandbox-created worktrees have absolute paths. Listing
+returns selected records without checking or resolving their worktree paths.
+No matches returns `[]`. Without `--json` (or with `--json=false`), text
 output retains the branch/path columns. Both formats include stale records;
 subsequent actions handle invalid worktree paths. Errors retain stderr diagnostics and
 nonzero exit status rather than returning JSON error objects.

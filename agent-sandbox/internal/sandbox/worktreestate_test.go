@@ -55,7 +55,7 @@ func TestRecordWorktreeAndReadRecords(t *testing.T) {
 	}
 
 	records := []worktreeRecord{
-		{Repo: "/repos/one", Path: "/worktrees/one", Branch: "one", Created: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)},
+		{Repo: "/repos/one", Project: "/repos/one/project-a", Path: "/worktrees/one", Branch: "one", Created: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)},
 		{Repo: "/repos/two", Path: "/worktrees/two", Branch: "two", Created: time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)},
 	}
 	for _, record := range records {
@@ -147,7 +147,7 @@ func TestForgetWorktreesRemovesOnlyMatchingRepositoryAndPath(t *testing.T) {
 	pathToKeep := filepath.Join(t.TempDir(), "keep")
 	records := []worktreeRecord{
 		{Repo: repoDir, Path: pathToRemove, Branch: "remove"},
-		{Repo: repoDir, Path: pathToKeep, Branch: "keep"},
+		{Repo: repoDir, Project: filepath.Join(repoDir, "project-a"), Path: pathToKeep, Branch: "keep"},
 		{Repo: t.TempDir(), Path: pathToRemove, Branch: "other-repo"},
 	}
 	for _, record := range records {

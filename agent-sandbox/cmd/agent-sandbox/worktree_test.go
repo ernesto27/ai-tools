@@ -54,11 +54,11 @@ func setupWorktreeListCLI(t *testing.T) (repo, stateFile, live, stale, regular s
 	var registry bytes.Buffer
 	encoder := json.NewEncoder(&registry)
 	for _, record := range []map[string]string{
-		{"repo": repo, "branch": "z-live", "path": live},
-		{"repo": repo, "branch": "stale", "path": stale},
-		{"repo": t.TempDir(), "branch": "other", "path": live},
-		{"repo": repo, "branch": "file", "path": regular},
-		{"repo": repo, "branch": "a-live", "path": live},
+		{"repo": repo, "project": repo, "branch": "z-live", "path": live},
+		{"repo": repo, "project": repo, "branch": "stale", "path": stale},
+		{"repo": t.TempDir(), "project": repo, "branch": "other", "path": live},
+		{"repo": repo, "project": repo, "branch": "file", "path": regular},
+		{"repo": repo, "project": repo, "branch": "a-live", "path": live},
 	} {
 		require.NoError(t, encoder.Encode(record))
 	}
@@ -140,7 +140,7 @@ func TestWorktreeListCLIEmptyAndErrors(t *testing.T) {
 				if kind == "symlink loop" {
 					require.NoError(t, os.Symlink(stale, stale))
 				}
-				data, err := json.Marshal(map[string]string{"repo": repo, "branch": "stale", "path": stale})
+				data, err := json.Marshal(map[string]string{"repo": repo, "project": repo, "branch": "stale", "path": stale})
 				require.NoError(t, err)
 				require.NoError(t, os.WriteFile(stateFile, data, 0o600))
 			case "non Git":
@@ -175,9 +175,85 @@ func TestWorktreeListCLIEmptyAndErrors(t *testing.T) {
 	}
 }
 
+func TestWorktreeListCLIProjectScope(t *testing.T) {
+	repo, stateFile, _, _, _ := setupWorktreeListCLI(t)
+	repo, err := filepath.EvalSymlinks(repo)
+	require.NoError(t, err)
+	projectA := filepath.Join(repo, "project-a")
+	projectB := filepath.Join(repo, "project-b")
+	child := filepath.Join(projectA, "src")
+	require.NoError(t, os.MkdirAll(child, 0o755))
+	require.NoError(t, os.Mkdir(projectB, 0o755))
+	alias := filepath.Join(t.TempDir(), "project-a-alias")
+	require.NoError(t, os.Symlink(projectA, alias))
+
+	var registry bytes.Buffer
+	encoder := json.NewEncoder(&registry)
+	records := []map[string]string{
+		{"repo": repo, "branch": "legacy", "path": "/worktrees/legacy"},
+		{"repo": repo, "project": repo, "branch": "root", "path": "/worktrees/root"},
+		{"repo": repo, "project": projectA, "branch": "alpha", "path": "/worktrees/alpha"},
+		{"repo": repo, "project": projectB, "branch": "bravo", "path": "/worktrees/bravo"},
+		{"repo": t.TempDir(), "project": projectA, "branch": "other", "path": "/worktrees/other"},
+	}
+	for _, record := range records {
+		require.NoError(t, encoder.Encode(record))
+	}
+	require.NoError(t, os.WriteFile(stateFile, registry.Bytes(), 0o600))
+	t.Chdir(projectA)
+
+	for _, tt := range []struct {
+		name     string
+		args     []string
+		branches []string
+		text     string
+	}{
+		{name: "alpha", args: []string{"--repo", projectA, "--project"}, branches: []string{"alpha"}},
+		{name: "sibling relative", args: []string{"--repo", "../project-b", "--project"}, branches: []string{"bravo"}},
+		{name: "root", args: []string{"--repo", repo, "--project"}, branches: []string{"root"}},
+		{name: "current directory", args: []string{"--project"}, branches: []string{"alpha"}},
+		{name: "alias", args: []string{"--repo", alias, "--project"}, branches: []string{"alpha"}},
+		{name: "exact folder", args: []string{"--repo", child, "--project"}},
+		{name: "default", args: []string{"--repo", projectB}, branches: []string{"bravo", "alpha", "root"}},
+		{name: "disabled", args: []string{"--project=false"}, branches: []string{"bravo", "alpha", "root"}},
+		{name: "text scope", args: []string{"--repo", projectA, "--project"}, text: "alpha  /worktrees/alpha\n"},
+		{name: "text default", text: "bravo  /worktrees/bravo\nalpha  /worktrees/alpha\nroot   /worktrees/root\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root, state := newRootCmd()
+			var out, stderr bytes.Buffer
+			root.SetOut(&out)
+			root.SetErr(&stderr)
+			args := append([]string{"worktree-list"}, tt.args...)
+			if tt.text == "" {
+				args = append(args, "--json")
+			}
+			root.SetArgs(args)
+			require.NoError(t, root.Execute())
+			require.Zero(t, state.status)
+			require.Empty(t, stderr.String())
+			if tt.text != "" {
+				require.Equal(t, tt.text, out.String())
+				return
+			}
+			want := make([]map[string]string, 0, len(tt.branches))
+			for _, branch := range tt.branches {
+				want = append(want, map[string]string{"branch": branch, "path": "/worktrees/" + branch})
+			}
+			var got []map[string]string
+			require.NoError(t, json.Unmarshal(out.Bytes(), &got))
+			require.Equal(t, want, got)
+		})
+	}
+	after, err := os.ReadFile(stateFile)
+	require.NoError(t, err)
+	require.Equal(t, registry.Bytes(), after)
+}
+
 func TestWorktreeListUsageAndHelp(t *testing.T) {
 	for _, args := range [][]string{
 		{"worktree-list", "extra"}, {"worktree-list", "--json=invalid"},
+		{"worktree-list", "--project=invalid"},
 		{"worktree-list", "--repo"}, {"worktree-list", "--unknown"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -196,6 +272,7 @@ func TestWorktreeListUsageAndHelp(t *testing.T) {
 	require.NoError(t, root.Execute())
 	require.Contains(t, out.String(), "--repo")
 	require.Contains(t, out.String(), "--json")
+	require.Contains(t, out.String(), "--project")
 	require.Contains(t, out.String(), "newest registered first")
 	require.Contains(t, out.String(), "branch and path")
 }

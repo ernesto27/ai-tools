@@ -40,6 +40,17 @@ returns `[]` in JSON mode. Listing failures retain stderr diagnostics and a
 nonzero exit status. `--repo` applies only to listing; other worktree commands
 select the repository from the current directory.
 
+Use `--project` to list worktrees started from the selected directory:
+
+```bash
+agent-sandbox worktree-list --json --repo /path/to/repository/project-a --project
+```
+
+Agent Sandbox records the canonical starting directory for each new worktree.
+Both listing modes require a recorded project. The project filter matches
+that exact directory, including when you select the Git root. Omit the flag
+for a repository-wide list. Resuming a worktree preserves its owner.
+
 Worktree and log locations honor `XDG_CONFIG_HOME` on Linux. Separate worktrees
 share Git metadata with the original repository; they provide separate files
 and branches, rather than complete repository isolation.

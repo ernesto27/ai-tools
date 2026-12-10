@@ -50,7 +50,7 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
-            webkitgtk-webdriver \
+            webkit2gtk-driver \
             xvfb \
             xauth \
             xdotool

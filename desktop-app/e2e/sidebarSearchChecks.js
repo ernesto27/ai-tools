@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export async function runSidebarSearchChecks(browser, fixture, artifacts, command) {
@@ -61,8 +61,8 @@ export async function runSidebarSearchChecks(browser, fixture, artifacts, comman
     command("git", ["clone", "--no-hardlinks", fixture.repo, secondRepo]);
     command("git", ["-C", secondRepo, "worktree", "add", "-b", secondBranch, secondPath]);
     const records = [
-      { repo: fixture.repo, path: siblingPath, branch: sibling, base_branch: "main", created: "2026-11-06T12:00:00Z" },
-      { repo: secondRepo, path: secondPath, branch: secondBranch, base_branch: "main", created: "2026-11-06T12:00:00Z" },
+      { repo: fixture.repo, project: fixture.repo, path: siblingPath, branch: sibling, base_branch: "main", created: "2026-11-06T12:00:00Z" },
+      { repo: secondRepo, project: secondRepo, path: secondPath, branch: secondBranch, base_branch: "main", created: "2026-11-06T12:00:00Z" },
     ];
     writeFileSync(registryFile, originalRegistry + records.map((record) => JSON.stringify(record) + "\n").join(""));
     writeFileSync(reposFile, JSON.stringify([
@@ -70,7 +70,7 @@ export async function runSidebarSearchChecks(browser, fixture, artifacts, comman
       { name: "search-library", path: secondRepo },
     ], null, 2) + "\n");
     for (const record of records) {
-      const entries = JSON.parse(command("agent-sandbox", ["worktree-list", "--json", "--repo", record.repo],
+      const entries = JSON.parse(command("agent-sandbox", ["worktree-list", "--project", "--json", "--repo", record.project],
         { env: fixture.environment }));
       assert.ok(entries.some((entry) => entry.branch === record.branch && entry.path === record.path));
     }
@@ -188,6 +188,42 @@ export async function runSidebarSearchChecks(browser, fixture, artifacts, comman
     await browser.refresh();
     await ready();
     assert.equal(await (await search()).getValue(), "");
+
+    const projects = ["desktop-app", "soft-factory"].map((name) => ({
+      name,
+      project: join(fixture.repo, name),
+      branch: `${name}-check`,
+      path: join(root, `${name}-worktree`),
+    }));
+    const projectRecords = [];
+    for (const { project, branch, path } of projects) {
+      mkdirSync(project);
+      command("git", ["-C", fixture.repo, "worktree", "add", "-b", branch, path]);
+      projectRecords.push({ repo: fixture.repo, project, branch, path });
+    }
+    const existingRepos = JSON.parse(readFileSync(reposFile, "utf8"));
+    writeFileSync(reposFile, JSON.stringify([
+      ...existingRepos,
+      ...projects.map(({ name, project }) => ({ name, path: project })),
+    ], null, 2) + "\n");
+    writeFileSync(registryFile, readFileSync(registryFile, "utf8")
+      + projectRecords.map((record) => JSON.stringify(record) + "\n").join(""));
+
+    const expected = [
+      { project: fixture.repo, branch: fixture.branch },
+      { project: secondRepo, branch: secondBranch },
+      ...projects,
+    ];
+    await browser.refresh();
+    await ready();
+    await type("CHECK");
+    for (const { project, branch } of expected) {
+      await shown(`[data-sidebar-repo=${JSON.stringify(project)}] button[title=${JSON.stringify(branch)}]`);
+    }
+    // Every listing has loaded now that its own branch is visible.
+    for (const { branch } of expected) {
+      assert.equal((await browser.$$(branchSelector(branch))).length, 1, `Owner of ${branch}`);
+    }
   } finally {
     writeFileSync(reposFile, originalRepos);
     writeFileSync(registryFile, originalRegistry);

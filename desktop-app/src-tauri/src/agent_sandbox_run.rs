@@ -77,7 +77,7 @@ impl AgentSandboxRun {
     pub fn list_branches(&self) -> Result<Vec<Worktree>, String> {
         let mut command = Self::command();
         command.current_dir(&self.repository);
-        command.args(["worktree-list", "--json", "--repo"]);
+        command.args(["worktree-list", "--project", "--json", "--repo"]);
         command.arg(&self.repository);
 
         parse_worktrees(&Self::output(command)?)

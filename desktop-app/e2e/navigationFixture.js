@@ -54,6 +54,7 @@ export function prepareNavigationFixture(fixture, command) {
   ], null, 2) + "\n");
   writeFileSync(join(sandboxData, "worktrees.jsonl"), JSON.stringify({
     repo,
+    project: repo,
     path: worktree,
     branch,
     base_branch: "main",
@@ -66,7 +67,7 @@ export function prepareNavigationFixture(fixture, command) {
     GDK_BACKEND: "x11",
   };
   const entries = JSON.parse(command(
-    "agent-sandbox", ["worktree-list", "--json", "--repo", repo],
+    "agent-sandbox", ["worktree-list", "--project", "--json", "--repo", repo],
     { env: environment },
   ));
   assert.deepEqual(entries, [{ branch, path: worktree }],

@@ -8,6 +8,7 @@ export async function runWorktreeDeletionChecks(browser, fixture, artifacts, com
   const originalRegistry = readFileSync(registry, "utf8");
   const candidates = ["delete-check/árbol", "delete-check/dirty"].map((branch, index) => ({
     repo: fixture.repo,
+    project: fixture.repo,
     branch,
     path: join(dirname(fixture.repo), `deletion-worktree-${index}`),
     base_branch: "main",
@@ -19,7 +20,7 @@ export async function runWorktreeDeletionChecks(browser, fixture, artifacts, com
   const menuAction = () => browser.$('//button[@role="menuitem" and normalize-space(.)="Delete worktree"]');
   const button = (label) => browser.$(`//dialog[@open]//button[normalize-space(.)="${label}"]`);
   const cliBranches = () => JSON.parse(command(
-    "agent-sandbox", ["worktree-list", "--json", "--repo", fixture.repo],
+    "agent-sandbox", ["worktree-list", "--project", "--json", "--repo", fixture.repo],
     { env: fixture.environment },
   )).map((entry) => entry.branch);
   const localRef = (branch) => command("git", ["-C", fixture.repo, "branch", "--list", branch]).trim();

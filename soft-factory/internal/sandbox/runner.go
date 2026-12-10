@@ -61,12 +61,14 @@ type TaskContext struct {
 	TaskOverride string
 	Documents    string
 	CustomSkills ProjectSkills
-	Context      context.Context
-	Log          *executionlog.Run
-	Branch       string
-	BranchSet    bool
-	Continue     bool
-	Config       config.Config
+	// CustomPrompts replace bundled stage instructions and skills when set.
+	CustomPrompts CustomPrompts
+	Context       context.Context
+	Log           *executionlog.Run
+	Branch        string
+	BranchSet     bool
+	Continue      bool
+	Config        config.Config
 	// NoVerification skips automatic Agent Sandbox verification instructions.
 	NoVerification bool
 }
@@ -135,7 +137,7 @@ func Review(input TaskContext) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return review(input, config.StageCodeReview, "code-review/SKILL.md", additionalSkill)
+	return review(input, config.StageCodeReview, "code-review/SKILL.md", additionalSkill, input.CustomPrompts.CodeReview)
 }
 
 func SecurityReview(input TaskContext) (string, error) {
@@ -146,7 +148,7 @@ func SecurityReview(input TaskContext) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return review(input, config.StageSecurityReview, "security-review/SKILL.md", additionalSkill)
+	return review(input, config.StageSecurityReview, "security-review/SKILL.md", additionalSkill, input.CustomPrompts.SecurityReview)
 }
 
 // ReviewChanges asks the sandbox agent to write the walkthrough, then archives it.
@@ -195,11 +197,21 @@ func ReviewChanges(input TaskContext) error {
 		if err != nil {
 			return "", err
 		}
-		return prompts.Render("review-changes.txt", map[string]any{
+		data := map[string]any{
 			"ReportPath": executionlog.ContainerReportPath(filepath.Base(source)),
 			"Skill":      string(skill), "AdditionalSkill": additionalSkill,
 			"Task": taskPrompt, "HostEvidence": evidence,
-		})
+		}
+		// A custom prompt replaces the bundled walkthrough frame, including the
+		// bundled skill, while the fixed frame still closes the prompt.
+		if custom := input.CustomPrompts.ReviewChanges; custom != nil {
+			frame, err := prompts.Render("custom-review-changes.txt", data)
+			if err != nil {
+				return "", err
+			}
+			return custom.Content + "\n" + frame, nil
+		}
+		return prompts.Render("review-changes.txt", data)
 	})
 	if err != nil {
 		return err
@@ -248,7 +260,9 @@ func LoadProjectSkill(projectDir, name string) (*ProjectSkill, error) {
 	return nil, fmt.Errorf("project skill %q not found; searched %q and %q", name, first, second)
 }
 
-func review(input TaskContext, stage config.Stage, skillPath, additionalSkill string) (string, error) {
+// review runs a review stage. A non-nil custom prompt replaces review.txt and
+// the bundled skill; report instructions are always appended.
+func review(input TaskContext, stage config.Stage, skillPath, additionalSkill string, custom *CustomPrompt) (string, error) {
 	var settings config.StageConfig
 
 	switch stage {
@@ -306,12 +320,18 @@ func review(input TaskContext, stage config.Stage, skillPath, additionalSkill st
 		if err != nil {
 			return "", err
 		}
-		prompt, err := prompts.Render("review.txt", map[string]any{
-			"Skill": string(skill), "AdditionalSkill": additionalSkill, "Task": taskPrompt,
-		})
-		if err != nil {
-			return "", err
+		var prompt string
+		if custom != nil {
+			prompt = custom.Content + "\n" + additionalSkill + taskPrompt
+		} else {
+			prompt, err = prompts.Render("review.txt", map[string]any{
+				"Skill": string(skill), "AdditionalSkill": additionalSkill, "Task": taskPrompt,
+			})
+			if err != nil {
+				return "", err
+			}
 		}
+		// Later stages depend on these report files, so they are always appended.
 		return prompt + reportInstructions + suffix, nil
 	})
 	if err != nil {

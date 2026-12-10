@@ -154,6 +154,35 @@ func runWorkflow(opts workflowOptions) error {
 		*entry.target = skill
 	}
 
+	// loadPrompt skips stages that will not run and reports active overrides.
+	loadPrompt := func(stage config.Stage, file string) (*sandbox.CustomPrompt, error) {
+		if cfg.StageDisabled(stage) || !shouldRun(stage) {
+			return nil, nil
+		}
+		prompt, err := sandbox.LoadCustomPrompt(filepath.Dir(factoryConfigFile), file)
+		if err != nil {
+			return nil, err
+		}
+		if prompt != nil {
+			fmt.Printf("%s: using custom prompt %s\n", stage, prompt.Path)
+		}
+		return prompt, nil
+	}
+
+	var loadedPrompts sandbox.CustomPrompts
+	loadedPrompts.CodeReview, err = loadPrompt(config.StageCodeReview, sandbox.CodeReviewPromptFile)
+	if err != nil {
+		return err
+	}
+	loadedPrompts.SecurityReview, err = loadPrompt(config.StageSecurityReview, sandbox.SecurityReviewPromptFile)
+	if err != nil {
+		return err
+	}
+	loadedPrompts.ReviewChanges, err = loadPrompt(config.StageReviewChanges, sandbox.ReviewChangesPromptFile)
+	if err != nil {
+		return err
+	}
+
 	if err := installAgentSandbox(context.Background()); err != nil {
 		return err
 	}
@@ -225,6 +254,7 @@ func runWorkflow(opts workflowOptions) error {
 			TaskOverride:   taskOverride,
 			Documents:      documents,
 			CustomSkills:   loadedSkills,
+			CustomPrompts:  loadedPrompts,
 			Context:        ctx,
 			Log:            runLog,
 			Branch:         branch,

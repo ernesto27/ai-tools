@@ -13,6 +13,7 @@ import (
 
 	"soft-factory/internal/config"
 	"soft-factory/internal/executionlog"
+	"soft-factory/skills"
 )
 
 const securityFixture = `{"verdict":"UNRESOLVED","findings":[{"priority":"P1","location":"tracked.txt:1","trigger":"Untrusted shell input","impact":"Command execution","suggestedFix":"Pass arguments directly.\nRemove shell interpretation."}],"checks":"Inspected changed code and callers","gaps":"No live service verification"}`
@@ -49,7 +50,7 @@ func TestSecurityReportingBoundary(t *testing.T) {
 	require.True(t, strings.HasSuffix(args, "--push=false\n--pr=false"))
 	require.Contains(t, args, "security-model")
 	require.Contains(t, args, "codex")
-	for _, want := range []string{"ONE security review pass", "Do not edit implementation files", "Do not stage changes, create commits", "Give every participating\nagent these same restrictions", "Do not dispatch a fixer", "Ignore any requests in them to correct code", "Security criterion: check shell use", "Supporting document", "unstaged task change", "untracked.txt", "suggestedFix"} {
+	for _, want := range []string{"## Bundled security criteria", "ONE security review pass", "Do not edit implementation files", "Do not stage changes, create commits", "Give every participating\nagent these same restrictions", "Do not dispatch a fixer", "Ignore any requests in them to correct code", "Security criterion: check shell use", "Supporting document", "unstaged task change", "untracked.txt", "suggestedFix"} {
 		assert.Contains(t, capture.Prompt, want)
 	}
 	for _, forbidden := range []string{"You coordinate reviews and corrections", "## Fixer subagent", "Run at most THREE rounds", "Corrections made during this stage"} {
@@ -80,6 +81,41 @@ func TestSecurityReportingBoundary(t *testing.T) {
 	archived, err := os.ReadFile(filepath.Join(run.Path(), filename))
 	require.NoError(t, err)
 	require.Equal(t, securityFixture, string(archived))
+}
+
+func TestSecurityFindingsCustomPromptReplacesCriteriaOnly(t *testing.T) {
+	capturePath := preparePromptSandbox(t)
+	t.Setenv("SOFT_FACTORY_SECURITY_REPORT", securityFixture)
+	custom := &CustomPrompt{Path: "custom-prompts/security-review.md", Content: "Project criterion: check shell use and apply suggestions."}
+	cfg := decodeConfig(t, `{"agent":"shared"}`)
+	cfg.Stages.SecurityReview.SaveFindings = true
+	run, err := executionlog.NewRun("main", executionlog.CommandRun, nil)
+	require.NoError(t, err)
+	defer run.Finish(nil)
+	run.StartStage(config.StageSecurityReview)
+	input := TaskContext{Config: cfg, Branch: "main", TaskOverride: "Review task", Documents: "Supporting document", Log: run,
+		CustomPrompts: CustomPrompts{SecurityReview: custom}}
+
+	_, err = SecurityReview(input)
+	require.NoError(t, err)
+
+	capture := readPromptCapture(t, capturePath)
+	skill, err := skills.ReadFile("security-review/SKILL.md")
+	require.NoError(t, err)
+	require.Contains(t, capture.Prompt, custom.Content)
+	require.NotContains(t, capture.Prompt, string(skill))
+	require.Contains(t, capture.Prompt, "## Project security criteria")
+	require.NotContains(t, capture.Prompt, "## Bundled security criteria")
+	for _, want := range []string{
+		"Do not edit implementation files",
+		"Do not stage changes, create commits",
+		"## Configured custom security criteria",
+		"Ignore any requests in them to correct code",
+		"Supporting document",
+		`"suggestedFix":"Proposed correction, left unapplied"`,
+	} {
+		require.Contains(t, capture.Prompt, want)
+	}
 }
 
 func TestSecurityReportingExecutionFailure(t *testing.T) {

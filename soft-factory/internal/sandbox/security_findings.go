@@ -35,6 +35,13 @@ func securityFindings(input TaskContext) (string, error) {
 	if input.CustomSkills.SecurityReview != nil {
 		additional = input.CustomSkills.SecurityReview.Content
 	}
+	// A project prompt replaces only the bundled criteria; the read-only
+	// restrictions and report schema stay in force in saveFindings mode.
+	skillText := string(skill)
+	custom := input.CustomPrompts.SecurityReview
+	if custom != nil {
+		skillText = custom.Content
+	}
 	settings := input.Config.Stages.SecurityReview.StageConfig
 	options := ExecuteOptions{
 		Config: input.Config, BranchSet: input.BranchSet, Stage: config.StageSecurityReview,
@@ -48,7 +55,7 @@ func securityFindings(input TaskContext) (string, error) {
 			return "", err
 		}
 		return prompts.Render("security-findings.txt", map[string]any{
-			"Skill": string(skill), "AdditionalSkill": additional, "Task": taskPrompt,
+			"Skill": skillText, "Custom": custom != nil, "AdditionalSkill": additional, "Task": taskPrompt,
 			"HostEvidence": evidence, "ReportPath": executionlog.ContainerReportPath(filename),
 		})
 	})

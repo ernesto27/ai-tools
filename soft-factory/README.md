@@ -90,6 +90,38 @@ Each name must be one directory name, not a path. Soft Factory searches for
 `.agents/skills/<name>/SKILL.md` first, then `.claude/skills/<name>/SKILL.md`,
 relative to `software-factory.json`, and gives the first match to that stage
 after its default skill.
+
+To replace the default code review instructions entirely, create
+`custom-prompts/code-review.md` next to `software-factory.json`. When the file
+exists, code review uses it instead of the bundled review prompt and
+`code-review` skill, and prints `codeReview: using custom prompt <path>`.
+Soft Factory still appends the configured `customSkill`, the task and supporting
+documents, its report instructions, which later stages need, and the stage
+change summary when execution logging is on. The name must match exactly; other
+files in `custom-prompts/` are ignored. An empty file or a
+directory with that name stops the workflow before agent execution. Disabled or
+unselected code review stages do not read the file. Other stages keep their
+default prompts.
+
+Security review accepts `custom-prompts/security-review.md` the same way and
+prints `securityReview: using custom prompt <path>`. Without `saveFindings`, the
+file replaces the bundled security review prompt and `security-review` skill.
+With `saveFindings: true`, it replaces only the security criteria: the read-only
+restrictions, the configured `customSkill`, the task and host evidence, and the
+JSON report schema still apply. Each stage reads only its own file, so one
+override never changes the other review.
+
+The final change walkthrough accepts `custom-prompts/review-changes.md` and
+prints `reviewChanges: using custom prompt <path>`. The file replaces the
+bundled `review-changes` instructions and `review-changes` skill, and Factory
+builds the prompt in this order: your custom prompt text, the configured
+`customSkill`, the task and supporting documents, the host-collected Git
+evidence, then the read-only rule and the walkthrough report path. The
+walkthrough is still archived as `05-reviewChanges.md` in the execution log.
+The name must match exactly; an empty file or a directory with that name stops
+the workflow before agent execution. Disabled or unselected walkthrough stages
+never read the file, and no other stage changes.
+
 A configured skill for an enabled stage at or after the selected start stage
 that is missing or cannot be read stops the workflow before agent execution.
 

@@ -174,6 +174,91 @@ Skills add instructions to the task or the stage's default review instructions.
 A missing or unreadable skill stops the workflow before agent execution when
 its stage is due to run. Disabled stages do not load their skills.
 
+## Custom code review prompt
+
+To replace the default code review instructions, create this file in your
+project, next to `software-factory.json`:
+
+```text
+custom-prompts/code-review.md
+```
+
+When the file exists, code review uses its text instead of the bundled review
+prompt and `code-review` skill. Factory prints
+`codeReview: using custom prompt <path>` and builds the prompt in this order:
+
+1. Your `custom-prompts/code-review.md` text.
+2. The stage's `customSkill`, when configured.
+3. The task and supporting documents.
+4. Factory's report instructions, which later stages read.
+5. The stage change summary, when execution logging is on.
+
+The file name must match exactly: `code_review.md`, `Code-Review.md`, or any
+other file in `custom-prompts/` is ignored. An empty file, or a directory named
+`code-review.md`, stops the workflow before agent execution. Disabled or
+unselected code review stages do not read the file. Other stages keep their
+default prompts.
+
+## Custom security review prompt
+
+To replace the default security review criteria, create this file in your
+project, next to `software-factory.json`:
+
+```text
+custom-prompts/security-review.md
+```
+
+Factory prints `securityReview: using custom prompt <path>`. Without
+`saveFindings`, the file replaces the bundled review prompt and
+`security-review` skill, and the prompt uses the same order as code review:
+
+1. Your `custom-prompts/security-review.md` text.
+2. The stage's `customSkill`, when configured.
+3. The task and supporting documents.
+4. Factory's report instructions, which later stages read.
+5. The stage change summary, when execution logging is on.
+
+With `saveFindings: true`, the file replaces only the security criteria. The
+read-only restrictions, the configured `customSkill`, the task and host
+evidence, and the JSON report schema stay in force.
+
+The file name must match exactly: `security_review.md`, `Security-Review.md`, or
+any other file in `custom-prompts/` is ignored. An empty file, or a directory
+named `security-review.md`, stops the workflow before agent execution. Disabled
+or unselected security review stages do not read the file. Each stage reads only
+its own file, so a security review override never changes code review, and the
+reverse. Other stages keep their default prompts.
+
+## Custom change walkthrough prompt
+
+To replace the final change walkthrough instructions, create this file in your
+project, next to `software-factory.json`:
+
+```text
+custom-prompts/review-changes.md
+```
+
+Factory prints `reviewChanges: using custom prompt <path>`. The file replaces
+the bundled review-changes prompt and `review-changes` skill. Because the
+walkthrough depends on host-collected Git evidence and a fixed report location,
+Factory always appends the fixed frame after your text. The prompt is built in
+this order:
+
+1. Your `custom-prompts/review-changes.md` text.
+2. The stage's `customSkill`, when configured.
+3. The task and supporting documents.
+4. The host-collected Git evidence for the worktree.
+5. The read-only rule and the walkthrough report path.
+
+The walkthrough is still saved as `05-reviewChanges.md` in the execution log,
+like a default run.
+
+The file name must match exactly: `review_changes.md`, `Review-Changes.md`, or
+any other file in `custom-prompts/` is ignored. An empty file, or a directory
+named `review-changes.md`, stops the workflow before agent execution. A
+disabled or unselected walkthrough stage never reads the file, and an override
+never changes another stage.
+
 ## Disabling stages
 
 Set `disabled: true` to skip a stage:

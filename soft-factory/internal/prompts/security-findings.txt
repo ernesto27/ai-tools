@@ -20,7 +20,7 @@ Report actionable findings in priority order, with priority, location when
 available, trigger, impact, and a suggested fix. Suggestions must be prose or
 illustrative snippets, never applied patches. Do not include secret values.
 
-## Bundled security criteria
+{{if .Custom}}## Project security criteria{{else}}## Bundled security criteria{{end}}
 
 {{.Skill}}
 

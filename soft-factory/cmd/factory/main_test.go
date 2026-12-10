@@ -283,6 +283,46 @@ func TestMissingSkillStopsBeforeImplementation(t *testing.T) {
 	}
 }
 
+func TestCustomPromptLoadedOnlyWhenStageRuns(t *testing.T) {
+	for _, prompt := range []struct {
+		name, file, otherName string
+		stage, other          config.Stage
+	}{
+		{name: "codeReview", file: "code-review.md", otherName: "securityReview", stage: config.StageCodeReview, other: config.StageSecurityReview},
+		{name: "securityReview", file: "security-review.md", otherName: "codeReview", stage: config.StageSecurityReview, other: config.StageCodeReview},
+		{name: "reviewChanges", file: "review-changes.md", otherName: "codeReview", stage: config.StageReviewChanges, other: config.StageCodeReview},
+	} {
+		t.Run(prompt.name, func(t *testing.T) {
+			for _, tc := range []struct {
+				name, config string
+				opts         workflowOptions
+				read         bool
+			}{
+				{name: "enabled", config: `{"agentSandbox":{}}`, read: true},
+				{name: "disabled", config: `{"agentSandbox":{},"stages":{"` + prompt.name + `":{"disabled":true}}}`},
+				{name: "other stage selected", config: `{"agentSandbox":{}}`, opts: workflowOptions{Stage: prompt.other}},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					t.Chdir(t.TempDir())
+					t.Setenv("PATH", t.TempDir())
+					require.NoError(t, os.WriteFile(factoryConfigFile, []byte(tc.config), 0644))
+					// A directory makes any read attempt fail with a recognizable error.
+					require.NoError(t, os.MkdirAll(filepath.Join("custom-prompts", prompt.file), 0755))
+
+					err := runWorkflow(tc.opts)
+					require.Error(t, err)
+					if tc.read {
+						require.ErrorContains(t, err, "custom-prompts/"+prompt.file)
+						require.ErrorContains(t, err, "must be a file")
+					} else {
+						require.NotContains(t, err.Error(), "custom-prompts")
+					}
+				})
+			}
+		})
+	}
+}
+
 func TestWorkflowLoadsCustomConfig(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("PATH", t.TempDir())

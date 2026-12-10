@@ -180,6 +180,93 @@ predeterminadas de la etapa. Una skill ausente o ilegible detiene el flujo antes
 de ejecutar agentes si su etapa debe ejecutarse. Las etapas deshabilitadas no
 cargan sus skills.
 
+## Prompt personalizado de revisión de código {#custom-code-review-prompt}
+
+Para reemplazar las instrucciones predeterminadas de revisión de código, crea
+este archivo en tu proyecto, junto a `software-factory.json`:
+
+```text
+custom-prompts/code-review.md
+```
+
+Si el archivo existe, la revisión de código usa su texto en lugar del prompt de
+revisión incluido y de la skill `code-review`. Factory muestra
+`codeReview: using custom prompt <path>` y arma el prompt en este orden:
+
+1. El texto de tu `custom-prompts/code-review.md`.
+2. La `customSkill` de la etapa, si está configurada.
+3. La tarea y los documentos de apoyo.
+4. Las instrucciones de reporte de Factory, que leen las etapas posteriores.
+5. El resumen de cambios de la etapa, cuando el registro de ejecución está activo.
+
+El nombre del archivo debe coincidir exactamente: `code_review.md`,
+`Code-Review.md` o cualquier otro archivo en `custom-prompts/` se ignora. Un
+archivo vacío, o un directorio llamado `code-review.md`, detiene el flujo antes
+de ejecutar agentes. Las etapas de revisión de código deshabilitadas o no
+seleccionadas no leen el archivo. Las demás etapas conservan sus prompts
+predeterminados.
+
+## Prompt personalizado de revisión de seguridad {#custom-security-review-prompt}
+
+Para reemplazar los criterios predeterminados de revisión de seguridad, crea
+este archivo en tu proyecto, junto a `software-factory.json`:
+
+```text
+custom-prompts/security-review.md
+```
+
+Factory muestra `securityReview: using custom prompt <path>`. Sin `saveFindings`,
+el archivo reemplaza el prompt de revisión incluido y la skill `security-review`,
+y el prompt sigue el mismo orden que la revisión de código:
+
+1. El texto de tu `custom-prompts/security-review.md`.
+2. La `customSkill` de la etapa, si está configurada.
+3. La tarea y los documentos de apoyo.
+4. Las instrucciones de reporte de Factory, que leen las etapas posteriores.
+5. El resumen de cambios de la etapa, cuando el registro de ejecución está activo.
+
+Con `saveFindings: true`, el archivo reemplaza solo los criterios de seguridad.
+Las restricciones de solo lectura, la `customSkill` configurada, la tarea y la
+evidencia del host, y el esquema del informe JSON siguen vigentes.
+
+El nombre del archivo debe coincidir exactamente: `security_review.md`,
+`Security-Review.md` o cualquier otro archivo en `custom-prompts/` se ignora. Un
+archivo vacío, o un directorio llamado `security-review.md`, detiene el flujo
+antes de ejecutar agentes. Las etapas de revisión de seguridad deshabilitadas o
+no seleccionadas no leen el archivo. Cada etapa lee solo su propio archivo, así
+que un prompt de seguridad nunca cambia la revisión de código, ni al revés. Las
+demás etapas conservan sus prompts predeterminados.
+
+## Prompt personalizado del recorrido de cambios {#custom-review-changes-prompt}
+
+Para reemplazar las instrucciones del recorrido final de cambios, crea este
+archivo en tu proyecto, junto a `software-factory.json`:
+
+```text
+custom-prompts/review-changes.md
+```
+
+Factory muestra `reviewChanges: using custom prompt <path>`. El archivo
+reemplaza el prompt incluido del recorrido de cambios y la skill
+`review-changes`. Como el recorrido depende de la evidencia Git recolectada en
+el host y de una ruta de reporte fija, Factory siempre añade el marco fijo
+después de tu texto. El prompt se arma en este orden:
+
+1. El texto de tu `custom-prompts/review-changes.md`.
+2. La `customSkill` de la etapa, si está configurada.
+3. La tarea y los documentos de apoyo.
+4. La evidencia Git recolectada en el host para el worktree.
+5. La regla de solo lectura y la ruta del reporte del recorrido.
+
+El recorrido se sigue guardando como `05-reviewChanges.md` en el registro de
+ejecución, igual que en una ejecución predeterminada.
+
+El nombre del archivo debe coincidir exactamente: `review_changes.md`,
+`Review-Changes.md` o cualquier otro archivo en `custom-prompts/` se ignora. Un
+archivo vacío, o un directorio llamado `review-changes.md`, detiene el flujo
+antes de ejecutar agentes. Una etapa del recorrido deshabilitada o no
+seleccionada nunca lee el archivo, y una sobrescritura nunca cambia otra etapa.
+
 ## Deshabilitar etapas {#disabling-stages}
 
 Establece `disabled: true` para omitir una etapa:

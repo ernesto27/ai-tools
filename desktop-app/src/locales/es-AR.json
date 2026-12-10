@@ -338,6 +338,8 @@
   "multipleNewRunDirectoriesFoundOpenTheRunFromTheBranchList": "Se encontraron varias carpetas de ejecuciones nuevas. Abrí la ejecución desde la lista de la rama.",
   "couldNotLocateRunLogsError": "No se pudieron localizar los logs de la ejecución: {{error}}",
   "couldNotStopRunError": "No se pudo detener la ejecución: {{error}}",
+  "runFailedCheckLogs": "software-factory falló. Revisá los archivos de log de la ejecución.",
+  "runLogDirectoryNotFound": "No se encontró el directorio de logs de esta ejecución.",
   "runCountOne": "{{count}} ejecución",
   "runCountOther": "{{count}} ejecuciones",
   "googleDrive": "Google Drive",

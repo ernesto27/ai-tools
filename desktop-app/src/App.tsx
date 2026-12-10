@@ -15,6 +15,7 @@ import { DependencySetup } from "./screens/DependencySetup";
 import { useDependencySetup } from "./hooks/useDependencySetup";
 import { useDesktopRuns, type DesktopRuns } from "./hooks/useDesktopRuns";
 import { useDesktopAudits, type DesktopAudits } from "./hooks/useDesktopAudits";
+import { useActiveProcesses } from "./hooks/useActiveProcesses";
 import { useCreatePullRequest, type CreatePullRequest } from "./hooks/useCreatePullRequest";
 import { useTheme } from "./hooks/useTheme";
 import { PrimaryButton, Title } from "./components/ui";
@@ -92,11 +93,13 @@ function MainApp({ theme, toggleTheme, updater }: {
   }, [savedRepos, refreshBranches]);
 
   const deletingWorktree = useRef<{ path: string; branch: string } | null>(null);
+  const activeProcesses = useActiveProcesses();
   const desktopRuns = useDesktopRuns(
+    activeProcesses,
     (path) => { void refreshBranches(path); },
     (path, branch) => deletingWorktree.current?.path === path && deletingWorktree.current.branch === branch,
   );
-  const desktopAudits = useDesktopAudits();
+  const desktopAudits = useDesktopAudits(activeProcesses);
   const createPullRequest = useCreatePullRequest();
   const deleteRepo = async (repo: SavedRepo) => {
     await invoke<void>("remove_repo", { path: repo.path });

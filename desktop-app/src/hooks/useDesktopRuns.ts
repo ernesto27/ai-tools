@@ -1,4 +1,4 @@
-import { AppMessageError, toUiMessage, type UiMessage } from "../messages";
+import { AppMessageError, toUiMessage } from "../messages";
 import type { BranchWorktree } from "../worktrees";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -7,15 +7,16 @@ import type { RunEntry } from "./useBranchRuns";
 import type { FactoryRunMode } from "../router";
 import { notifyRunCompletion } from "../notifications";
 import { RUN_STATE } from "../runState";
-import { readDesktopRuns, writeDesktopRuns, isRunTrackingUnavailable, type SavedDesktopRun } from "../desktopRunStorage";
+import { readDesktopRuns, writeDesktopRuns, type SavedDesktopRun } from "../desktopRunStorage";
 import { useRunDiscovery } from "./useRunDiscovery";
 import { isDesktopRunActive, type DesktopRun } from "../desktopRun";
+import type { ActiveRun, ActiveProcessesSnapshot } from "./useActiveProcesses";
 
 export { isDesktopRunActive, type DesktopRun, type RunState } from "../desktopRun";
 
 export { RUN_STATE } from "../runState";
 
-type RunOutcome = typeof RUN_STATE.SUCCEEDED | typeof RUN_STATE.INTERRUPTED;
+type RunOutcome = typeof RUN_STATE.SUCCEEDED | typeof RUN_STATE.FAILED | typeof RUN_STATE.INTERRUPTED;
 
 export interface StartDesktopRun {
   mode: FactoryRunMode;
@@ -37,7 +38,23 @@ export interface ResumeDesktopRun {
   run: RunEntry;
 }
 
+function branchKey(repoPath: string, branch: string): string {
+  return JSON.stringify([repoPath, branch]);
+}
+
+// Run directories are `<mode>-<timestamp>`; order by the timestamp only.
+function newestRunEntry(entries: RunEntry[]): RunEntry | undefined {
+  const stamp = (entry: RunEntry) => entry.name.slice(entry.name.indexOf("-") + 1);
+  return [...entries].sort((a, b) => stamp(a).localeCompare(stamp(b))).pop();
+}
+
+// Launched runs whose process may still be listed by `software-factory ps`.
+function isTracked(run: DesktopRun): boolean {
+  return run.state === RUN_STATE.RUNNING || run.state === RUN_STATE.STOPPING;
+}
+
 export function useDesktopRuns(
+  snapshot: ActiveProcessesSnapshot | null,
   onBranchCreated: (path: string, worktree: BranchWorktree) => void,
   isDeletingWorktree: (path: string, branch: string) => boolean,
 ) {
@@ -45,7 +62,8 @@ export function useDesktopRuns(
     const saved = readDesktopRuns();
     const runs: Record<string, DesktopRun> = Object.fromEntries(saved.runs.map((run) => [run.id, {
       ...run, state: RUN_STATE.RUNNING, error: null, stopError: null,
-      tracking: "restored", previousStopRequested: run.state === RUN_STATE.STOPPING,
+      tracking: "owned", previousStopRequested: run.state === RUN_STATE.STOPPING,
+      stageBaseline: run.stageBaseline ?? 0, launchedAt: 0,
     }]));
     return { runs, warning: saved.warning };
   });
@@ -53,6 +71,9 @@ export function useDesktopRuns(
   const [runs, setRuns] = useState(initial.runs);
   const [supportsStop, setSupportsStop] = useState(false);
   const lifecycle = useRef({ active: true, leaving: false });
+  const finishing = useRef(new Set<string>());
+  const adopting = useRef(new Set<string>());
+  const finishedAt = useRef(new Map<string, number>());
 
   useEffect(() => {
     if (initial.warning) console.warn("Run recovery storage:", initial.warning);
@@ -90,11 +111,13 @@ export function useDesktopRuns(
   function persist(next: Record<string, DesktopRun>): string | null {
     const saved: SavedDesktopRun[] = [];
     for (const run of Object.values(next)) {
-      if (run.tracking === "unavailable" || (run.state !== RUN_STATE.RUNNING && run.state !== RUN_STATE.STOPPING)) continue;
+      // Adopted runs are found again through `ps`; only app-started runs are saved.
+      if (run.tracking !== "owned" || !isTracked(run)) continue;
       saved.push({
         id: run.id, repo: run.repo, repoPath: run.repoPath, branch: run.branch,
-        runId: run.runId, directory: run.directory, state: run.previousStopRequested ? "stopping" : run.state, mode: run.mode,
-        previousDirectories: run.previousDirectories,
+        runId: run.runId, directory: run.directory,
+        state: run.previousStopRequested || run.state === RUN_STATE.STOPPING ? "stopping" : "running",
+        mode: run.mode, previousDirectories: run.previousDirectories, stageBaseline: run.stageBaseline,
       });
     }
     return writeDesktopRuns(saved);
@@ -115,7 +138,7 @@ export function useDesktopRuns(
   function update(id: string, patch: Partial<DesktopRun>) {
     if (!lifecycle.current.active || lifecycle.current.leaving) return;
     const previous = sessions.current[id];
-    if (!previous || previous.tracking === "unavailable") return;
+    if (!previous) return;
     const next = { ...previous, ...patch };
     publish({ ...sessions.current, [id]: next });
 
@@ -134,17 +157,6 @@ export function useDesktopRuns(
 
   const discovery = useRunDiscovery(sessions, update, onBranchCreated, lifecycle);
 
-  function executionFailed(id: string, error: unknown) {
-    const message = error instanceof Error ? error.message : error;
-    if (message === "This run is already tracked.") {
-      // Tauri can retry a pending IPC request after a transport failure. The
-      // original execution still owns this ID; its completion callback is lost.
-      update(id, { state: RUN_STATE.RUNNING, tracking: "restored", error: null, stopError: null });
-    } else {
-      update(id, { state: RUN_STATE.FAILED, error: toUiMessage(error), stopError: null });
-    }
-  }
-
   // Native configuration preparation failures happen before the CLI starts, so
   // a new run must not keep any run directory seen meanwhile.
   function profileLaunchFailed(id: string, error: unknown, patch: Partial<DesktopRun> = {}): boolean {
@@ -153,13 +165,73 @@ export function useDesktopRuns(
     return true;
   }
 
-  function forget(id: string, stopError: UiMessage | null = null) {
-    const run = sessions.current[id];
-    if (!run || run.tracking !== "restored") return;
-    publish({ ...sessions.current, [id]: {
-      ...run, tracking: "unavailable", error: null, stopError,
-    } });
+  async function finish(id: string) {
+    if (finishing.current.has(id)) return;
+    finishing.current.add(id);
+    try {
+      // A short run can finish before the discovery loop binds its directory.
+      await discovery.finish(id);
+      const run = sessions.current[id];
+      if (!run || !isTracked(run)) return;
+      finishedAt.current.set(branchKey(run.repoPath, run.branch), Date.now());
+      if (!run.runId) {
+        update(id, { state: RUN_STATE.FAILED, error: run.error ?? { key: "runLogDirectoryNotFound" }, stopError: null });
+        return;
+      }
+      const outcome = await invoke<RunOutcome>("finish_factory_run", {
+        path: run.repoPath, branch: run.branch, runId: run.runId, mode: run.mode,
+        stageBaseline: run.stageBaseline,
+        stopRequested: run.state === RUN_STATE.STOPPING || run.previousStopRequested,
+      });
+      update(id, {
+        state: outcome, stopError: null,
+        error: outcome === RUN_STATE.FAILED ? { key: "runFailedCheckLogs" } : null,
+      });
+    } catch (error) {
+      update(id, { state: RUN_STATE.FAILED, error: toUiMessage(error), stopError: null });
+    } finally {
+      finishing.current.delete(id);
+    }
   }
+
+  async function adopt(entry: ActiveRun, requestedAt: number) {
+    const key = branchKey(entry.repoPath, entry.branch);
+    if (adopting.current.has(key) || (finishedAt.current.get(key) ?? 0) >= requestedAt) return;
+    adopting.current.add(key);
+    try {
+      const entries = await invoke<RunEntry[]>("list_branch_runs", { path: entry.repoPath, branch: entry.branch });
+      const newest = newestRunEntry(entries);
+      if (!newest || !lifecycle.current.active || lifecycle.current.leaving) return;
+      if (Object.values(sessions.current).some((run) =>
+        run.repoPath === entry.repoPath && run.branch === entry.branch && isDesktopRunActive(run))) return;
+      add({
+        id: `desktop:${crypto.randomUUID()}`, repo: entry.repo, repoPath: entry.repoPath, branch: entry.branch,
+        runId: newest.name, directory: newest.directory, state: RUN_STATE.RUNNING, error: null,
+        stopError: null, mode: newest.name.startsWith("continue-") ? "continue" : "run",
+        previousDirectories: [], tracking: "adopted", previousStopRequested: false,
+        stageBaseline: 0, launchedAt: 0,
+      });
+    } catch (error) {
+      console.error("Could not adopt active run:", error);
+    } finally {
+      adopting.current.delete(key);
+    }
+  }
+
+  useEffect(() => {
+    if (!snapshot || !lifecycle.current.active || lifecycle.current.leaving) return;
+    const active = new Set(snapshot.runs.map((entry) => branchKey(entry.repoPath, entry.branch)));
+    for (const run of Object.values(sessions.current)) {
+      // A snapshot requested before the launch returned may not list it yet.
+      if (isTracked(run) && run.launchedAt < snapshot.requestedAt
+        && !active.has(branchKey(run.repoPath, run.branch))) void finish(run.id);
+    }
+    for (const entry of snapshot.runs) {
+      const tracked = Object.values(sessions.current).some((run) =>
+        run.repoPath === entry.repoPath && run.branch === entry.branch && isDesktopRunActive(run));
+      if (!tracked) void adopt(entry, snapshot.requestedAt);
+    }
+  }, [snapshot]);
 
   function checkWorktreeDeletion(repoPath: string, branch: string) {
     if (isDeletingWorktree(repoPath, branch)) {
@@ -174,40 +246,32 @@ export function useDesktopRuns(
       id, repo: input.repo, repoPath: input.repoPath, branch: input.branch,
       runId: null, directory: null, state: RUN_STATE.STARTING, error: null,
       stopError: null, mode: input.mode, previousDirectories: [],
-      tracking: "owned", previousStopRequested: false,
+      tracking: "owned", previousStopRequested: false, stageBaseline: 0, launchedAt: 0,
     });
 
     void (async () => {
-      let dispatched = false;
       try {
         const previous = await invoke<RunEntry[]>("list_branch_runs", {
           path: input.repoPath, branch: input.branch,
         });
         if (!lifecycle.current.active || lifecycle.current.leaving) return;
-        update(id, { state: RUN_STATE.RUNNING, previousDirectories: previous.map((entry) => entry.directory) });
-        dispatched = true;
-        const completion = invoke<RunOutcome>(
-          "start_tracked_factory_run",
-          {
-            runId: id,
-            path: input.repoPath,
-            jiraUrl: input.jiraUrl,
-            trelloUrl: input.trelloUrl,
-            mode: input.mode,
-            branch: input.branch,
-            imagePaths: input.imagePaths,
-            noVerification: input.noVerification,
-            configuration: input.configuration,
-          },
-        );
-        const outcome = await completion;
-        update(id, { state: outcome, stopError: null });
+        update(id, { previousDirectories: previous.map((entry) => entry.directory) });
+        // Returns once the detached workflow holds its activity lock.
+        await invoke<void>("start_factory_run", {
+          path: input.repoPath,
+          jiraUrl: input.jiraUrl,
+          trelloUrl: input.trelloUrl,
+          mode: input.mode,
+          branch: input.branch,
+          imagePaths: input.imagePaths,
+          noVerification: input.noVerification,
+          configuration: input.configuration,
+        });
+        update(id, { state: RUN_STATE.RUNNING, launchedAt: Date.now() });
       } catch (error) {
-        if (profileLaunchFailed(id, error, { runId: null, directory: null })) dispatched = false;
-        else executionFailed(id, error);
-      } finally {
-        // A short run can finish before the shared polling loop first sees it.
-        if (dispatched) await discovery.finish(id);
+        if (!profileLaunchFailed(id, error, { runId: null, directory: null })) {
+          update(id, { state: RUN_STATE.FAILED, error: toUiMessage(error), stopError: null });
+        }
       }
     })();
     return id;
@@ -221,25 +285,20 @@ export function useDesktopRuns(
       runId: input.run.name, directory: input.run.directory, state: RUN_STATE.STARTING, error: null,
       stopError: null, mode: "resume", previousDirectories: [],
       tracking: "owned", previousStopRequested: false,
+      stageBaseline: input.run.stages.length, launchedAt: 0,
     });
 
     void (async () => {
-      let dispatched = false;
       try {
-        if (!lifecycle.current.active || lifecycle.current.leaving) return;
-        update(id, { state: RUN_STATE.RUNNING });
-        dispatched = true;
-        const outcome = await invoke<RunOutcome>("resume_factory_run", {
+        await invoke<void>("resume_factory_run", {
           path: input.repoPath, branch: input.branch, runId: input.run.name,
-          executionId: id,
           configuration: input.configuration,
         });
-        update(id, { state: outcome, stopError: null });
+        update(id, { state: RUN_STATE.RUNNING, launchedAt: Date.now() });
       } catch (error) {
-        if (profileLaunchFailed(id, error)) dispatched = false;
-        else executionFailed(id, error);
-      } finally {
-        if (dispatched) await discovery.finish(id);
+        if (!profileLaunchFailed(id, error)) {
+          update(id, { state: RUN_STATE.FAILED, error: toUiMessage(error), stopError: null });
+        }
       }
     })();
     return id;
@@ -247,27 +306,15 @@ export function useDesktopRuns(
 
   async function stop(id: string): Promise<void> {
     const run = sessions.current[id];
-
-    if (
-      !supportsStop
-      || !run
-      || !isDesktopRunActive(run)
-      || run.state !== RUN_STATE.RUNNING
-    ) {
-      return;
-    }
+    if (!supportsStop || !run || run.state !== RUN_STATE.RUNNING) return;
 
     update(id, { state: RUN_STATE.STOPPING, stopError: null });
-
     try {
-      await invoke<void>("stop_factory_run", { runId: id });
+      // `--wait` returns once the workflow has exited, so finalize now.
+      await invoke<void>("stop_factory_run", { path: run.repoPath, branch: run.branch });
+      await finish(id);
     } catch (error) {
-      // A restored ID may belong to a finished run or a previous app instance.
-      if (run.tracking === "restored" && isRunTrackingUnavailable(error)) {
-        forget(id, { key: "couldNotStopRunError", values: { error: String(error) } });
-        return;
-      }
-      // Execution may have finished while the Stop request was pending.
+      // The run may have finished, or the 60 s wait timed out after SIGTERM.
       if (sessions.current[id]?.state === RUN_STATE.STOPPING) {
         update(id, {
           state: RUN_STATE.RUNNING,

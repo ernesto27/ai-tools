@@ -34,7 +34,7 @@ export function useRunDiscovery(
     const state = controller.current;
     if (!state.active || state.generation !== generation || !lifecycle.current.active || lifecycle.current.leaving) return;
     const run = sessions.current[id];
-    if (!run || run.tracking === "unavailable" || run.state === RUN_STATE.STARTING) return;
+    if (!run || run.state === RUN_STATE.STARTING) return;
     if (final || isDesktopRunActive(run)) return run;
   }
 

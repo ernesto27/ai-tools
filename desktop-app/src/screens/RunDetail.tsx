@@ -42,7 +42,6 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
   const { t } = useTranslation();
   const session = desktopRuns.find(repoPath, branch, runId);
   const live = session !== undefined && isDesktopRunActive(session);
-  const trackingUnavailable = session?.tracking === "unavailable";
   const showStop = desktopRuns.supportsStop
     && session !== undefined
     && live;
@@ -69,8 +68,7 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
     || (!live && latestStageStatus === STAGE_STATUS.INTERRUPTED);
   const title = session?.runId ?? (
     session
-      ? trackingUnavailable ? t("run")
-        : session.state === RUN_STATE.STOPPING ? t("stoppingRun")
+      ? session.state === RUN_STATE.STOPPING ? t("stoppingRun")
         : interrupted ? t("stoppedRun")
         : live ? t("startingRun")
         : session.state === RUN_STATE.FAILED ? t("failedRun")
@@ -98,7 +96,7 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
 
   const [following, setFollowing] = useState(true);
   const outputPanel = useRef<HTMLDivElement>(null);
-  const progress = stageProgress(run?.stages ?? [], logs, live, session !== undefined && !trackingUnavailable);
+  const progress = stageProgress(run?.stages ?? [], logs, live, session !== undefined);
 
   useLayoutEffect(() => {
     if (logSearchOpen) {
@@ -260,14 +258,14 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
 
       {session && (
         <div className="shrink-0 space-y-2">
-          {!trackingUnavailable && <p role="status" className="text-sm text-muted">
+          <p role="status" className="text-sm text-muted">
             {session.state === RUN_STATE.STARTING ? t("startingRunProgress")
               : session.state === RUN_STATE.STOPPING ? t("stoppingRunWaitingForCleanup")
               : live ? (session.directory ? t("liveUpdatesEverySecond") : t("waitingForExecutionLogDirectory"))
               : session.state === RUN_STATE.SUCCEEDED ? t("runCompleted")
               : session.state === RUN_STATE.INTERRUPTED ? t("runStoppedUseResumeToContinue")
               : t("runFailed")}
-          </p>}
+          </p>
           {session.error && <p role="alert" className="whitespace-pre-wrap break-words text-bad">{messageText(session.error, t)}</p>}
           {session.stopError && (
             <p role="alert" className="whitespace-pre-wrap break-words text-bad">{messageText(session.stopError, t)}</p>
@@ -315,9 +313,9 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
               if (!stage.supportsAudit || progress.statuses.get(stage.id) !== STAGE_STATUS.SUCCEEDED) return null;
               const target = run ? { repoPath, directory: run.directory, filename: stage.filename } : null;
               const audit = target ? desktopAudits.find(target) : undefined;
-              const auditing = audit?.state === RUN_STATE.RUNNING;
+              const auditing = audit?.state === RUN_STATE.STARTING || audit?.state === RUN_STATE.RUNNING;
               const stopping = audit?.state === RUN_STATE.STOPPING;
-              const canStop = auditing && audit.readyToStop && desktopRuns.supportsStop;
+              const canStop = audit?.state === RUN_STATE.RUNNING && desktopRuns.supportsStop;
               const hasLog = logs.some((log) => log.filename === stage.filename);
               return (
                 <div className="flex min-w-0 flex-col items-start gap-2 px-2.5" data-testid={`audit-${stage.id}`}>

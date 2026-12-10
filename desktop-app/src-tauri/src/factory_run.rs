@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use crate::factory_process::{RunOutcome, RunProcesses};
+use crate::factory_processes::{CliActiveAudit, CliActiveRun};
 use crate::trello_credentials::TrelloCredentials;
 
 #[derive(serde::Deserialize)]
@@ -49,20 +49,22 @@ impl FactoryRun {
         }
     }
 
-    pub fn start_tracked(
+    pub fn start_detached(
         &self,
-        processes: &RunProcesses,
-        run_id: String,
         mode: FactoryRunMode,
         source: Option<FactoryTaskSource<'_>>,
         image_paths: &[String],
         config_path: Option<&Path>,
         no_verification: bool,
-    ) -> Result<RunOutcome, String> {
-        processes.run(
-            run_id,
-            self.tracked_command(mode, source, image_paths, config_path, no_verification),
-        )
+    ) -> Result<(), String> {
+        let mut command = Self::detached(self.tracked_command(
+            mode,
+            source,
+            image_paths,
+            config_path,
+            no_verification,
+        ));
+        Self::cli_output(&mut command, "start software-factory").map(|_| ())
     }
 
     fn tracked_command(
@@ -95,14 +97,13 @@ impl FactoryRun {
         command
     }
 
-    pub fn resume(
+    pub fn resume_detached(
         &self,
-        processes: &RunProcesses,
-        execution_id: String,
         directory: &Path,
         config_path: Option<&Path>,
-    ) -> Result<RunOutcome, String> {
-        processes.run(execution_id, self.resume_command(directory, config_path))
+    ) -> Result<(), String> {
+        let mut command = Self::detached(self.resume_command(directory, config_path));
+        Self::cli_output(&mut command, "resume software-factory").map(|_| ())
     }
 
     fn resume_command(&self, directory: &Path, config_path: Option<&Path>) -> Command {
@@ -118,16 +119,62 @@ impl FactoryRun {
         }
     }
 
-    pub fn start_audit(
-        &self,
-        processes: &RunProcesses,
-        execution_id: String,
-        log_path: String,
-    ) -> Result<(), String> {
-        let mut command = self.command();
-        command.args(["audit", "--log"]).arg(log_path);
+    pub fn start_audit_detached(&self, log_path: &str) -> Result<(), String> {
+        Self::cli_output(&mut self.audit_command(log_path), "start audit").map(|_| ())
+    }
 
-        processes.start(execution_id, command)
+    /// Waits for the workflow to exit, up to the CLI's 60 second limit.
+    pub fn stop(&self, branch: &str) -> Result<(), String> {
+        Self::cli_output(&mut self.stop_command(branch), "stop run").map(|_| ())
+    }
+
+    /// Waits for the audit to exit, up to the CLI's 60 second limit.
+    pub fn stop_audit(&self, log_path: &str) -> Result<(), String> {
+        Self::cli_output(&mut self.audit_stop_command(log_path), "stop audit").map(|_| ())
+    }
+
+    pub fn list_active() -> Result<Vec<CliActiveRun>, String> {
+        let stdout = Self::cli_output(
+            Self::bin_command().args(["ps", "--json"]),
+            "list active runs",
+        )?;
+        serde_json::from_slice(&stdout)
+            .map_err(|error| format!("Could not parse active runs: {error}"))
+    }
+
+    pub fn list_active_audits() -> Result<Vec<CliActiveAudit>, String> {
+        let stdout = Self::cli_output(
+            Self::bin_command().args(["audit", "ps", "--json"]),
+            "list active audits",
+        )?;
+        serde_json::from_slice(&stdout)
+            .map_err(|error| format!("Could not parse active audits: {error}"))
+    }
+
+    fn detached(mut command: Command) -> Command {
+        command.arg("--detach");
+        command
+    }
+
+    fn audit_command(&self, log_path: &str) -> Command {
+        let mut command = self.command();
+        command.args(["audit", "--log", log_path, "--detach"]);
+        command
+    }
+
+    fn stop_command(&self, branch: &str) -> Command {
+        let mut command = self.command();
+        command
+            .args(["stop", "--project"])
+            .arg(&self.repository)
+            .args(["--branch", branch, "--wait"]);
+        command
+    }
+
+    fn audit_stop_command(&self, log_path: &str) -> Command {
+        let mut command = self.command();
+        command.args(["audit", "stop", "--log", log_path, "--wait"]);
+        command
     }
 
     pub fn check_bin() -> bool {
@@ -198,7 +245,7 @@ impl FactoryRun {
         command
             .args(["scheduled-task", "list", "--path"])
             .arg(&self.repository);
-        let stdout = Self::scheduled_task_output(&mut command, "list schedules")?;
+        let stdout = Self::cli_output(&mut command, "list schedules")?;
 
         serde_json::from_slice(&stdout)
             .map_err(|error| format!("Could not parse scheduled tasks: {error}"))
@@ -213,11 +260,12 @@ impl FactoryRun {
         config: ScheduledConfig<'_>,
     ) -> Result<(), String> {
         let mut command = self.scheduled_task_command(action, name, file, cron, config);
-        Self::scheduled_task_output(&mut command, &format!("{action} schedule")).map(|_| ())
+        Self::cli_output(&mut command, &format!("{action} schedule")).map(|_| ())
     }
 
-    fn scheduled_task_output(command: &mut Command, operation: &str) -> Result<Vec<u8>, String> {
+    fn cli_output(command: &mut Command, operation: &str) -> Result<Vec<u8>, String> {
         let output = command
+            .stdin(Stdio::null())
             .output()
             .map_err(|error| format!("Could not start software-factory: {error}"))?;
 
@@ -517,6 +565,60 @@ mod tests {
             unchecked_continuation,
         ] {
             assert_eq!(command.get_current_dir(), Some(repo.path()));
+        }
+    }
+
+    #[test]
+    fn lifecycle_commands_use_detach_and_cli_stop() {
+        let repository = tempfile::tempdir().unwrap();
+        let factory = FactoryRun::new(repository.path());
+        let log = "/logs/run-1/01-implementation.log";
+
+        let audit = factory.audit_command(log);
+        assert_eq!(
+            audit.get_args().collect::<Vec<_>>(),
+            ["audit", "--log", log, "--detach"]
+        );
+        let stop = factory.stop_command("feature/a b");
+        assert_eq!(
+            stop.get_args().collect::<Vec<_>>(),
+            [
+                OsStr::new("stop"),
+                OsStr::new("--project"),
+                repository.path().as_os_str(),
+                OsStr::new("--branch"),
+                OsStr::new("feature/a b"),
+                OsStr::new("--wait")
+            ]
+        );
+        let audit_stop = factory.audit_stop_command(log);
+        assert_eq!(
+            audit_stop.get_args().collect::<Vec<_>>(),
+            ["audit", "stop", "--log", log, "--wait"]
+        );
+        let run_directory = repository.path().join("logs/run");
+        let resume = FactoryRun::detached(factory.resume_command(&run_directory, None));
+        assert_eq!(
+            resume.get_args().collect::<Vec<_>>(),
+            [
+                OsStr::new("resume"),
+                run_directory.as_os_str(),
+                OsStr::new("--detach")
+            ]
+        );
+        let run = FactoryRun::detached(factory.tracked_command(
+            FactoryRunMode::Continue,
+            None,
+            &[],
+            None,
+            true,
+        ));
+        assert_eq!(
+            run.get_args().collect::<Vec<_>>(),
+            ["continue", "--no-verification", "--detach"]
+        );
+        for command in [audit, stop, audit_stop, resume, run] {
+            assert_eq!(command.get_current_dir(), Some(repository.path()));
         }
     }
 

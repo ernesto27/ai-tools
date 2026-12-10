@@ -271,11 +271,36 @@ impl StageLog {
             .find(|directory| directory.file_name().and_then(|name| name.to_str()) == Some(run_id))
             .ok_or_else(|| format!("Run not found: {run_id}"))
     }
+
+    pub fn run_stages(&self, branch: &str, run_id: &str) -> Result<Vec<StageStatus>, String> {
+        Self::read_stage_status(&self.run_directory(branch, run_id)?)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_stages_of_a_named_run() {
+        let home = tempfile::tempdir().unwrap();
+        let logs = StageLog::new(home.path(), Path::new("/repo")).unwrap();
+        let run = logs
+            .branch_directory("main")
+            .unwrap()
+            .join("run-2026-12-09_10-00-00");
+        fs::create_dir_all(&run).unwrap();
+        fs::write(
+            run.join("stage_status.txt"),
+            "implementation,SUCCEEDED\nreviewChanges,FAILED\n",
+        )
+        .unwrap();
+
+        let stages = logs.run_stages("main", "run-2026-12-09_10-00-00").unwrap();
+        assert_eq!(stages.len(), 2);
+        assert_eq!(stages[1].stage, "reviewChanges");
+        assert!(logs.run_stages("main", "run-missing").is_err());
+    }
 
     #[test]
     fn loads_available_run_logs() {

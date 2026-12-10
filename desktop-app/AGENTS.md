@@ -37,7 +37,9 @@ The Linux desktop integration suite lives in `e2e/` and uses Node's standard tes
 runner with WebdriverIO against the actual built Tauri application. Install its
 locked dependencies with `npm ci --prefix e2e`, then run `npm run test:desktop`
 with an X11 display or `xvfb-run -a npm run test:desktop`. It requires installed real
-`software-factory`, `agent-sandbox`, `tauri-driver`, and `WebKitWebDriver` executables.
+`software-factory` (with `ps --json`), `agent-sandbox`, `tauri-driver`, `WebKitWebDriver`,
+and util-linux `flock` executables. Run recovery checks hold real activity locks with
+`flock` helpers they own; they never start workflows.
 Keep desktop UI checks in this real integration suite; do not replace native
 commands with mocks. See `e2e/launch.spec.js` for setup and
 `e2e/navigationChecks.js` for current coverage.

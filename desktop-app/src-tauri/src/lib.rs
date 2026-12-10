@@ -4,7 +4,7 @@ mod desktop_updates;
 mod docker;
 mod factory_config;
 mod factory_launch_config;
-mod factory_process;
+mod factory_processes;
 mod factory_profiles;
 mod factory_run;
 mod git;
@@ -19,7 +19,7 @@ use desktop_updates::{DesktopUpdates, check_desktop_update, install_desktop_upda
 use docker::{Docker, Image};
 use factory_config::FactoryConfigFile;
 use factory_launch_config::{LaunchConfiguration, LaunchMode};
-use factory_process::{RunOutcome, RunProcesses};
+use factory_processes::{ActiveProcesses, AuditOutcome, RunOutcome, TrackedMode};
 use factory_profiles::{ProfileStore, ProfileSummary};
 use factory_run::{FactoryRun, FactoryRunMode, FactoryTaskSource, ScheduledConfig, ScheduledTask};
 use pi_models::PiModels;
@@ -261,18 +261,30 @@ enum FactoryLaunchError {
     Run(String),
 }
 
-/// A resent IPC request reuses its run ID; it must report the run as already
-/// tracked before preparing another launch configuration.
+/// Prepares the launch configuration, then starts the CLI. The snapshot is
+/// deleted after `--detach` returns; the detached child has already loaded it.
 fn launch_with_profile(
-    processes: &RunProcesses,
-    run_id: &str,
     prepare: impl FnOnce() -> Result<Option<tempfile::NamedTempFile>, String>,
-    launch: impl FnOnce(Option<&Path>) -> Result<RunOutcome, String>,
-) -> Result<RunOutcome, FactoryLaunchError> {
-    let _reservation = processes.reserve(run_id).map_err(FactoryLaunchError::Run)?;
+    launch: impl FnOnce(Option<&Path>) -> Result<(), String>,
+) -> Result<(), FactoryLaunchError> {
     let snapshot =
         prepare().map_err(|profile_error| FactoryLaunchError::Profile { profile_error })?;
     launch(snapshot.as_ref().map(tempfile::NamedTempFile::path)).map_err(FactoryLaunchError::Run)
+}
+
+/// The CLI allows two runs on one branch, but `stop --branch` then refuses to
+/// choose. Check before preparing configuration, which can rewrite it.
+fn ensure_branch_idle(path: &str, branch: &str) -> Result<(), String> {
+    let project = Path::new(path)
+        .canonicalize()
+        .map_err(|error| format!("Could not resolve {path}: {error}"))?;
+    if FactoryRun::list_active()?
+        .iter()
+        .any(|run| run.project == project && run.branch == branch)
+    {
+        return Err(format!("A workflow is already running on branch {branch}."));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -444,9 +456,8 @@ async fn software_factory_install_bin() -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn start_tracked_factory_run(
+async fn start_factory_run(
     app: tauri::AppHandle,
-    run_id: String,
     path: String,
     jira_url: Option<String>,
     trello_url: Option<String>,
@@ -455,9 +466,9 @@ async fn start_tracked_factory_run(
     configuration: LaunchConfiguration,
     branch: String,
     no_verification: Option<bool>,
-) -> Result<RunOutcome, FactoryLaunchError> {
+) -> Result<(), FactoryLaunchError> {
     tauri::async_runtime::spawn_blocking(move || {
-        let processes = app.state::<RunProcesses>();
+        ensure_branch_idle(&path, &branch).map_err(FactoryLaunchError::Run)?;
         let workflow = FactoryRun::new(path.clone());
 
         let launch_mode = match &mode {
@@ -465,8 +476,6 @@ async fn start_tracked_factory_run(
             FactoryRunMode::Continue => LaunchMode::Continue,
         };
         launch_with_profile(
-            &processes,
-            &run_id.clone(),
             || prepare_factory_configuration(&app, &path, &branch, launch_mode, configuration),
             |config_path| {
                 let jira = jira_url
@@ -496,9 +505,7 @@ async fn start_tracked_factory_run(
                     }
                     _ => None,
                 };
-                workflow.start_tracked(
-                    &processes,
-                    run_id,
+                workflow.start_detached(
                     mode,
                     source,
                     image_paths.as_deref().unwrap_or_default(),
@@ -519,9 +526,54 @@ fn supports_factory_stop() -> bool {
     cfg!(unix)
 }
 
+/// Returns once the workflow has exited, or with the CLI's 60 second timeout.
 #[tauri::command]
-fn stop_factory_run(app: tauri::AppHandle, run_id: String) -> Result<(), String> {
-    app.state::<RunProcesses>().request_stop(&run_id)
+async fn stop_factory_run(path: String, branch: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || FactoryRun::new(path).stop(&branch))
+        .await
+        .map_err(|error| format!("Could not wait for stop: {error}"))?
+}
+
+#[tauri::command]
+async fn list_active_factory_processes(app: tauri::AppHandle) -> Result<ActiveProcesses, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let repos = read_repos(&repos_file(&app)?)?;
+        Ok(factory_processes::match_active(
+            &repos,
+            FactoryRun::list_active()?,
+            FactoryRun::list_active_audits()?,
+        ))
+    })
+    .await
+    .map_err(|error| format!("Could not list active processes: {error}"))?
+}
+
+#[tauri::command]
+async fn finish_factory_run(
+    app: tauri::AppHandle,
+    path: String,
+    branch: String,
+    run_id: String,
+    mode: TrackedMode,
+    stage_baseline: usize,
+    stop_requested: bool,
+) -> Result<RunOutcome, String> {
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|error| format!("Could not resolve home directory: {error}"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let stages =
+            stage_log::StageLog::new(&home, Path::new(&path))?.run_stages(&branch, &run_id)?;
+        Ok(factory_processes::run_outcome(
+            &stages,
+            stage_baseline,
+            mode,
+            stop_requested,
+        ))
+    })
+    .await
+    .map_err(|error| format!("Could not read run outcome: {error}"))?
 }
 
 #[tauri::command]
@@ -576,25 +628,22 @@ async fn resume_factory_run(
     path: String,
     branch: String,
     run_id: String,
-    execution_id: String,
     configuration: LaunchConfiguration,
-) -> Result<RunOutcome, FactoryLaunchError> {
+) -> Result<(), FactoryLaunchError> {
     let home = app.path().home_dir().map_err(|error| {
         FactoryLaunchError::Run(format!("Could not resolve home directory: {error}"))
     })?;
 
     tauri::async_runtime::spawn_blocking(move || {
+        ensure_branch_idle(&path, &branch).map_err(FactoryLaunchError::Run)?;
         let logs = stage_log::StageLog::new(&home, std::path::Path::new(&path))
             .map_err(FactoryLaunchError::Run)?;
         let directory = logs
             .run_directory(&branch, &run_id)
             .map_err(FactoryLaunchError::Run)?;
-        let processes = app.state::<RunProcesses>();
         let workflow = FactoryRun::new(path.clone());
 
         launch_with_profile(
-            &processes,
-            &execution_id.clone(),
             || {
                 prepare_factory_configuration(
                     &app,
@@ -604,38 +653,42 @@ async fn resume_factory_run(
                     configuration,
                 )
             },
-            |config_path| workflow.resume(&processes, execution_id, &directory, config_path),
+            |config_path| workflow.resume_detached(&directory, config_path),
         )
     })
     .await
     .map_err(|error| FactoryLaunchError::Run(format!("Could not wait for resume: {error}")))?
 }
 
-#[derive(Default)]
-struct AuditProcesses(RunProcesses);
-
 #[tauri::command]
-async fn audit_factory_run(
-    app: tauri::AppHandle,
-    path: String,
-    execution_id: String,
-    log_path: String,
-    on_started: tauri::ipc::Channel<()>,
-) -> Result<RunOutcome, String> {
+async fn start_factory_audit(path: String, log_path: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let processes = app.state::<AuditProcesses>();
-        FactoryRun::new(path).start_audit(&processes.0, execution_id.clone(), log_path)?;
-        // Keep tracking the audit if the webview closes before receiving the notification.
-        let _ = on_started.send(());
-        processes.0.wait(&execution_id)
+        FactoryRun::new(path).start_audit_detached(&log_path)
     })
     .await
     .map_err(|error| format!("Could not wait for audit: {error}"))?
 }
 
+/// Returns once the audit has exited, or with the CLI's 60 second timeout.
 #[tauri::command]
-fn stop_factory_audit(app: tauri::AppHandle, execution_id: String) -> Result<(), String> {
-    app.state::<AuditProcesses>().0.request_stop(&execution_id)
+async fn stop_factory_audit(path: String, log_path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || FactoryRun::new(path).stop_audit(&log_path))
+        .await
+        .map_err(|error| format!("Could not wait for audit stop: {error}"))?
+}
+
+#[tauri::command]
+async fn finish_factory_audit(
+    log_path: String,
+    since: u64,
+    stop_requested: bool,
+) -> Result<AuditOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let since = std::time::UNIX_EPOCH + std::time::Duration::from_millis(since);
+        factory_processes::audit_outcome(Path::new(&log_path), since, stop_requested)
+    })
+    .await
+    .map_err(|error| format!("Could not read audit outcome: {error}"))
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -778,8 +831,6 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(DesktopUpdates::default())
         .plugin(tauri_plugin_notification::init())
-        .manage(RunProcesses::default())
-        .manage(AuditProcesses::default())
         .manage(PiModels::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -812,12 +863,15 @@ pub fn run() {
             update_global_factory_profile,
             rename_global_factory_profile,
             delete_global_factory_profile,
-            start_tracked_factory_run,
+            start_factory_run,
             supports_factory_stop,
             resume_factory_run,
             stop_factory_run,
-            audit_factory_run,
+            start_factory_audit,
             stop_factory_audit,
+            list_active_factory_processes,
+            finish_factory_run,
+            finish_factory_audit,
             scheduled_create_factory_run,
             scheduled_edit_factory_run,
             scheduled_delete_factory_run,
@@ -961,17 +1015,13 @@ mod repo_removal_tests {
 mod launch_tests {
     use super::*;
     use serde_json::json;
-    use std::cell::Cell;
 
     #[test]
     fn configuration_preparation_failure_does_not_start_the_cli() {
         let root = tempfile::tempdir().unwrap();
         let store = ProfileStore::global(root.path());
-        let processes = RunProcesses::default();
         for id in ["Missing", "../legacy"] {
             let error = launch_with_profile(
-                &processes,
-                "desktop:missing-profile",
                 || {
                     store.load(id).and_then(|config| {
                         factory_launch_config::snapshot(config, None, "main", LaunchMode::Resume)
@@ -1003,8 +1053,6 @@ mod launch_tests {
         .unwrap();
         let path = snapshot.path().to_owned();
         let error = launch_with_profile(
-            &RunProcesses::default(),
-            "desktop:failed",
             || Ok(Some(snapshot)),
             |config| {
                 assert_eq!(config, Some(path.as_path()));
@@ -1019,34 +1067,6 @@ mod launch_tests {
         );
         assert!(!path.exists());
         assert_eq!(store.load("Shared").unwrap(), saved);
-    }
-
-    #[test]
-    fn repeated_run_ids_are_already_tracked_without_preparing_configuration() {
-        let processes = RunProcesses::default();
-        let _original = processes.reserve("desktop:original").unwrap();
-        let prepared = Cell::new(false);
-        let started = Cell::new(false);
-
-        let error = launch_with_profile(
-            &processes,
-            "desktop:original",
-            || {
-                prepared.set(true);
-                Ok(None)
-            },
-            |_| {
-                started.set(true);
-                Ok(RunOutcome::Succeeded)
-            },
-        )
-        .unwrap_err();
-        assert!(!prepared.get());
-        assert!(!started.get());
-        assert_eq!(
-            serde_json::to_value(error).unwrap(),
-            json!("This run is already tracked.")
-        );
     }
 
     #[cfg(unix)]

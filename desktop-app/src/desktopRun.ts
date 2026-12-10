@@ -15,12 +15,18 @@ export interface DesktopRun {
   stopError: UiMessage | null;
   mode: "run" | "continue" | "resume";
   previousDirectories: string[];
-  tracking: "owned" | "restored" | "unavailable";
+  // Owned runs were started by this app (also when restored from storage);
+  // adopted runs were found through `software-factory ps`.
+  tracking: "owned" | "adopted";
   previousStopRequested: boolean;
+  // stage_status.txt entries that existed before this launch (resume only).
+  stageBaseline: number;
+  // When the detached launch returned; 0 for restored or adopted runs.
+  launchedAt: number;
 }
 
 export function isDesktopRunActive(run: DesktopRun): boolean {
-  return run.tracking !== "unavailable" && (run.state === RUN_STATE.STARTING
+  return run.state === RUN_STATE.STARTING
     || run.state === RUN_STATE.RUNNING
-    || run.state === RUN_STATE.STOPPING);
+    || run.state === RUN_STATE.STOPPING;
 }

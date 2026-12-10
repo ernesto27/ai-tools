@@ -338,6 +338,8 @@
   "multipleNewRunDirectoriesFoundOpenTheRunFromTheBranchList": "Multiple new run directories found. Open the run from the branch list.",
   "couldNotLocateRunLogsError": "Could not locate run logs: {{error}}",
   "couldNotStopRunError": "Could not stop run: {{error}}",
+  "runFailedCheckLogs": "software-factory failed. Check the run log files.",
+  "runLogDirectoryNotFound": "Could not find this run's log directory.",
   "runCountOne": "{{count}} run",
   "runCountOther": "{{count}} runs",
   "googleDrive": "Google Drive",

@@ -10,6 +10,7 @@ export interface SavedDesktopRun {
   state: "running" | "stopping";
   mode: "run" | "continue" | "resume";
   previousDirectories: string[];
+  stageBaseline?: number;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -30,7 +31,9 @@ function isSavedRun(value: unknown): value is SavedDesktopRun {
     && (value.mode === "run" || value.mode === "continue" || value.mode === "resume")
     && (value.mode !== "resume" || value.directory !== null)
     && Array.isArray(value.previousDirectories)
-    && value.previousDirectories.every((path) => typeof path === "string");
+    && value.previousDirectories.every((path) => typeof path === "string")
+    && (value.stageBaseline === undefined
+      || (Number.isInteger(value.stageBaseline) && (value.stageBaseline as number) >= 0));
 }
 
 export function readDesktopRuns(): { runs: SavedDesktopRun[]; warning: string | null } {
@@ -62,9 +65,4 @@ export function writeDesktopRuns(runs: SavedDesktopRun[]): string | null {
   } catch {
     return "Could not persist run recovery data.";
   }
-}
-
-export function isRunTrackingUnavailable(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : error;
-  return message === "This run is not tracked." || message === "This run has already finished.";
 }

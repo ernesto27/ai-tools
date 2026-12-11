@@ -201,12 +201,11 @@ review requests before reporting success; missing requests remain an error.
 ## Image lifecycle and cleanup
 
 [embed.go](../embed.go) embeds [Dockerfile](../Dockerfile) so the binary can
-build the default image without a checkout. [baseimage.go](../internal/sandbox/baseimage.go)
-uses the same embedded Dockerfile with `BASE_IMAGE` for external bases and
-selects their derived images.
-Default and derived images install Poppler PDF tools at build time, without
-a runtime probe or rebuild fallback for missing PDF tools. Derived tags hash
-the Dockerfile template.
+build a sandbox image without a checkout. [baseimage.go](../internal/sandbox/baseimage.go)
+selects a local image from the agent name and a hash of the agent, base
+reference, and embedded Dockerfile. It passes `AGENT` for every build and
+`BASE_IMAGE` for custom bases. A Dockerfile change selects a new image identity.
+Poppler and the other shared tools are installed before the selected agent.
 The same Dockerfile installs distribution Chromium, fonts, FFmpeg for video
 recording, and Puppeteer Core
 25.15.0 under `/opt/agent-sandbox-browser` (Node >=22.12.0). Base-image package
@@ -215,13 +214,14 @@ takes a URL, PNG output path, and optional required selector; custom assertions
 can import `launch` from `/opt/agent-sandbox-browser/browser.cjs`. Each browser
 uses a temporary writable home, removed when the browser disconnects. Chromium's
 inner sandbox is disabled within the existing Docker isolation; no additional
-container privileges are requested. Browser tools are installed only at build
-time, without runtime probes or rebuild fallbacks for older images. Rebuild an
-existing default image to pick up the updated Dockerfile.
+container privileges are requested. Browser tools are installed at build time.
 
-Image preparation compares the selected agent's installed version with
-`npm view <package> version` on every run or resume and rebuilds on a mismatch,
-pinning its `BuildArg` and retaining the external base when applicable.
+Image preparation compares the installed version of the selected agent with
+`npm view <package> version` on every run or resume. On a mismatch it rebuilds
+with the same agent and base arguments and pins the agent's version argument.
+The agent's npm prefix takes precedence on PATH, including in login shells,
+so a custom base can supply its own toolchain without shadowing the selected
+agent.
 
 [docker.Run](../internal/docker/run.go) registers the next-exit wait before
 starting the container, drains output, and stops and waits on cancellation
@@ -331,7 +331,7 @@ flags in `RunE` rather than `MarkFlagRequired`, which bypasses those hooks.
 
 Implement `Agent` under [internal/agent](../internal/agent/agent.go) and add it
 to `registry`, whose order determines CLI display order. Add the matching
-version argument and npm install to the shared [Dockerfile](../Dockerfile).
+version argument and agent case to the shared [Dockerfile](../Dockerfile).
 `Container` validates and mounts host configuration. Implement `APIKeyAgent`
 only if the agent supports isolated key authentication. `DefaultModel()`
 returning an empty string leaves model selection to the agent; Codex and Claude

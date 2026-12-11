@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 
+	agentsandbox "github.com/ernesto27/ai-tools/agent-sandbox"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/clierror"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/docker"
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/git"
@@ -55,20 +56,17 @@ func (r Runtime) prepareImage(ctx context.Context, opts Options) (*docker.Client
 	if r.ViewOwnsTerminal {
 		options = append(options, docker.WithStreams(r.Output, r.Sizes))
 	}
-	client, err := imageClient(opts, options...)
+	image := sandboxImageName(opts)
+	client, err := docker.New(image, agentsandbox.Dockerfile, options...)
 	if err != nil {
 		return nil, err
 	}
-	image := imageName
-	if opts.BaseImage != "" {
-		image = externalImageName(opts.BaseImage)
-	}
 	r.emit(Event{Phase: "Preparing image", Image: image})
-	if err := ensureImage(ctx, client, opts, r); err != nil {
+	if err := ensureImage(ctx, client, opts, image, r); err != nil {
 		client.Close()
 		return nil, err
 	}
-	if err := ensureCommitGit(ctx, client, opts, r.Output); err != nil {
+	if err := ensureCommitGit(ctx, client, opts); err != nil {
 		client.Close()
 		return nil, err
 	}

@@ -20,9 +20,6 @@ import (
 	"github.com/ernesto27/ai-tools/agent-sandbox/internal/git"
 )
 
-// imageName is the tag of the sandbox image, shared by every agent.
-const imageName = "agent-sandbox"
-
 // workspace is where the worktree is mounted, matching the image's WORKDIR.
 const workspace = "/workspace"
 
@@ -374,56 +371,24 @@ func publish(ctx context.Context, opts Options, worktreeDir string, repo *git.Re
 	return nil
 }
 
-// ensureCommitGit upgrades a cached default image built before Git was installed.
-// Custom-base images already include Git, so a failure there is a broken image
-// rather than a reason to rebuild an unrelated caller-owned base.
-func ensureCommitGit(ctx context.Context, client *docker.Client, opts Options, out io.Writer) error {
+// ensureCommitGit verifies the dependency required for agent-side commits.
+func ensureCommitGit(ctx context.Context, client *docker.Client, opts Options) error {
 	if !opts.PR && !opts.Push {
 		return nil
 	}
-	if _, err := client.Output(ctx, "git", "--version"); err == nil {
-		return nil
-	} else if opts.BaseImage != "" {
+	if _, err := client.Output(ctx, "git", "--version"); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return clierror.At(clierror.Image, "Could not verify Git in the sandbox image.",
 			fmt.Errorf("--push and --pr require Git in the sandbox image: %w", err))
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "Rebuilding %s with Git for publication.\n", imageName)
-	if err := client.Build(ctx, nil); err != nil {
-		return err
-	}
-	if _, err := client.Output(ctx, "git", "--version"); err != nil {
-		return clierror.At(clierror.Image, "Could not verify Git in the rebuilt sandbox image.",
-			fmt.Errorf("Git is unavailable in rebuilt sandbox image: %w", err))
 	}
 	return nil
 }
 
-// ensureImageLatest builds the image when it is missing and rebuilds it when
-// npm has a newer release of the agent than the one baked in.
-func ensureImageLatest(ctx context.Context, client *docker.Client, target agent.Agent, runtime Runtime) error {
-	out := runtime.Output
-	exists, err := client.ImageExists(ctx)
-	if err != nil {
-		return err
-	}
-	if !exists {
-		fmt.Fprintf(out, "Image %s not found. Building it.\n", imageName)
-		if err := client.Build(ctx, nil); err != nil {
-			return err
-		}
-	}
-
-	return refreshAgentVersion(ctx, client, target, imageName, nil, runtime)
-}
-
-// refreshAgentVersion shares the freshness policy across embedded and derived
-// images. Rebuild arguments retain the external base while pinning the selected
-// agent, so Docker invalidates its npm installation layer even when the image
-// definition has not changed.
-func refreshAgentVersion(ctx context.Context, client *docker.Client, target agent.Agent, name string, baseArgs map[string]string, runtime Runtime) error {
+// refreshAgentVersion retains the agent and base selection while pinning the
+// published version so Docker invalidates the selected agent's install layer.
+func refreshAgentVersion(ctx context.Context, client *docker.Client, target agent.Agent, name string, initialArgs map[string]string, runtime Runtime) error {
 	out := runtime.Output
 	installed, err := installedVersion(ctx, client, target)
 	if err != nil {
@@ -444,8 +409,8 @@ func refreshAgentVersion(ctx context.Context, client *docker.Client, target agen
 	}
 
 	fmt.Fprintf(out, "Update available. Rebuilding %s with %s %s.\n", name, target.Name(), latest)
-	buildArgs := make(map[string]string, len(baseArgs)+1)
-	for key, value := range baseArgs {
+	buildArgs := make(map[string]string, len(initialArgs)+1)
+	for key, value := range initialArgs {
 		buildArgs[key] = value
 	}
 	buildArgs[target.BuildArg()] = latest

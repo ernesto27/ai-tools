@@ -55,6 +55,7 @@ RUN set -eu; \
         mkdir -p /usr/local/bin; \
         ln -s "$(command -v python3)" /usr/local/bin/python; \
     fi
+ENV PATH="/opt/agent-sandbox-agent/bin:${PATH}"
 RUN set -eu; \
     printf '\n# Keep the base image toolchain available to login shells.\nPATH=%s\nexport PATH\n' "$PATH" >> /etc/profile
 
@@ -114,17 +115,21 @@ RUN set -eu; \
 
 FROM browser-tools
 
+ARG AGENT
 ARG CODEX_VERSION=latest
-RUN npm install --global "@openai/codex@${CODEX_VERSION}"
-
 ARG CLAUDE_CODE_VERSION=latest
-RUN npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
-
 ARG OPENCODE_VERSION=latest
-RUN npm install --global "@opencode/cli@${OPENCODE_VERSION}"
-
 ARG PI_VERSION=latest
-RUN npm install --global --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
+RUN set -eu; \
+    set -- npm install --global --prefix /opt/agent-sandbox-agent; \
+    case "${AGENT:-}" in \
+        codex) set -- "$@" "@openai/codex@${CODEX_VERSION}" ;; \
+        claude) set -- "$@" "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" ;; \
+        opencode) set -- "$@" "@opencode/cli@${OPENCODE_VERSION}" ;; \
+        pi) set -- "$@" --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" ;; \
+        *) echo "A supported AGENT build argument is required." >&2; exit 1 ;; \
+    esac; \
+    "$@"
 
 RUN mkdir -p /agent-sandbox-images /agent-sandbox-files
 

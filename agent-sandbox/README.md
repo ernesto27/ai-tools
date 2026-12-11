@@ -67,10 +67,11 @@ creating it. Run and authenticate the corresponding agent on the host first.
 With an API key, the container uses a temporary home
 directory and does not mount host credentials.
 
-On each execution, `agent-sandbox` checks the selected agent's version inside
-the image against npm. It builds the image if it does not exist and rebuilds
-it if a newer version is found; the first run can therefore take some time
-and requires access to npm.
+On the first run for an agent and base, `agent-sandbox` builds a local image
+with shared tools and the selected agent. Later runs reuse that image. Each
+execution checks the installed agent's version against npm and rebuilds the
+image when the versions differ. The first run can take some time and
+requires access to npm.
 
 ## Usage
 
@@ -384,12 +385,11 @@ available inside the container:
 agent-sandbox run -b fix-go-tests -a codex -i golang:1.26-alpine -q "run gofmt and go test ./..., then fix failures"
 ```
 
-The first run creates a local derived image and installs the tools needed to
-run the agents: Node.js, npm, Bash, Codex, Claude Code, opencode, pi, ripgrep,
-CA certificates, curl, Git, and Poppler PDF tools (`pdftotext` and `pdfinfo`). Later runs reuse that image for the same base
-and check the selected agent's version on npm. If it differs from the installed
-version, they rebuild the image with that version and retain the selected
-base reference.
+The first run for a selected agent and base creates a local derived image.
+It keeps the base's toolchain and adds the selected agent plus shared tools
+such as Node.js, npm, Bash, Git, ripgrep, and Poppler. Later runs reuse the
+image for the same agent and base, and rebuild it with the published npm
+version when the installed version differs.
 
 The base must provide `apk` (Alpine), `apt-get` (Debian/Ubuntu), `dnf`
 (Fedora/RHEL/UBI/Amazon Linux), or `microdnf` (UBI minimal). Other bases fail
@@ -403,7 +403,7 @@ enable EPEL or CRB/CodeReady Builder, and does not support `yum`; if a package
 such as `ripgrep` is missing, the build fails with the package manager's error.
 
 ```bash
-docker image ls 'agent-sandbox-base-*'
+docker image ls 'agent-sandbox-*'
 docker image rm <IMAGE_ID>
 ```
 

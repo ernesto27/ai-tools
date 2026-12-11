@@ -49,9 +49,43 @@ export async function runLogSearchChecks(browser, fixture, artifacts, { click, o
     return input;
   }
 
+  async function setQuery(input, value) {
+    // WebKit's clear command can leave a controlled search input's value intact.
+    await input.click();
+    await browser.keys(["Control", "a"]);
+    await browser.keys("Backspace");
+    await input.addValue(value);
+  }
+
   async function checkDismissed() {
     await (await browser.$(dialog)).waitForExist({ reverse: true, timeout: 5000 });
     assert.equal(await (await browser.$(trigger)).isFocused(), true);
+  }
+
+  async function checkActiveMatch(expected) {
+    assert.deepEqual(await browser.execute((inputSelector, resultsSelector) => {
+      const field = document.querySelector(inputSelector);
+      const list = document.querySelector(resultsSelector);
+      const activeId = field.getAttribute("aria-activedescendant");
+      const row = activeId ? document.getElementById(activeId) : null;
+      const bounds = row?.getBoundingClientRect();
+      const viewport = list?.getBoundingClientRect();
+      return {
+        focused: document.activeElement === field,
+        active: row?.getAttribute("data-log-match") ?? null,
+        selected: list?.querySelectorAll('[role="option"][aria-selected="true"]').length ?? 0,
+        visible: bounds && viewport
+          ? bounds.top >= viewport.top && bounds.bottom <= viewport.bottom
+          : null,
+        highlighted: row?.classList.contains("bg-selected") ?? null,
+      };
+    }, query, results), {
+      focused: true,
+      active: expected,
+      selected: expected === null ? 0 : 1,
+      visible: expected === null ? null : true,
+      highlighted: expected === null ? null : true,
+    });
   }
 
   try {
@@ -74,7 +108,7 @@ export async function runLogSearchChecks(browser, fixture, artifacts, { click, o
     let input = await openSearch();
     assert.equal(await (await browser.$(results)).isExisting(), false);
 
-    await input.setValue(" search[42] ");
+    await setQuery(input, " search[42] ");
     await text(`${implementationMatch} span:last-child`, implementationLine);
     await text(`${reviewMatch} span:last-child`, "SEARCH[42] and SEARCH[42]");
     await text(`${summaryMatch} span:last-child`, "Summary includes search[42].");
@@ -91,11 +125,25 @@ export async function runLogSearchChecks(browser, fixture, artifacts, { click, o
       implementationLine);
     input = await openSearch();
     assert.equal(await input.getValue(), " search[42] ");
+    await checkActiveMatch(null);
+    await browser.keys("Enter");
+    await checkActiveMatch(null);
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("01-implementation.log:2");
+    await browser.keys("ArrowUp");
+    await checkActiveMatch("01-implementation.log:2");
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("02-codeReview.log:2");
+    await browser.saveScreenshot(join(artifacts, "run-log-search-keyboard.png"));
 
     writeFileSync(join(directory, "summary.log"), "Summary includes search[42].\nA new search[42] line.\n");
     await text(`${results} [data-log-match="summary.log:2"] span:last-child`, "A new search[42] line.");
+    await checkActiveMatch("02-codeReview.log:2");
 
-    await browser.execute((selector) => document.querySelector(selector).focus(), reviewMatch);
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("summary.log:1");
+    await browser.keys("ArrowUp");
+    await checkActiveMatch("02-codeReview.log:2");
     await browser.keys("Enter");
     assert.equal(await (await browser.$(dialog)).isExisting(), false);
     await text(`${reviewPanel} [data-log-line="2"] span:last-child`, "SEARCH[42] and SEARCH[42]");
@@ -111,7 +159,7 @@ export async function runLogSearchChecks(browser, fixture, artifacts, { click, o
     await browser.keys("Backspace");
     assert.equal(await (await browser.$(results)).isExisting(), false);
 
-    await input.setValue(" search[42] ");
+    await setQuery(input, " search[42] ");
     await click(summaryMatch);
     assert.equal(await (await browser.$(dialog)).isExisting(), false);
     const summaryPanel = 'main [aria-label="Contents of summary.log"]';
@@ -121,23 +169,42 @@ export async function runLogSearchChecks(browser, fixture, artifacts, { click, o
     assert.equal(await input.getValue(), " search[42] ");
     await text(`${summaryMatch} span:last-child`, "Summary includes search[42].");
 
-    await input.setValue("bulk result");
+    await setQuery(input, "bulk result");
     await text(truncated, truncatedText);
     assert.equal((await browser.$$(`${results} [data-log-match]`)).length, 200);
+    await checkActiveMatch(null);
+    await browser.keys("ArrowUp");
+    await checkActiveMatch("03-securityReview.log:200");
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("03-securityReview.log:200");
+    await browser.keys("ArrowUp");
+    await checkActiveMatch("03-securityReview.log:199");
 
-    await input.setValue("absent query");
+    await setQuery(input, "bulk result 2");
+    await checkActiveMatch(null);
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("03-securityReview.log:2");
+
+    await setQuery(input, "absent query");
     await text(noMatch, "No matching log lines.");
     assert.equal(await (await browser.$(results)).isExisting(), false);
-    await input.setValue("   ");
+    await browser.keys("ArrowDown");
+    await browser.keys("ArrowUp");
+    await browser.keys("Enter");
+    await checkActiveMatch(null);
+    await setQuery(input, "   ");
     assert.equal(await (await browser.$(results)).isExisting(), false);
     assert.equal(await (await browser.$(noMatch)).isExisting(), false);
     assert.equal(await (await browser.$(truncated)).isExisting(), false);
 
-    await input.setValue("search[42]");
+    await setQuery(input, "search[42]");
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("01-implementation.log:2");
     await browser.keys("Escape");
     await checkDismissed();
     input = await openSearch();
     assert.equal(await input.getValue(), "search[42]");
+    await checkActiveMatch(null);
     await click('//main//dialog//button[normalize-space(.)="Close"]');
     await checkDismissed();
 

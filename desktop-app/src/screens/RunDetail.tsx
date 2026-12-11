@@ -1,6 +1,6 @@
 import { messageText, type UiMessage } from "../messages";
 import { useTranslation } from "react-i18next";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { implementationPullRequestUrl, implementationSucceeded } from "../runPullRequest";
 import type { CreatePullRequest } from "../hooks/useCreatePullRequest";
@@ -16,7 +16,7 @@ import { AuditDuration } from "../components/AuditDuration";
 import { AuditReportLink } from "../components/AuditReportLink";
 import { RunChanges } from "../components/RunChanges";
 import { WalkthroughMarkdown, WalkthroughReader } from "../components/Walkthrough";
-import { Crumb, Input, LinkButton, OutlineButton, PrimaryButton, Tabs, TextButton, Title } from "../components/ui";
+import { Crumb, Input, LinkButton, OutlineButton, PrimaryButton, Tabs, TextButton, Title, cx } from "../components/ui";
 
 type Tab = "log" | "summary" | "walk" | "changes";
 
@@ -36,6 +36,10 @@ interface Props {
   branch: string;
   runId: string;
   navigate: Navigate;
+}
+
+function logMatchKey(match: RunLogMatch) {
+  return `${match.source.filename}:${match.lineNumber}`;
 }
 
 export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns, desktopAudits, createPullRequest }: Props) {
@@ -79,10 +83,12 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
   const [tab, setTab] = useState<Tab>("log");
   const [logSearchOpen, setLogSearchOpen] = useState(false);
   const logSearchTitle = useId();
+  const logSearchResultsId = useId();
   const logSearchTrigger = useRef<HTMLButtonElement>(null);
   const logSearchDialog = useRef<HTMLDialogElement>(null);
   const logSearchInput = useRef<HTMLInputElement>(null);
   const [logQuery, setLogQuery] = useState("");
+  const [activeMatchKey, setActiveMatchKey] = useState<string | null>(null);
   const [selectedMatch, setSelectedMatch] = useState<RunLogMatch | null>(null);
   const query = logQuery.trim();
   const logSearch = useMemo(
@@ -90,6 +96,9 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
     [logSearchOpen, logs, query],
   );
   const matchGroups = logSearch?.groups ?? [];
+  const displayedMatches = matchGroups.flatMap(({ matches }) => matches);
+  const activeMatchIndex = displayedMatches.findIndex((match) => logMatchKey(match) === activeMatchKey);
+  const activeMatchId = activeMatchIndex >= 0 ? `${logSearchResultsId}-${activeMatchKey}` : undefined;
   const [folderError, setFolderError] = useState<string | null>(null);
   const [stopDialogError, setStopDialogError] = useState<UiMessage | null>(null);
   const stopConfirmationPending = useRef(false);
@@ -104,6 +113,14 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
       logSearchInput.current?.focus();
     }
   }, [logSearchOpen]);
+
+  useLayoutEffect(() => {
+    if (activeMatchId) document.getElementById(activeMatchId)?.scrollIntoView({ block: "nearest" });
+  }, [activeMatchId, activeMatchIndex]);
+
+  useEffect(() => {
+    if (activeMatchKey !== null && activeMatchIndex < 0) setActiveMatchKey(null);
+  }, [activeMatchKey, activeMatchIndex]);
 
   useEffect(() => {
     if (following && progress.followStage) {
@@ -148,6 +165,7 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
   function closeLogSearch() {
     logSearchDialog.current?.close();
     setLogSearchOpen(false);
+    setActiveMatchKey(null);
   }
 
   function dismissLogSearch() {
@@ -161,6 +179,34 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
     if (match.source.tab === "log") setSelectedStage(match.source.stage);
     setTab(match.source.tab);
     setSelectedMatch({ ...match });
+  }
+
+  function handleLogSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+
+    if (event.key === "Escape") {
+      // Search inputs can consume Escape to clear their value.
+      event.preventDefault();
+      dismissLogSearch();
+      return;
+    }
+
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    if (event.key === "Enter" && activeMatchIndex >= 0) {
+      event.preventDefault();
+      openLogMatch(displayedMatches[activeMatchIndex]);
+      return;
+    }
+
+    if (displayedMatches.length === 0 || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+
+    event.preventDefault();
+    const lastIndex = displayedMatches.length - 1;
+    const nextIndex = event.key === "ArrowDown"
+      ? Math.min(activeMatchIndex + 1, lastIndex)
+      : activeMatchIndex < 0 ? lastIndex : Math.max(activeMatchIndex - 1, 0);
+    setActiveMatchKey(logMatchKey(displayedMatches[nextIndex]));
   }
 
   async function stopRun() {
@@ -411,16 +457,19 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
             <Input
               ref={logSearchInput}
               type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={displayedMatches.length > 0}
+              aria-controls={displayedMatches.length > 0 ? logSearchResultsId : undefined}
+              aria-activedescendant={activeMatchId}
               aria-label={t("searchRunLogs")}
               placeholder={t("searchRunLogs")}
               value={logQuery}
-              onChange={(event) => setLogQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-                // Search inputs can consume Escape to clear their value.
-                event.preventDefault();
-                dismissLogSearch();
+              onChange={(event) => {
+                setLogQuery(event.currentTarget.value);
+                setActiveMatchKey(null);
               }}
+              onKeyDown={handleLogSearchKeyDown}
               className="w-full shrink-0"
             />
             {query && (
@@ -429,20 +478,34 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
               ) : (
                 <>
                   <div
-                    role="region"
+                    id={logSearchResultsId}
+                    role="listbox"
                     aria-label={t("runLogSearchResults")}
                     className="min-h-0 overflow-auto overscroll-contain rounded-md border border-line p-2"
                   >
                     {matchGroups.map(({ source, matches }) => (
-                      <div key={source.filename} className="space-y-1 pb-2 last:pb-0">
-                        <h3 className="px-2 text-sm font-medium text-muted">{t(source.label)}</h3>
-                        <ul>
+                      <div
+                        key={source.filename}
+                        role="group"
+                        aria-labelledby={`${logSearchResultsId}-group-${source.filename}`}
+                        className="space-y-1 pb-2 last:pb-0"
+                      >
+                        <h3 id={`${logSearchResultsId}-group-${source.filename}`} className="px-2 text-sm font-medium text-muted">
+                          {t(source.label)}
+                        </h3>
+                        <ul role="presentation">
                           {matches.map((match) => (
-                            <li key={match.lineNumber}>
+                            <li key={match.lineNumber} role="presentation">
                               <button
+                                id={`${logSearchResultsId}-${logMatchKey(match)}`}
                                 type="button"
-                                data-log-match={`${source.filename}:${match.lineNumber}`}
-                                className="flex w-full min-w-0 items-baseline gap-3 rounded-sm px-2 py-1 text-left font-mono text-sm hover:bg-selected focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-info"
+                                role="option"
+                                aria-selected={logMatchKey(match) === activeMatchKey}
+                                data-log-match={logMatchKey(match)}
+                                className={cx(
+                                  "flex w-full min-w-0 items-baseline gap-3 rounded-sm px-2 py-1 text-left font-mono text-sm hover:bg-selected focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-info",
+                                  logMatchKey(match) === activeMatchKey && "bg-selected",
+                                )}
                                 onClick={() => openLogMatch(match)}
                               >
                                 <span className="shrink-0 text-muted">{t("runLogLineNumber", { line: match.lineNumber })}</span>

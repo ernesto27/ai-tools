@@ -359,6 +359,7 @@
   "auditStage": "Auditar {{stage}}",
   "auditingStage": "Auditando {{stage}}",
   "auditReportSaved": "Informe de auditoría: {{path}}",
+  "copyAuditReportPath": "Copiar ruta del informe de auditoría",
   "auditFailed": "Falló la auditoría: {{error}}",
   "auditInterrupted": "Auditoría interrumpida. Podés intentar de nuevo.",
   "auditDuration": "Duración de la auditoría",

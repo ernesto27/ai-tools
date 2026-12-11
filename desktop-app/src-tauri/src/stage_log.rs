@@ -1,3 +1,4 @@
+use crate::factory_processes::audit_output_paths;
 use sha2::{Digest, Sha256};
 use std::{
     fs,
@@ -28,10 +29,19 @@ pub struct RunLog {
     pub content: String,
 }
 
+/// An audit report saved beside a stage log.
+#[derive(Debug, serde::Serialize)]
+pub struct AuditReport {
+    /// The audited stage log, such as `01-implementation.log`.
+    pub filename: String,
+    pub path: String,
+}
+
 #[derive(Debug, serde::Serialize)]
 pub struct RunDetail {
     pub entry: RunEntry,
     pub logs: Vec<RunLog>,
+    pub audit_reports: Vec<AuditReport>,
 }
 
 impl StageLog {
@@ -249,7 +259,21 @@ impl StageLog {
         }
 
         logs.sort_by(|left, right| left.filename.cmp(&right.filename));
-        Ok(RunDetail { entry, logs })
+        let audit_reports = logs
+            .iter()
+            .filter_map(|log| {
+                let (report, _) = audit_output_paths(&directory.join(&log.filename));
+                report.is_file().then(|| AuditReport {
+                    filename: log.filename.clone(),
+                    path: report.to_string_lossy().into_owned(),
+                })
+            })
+            .collect();
+        Ok(RunDetail {
+            entry,
+            logs,
+            audit_reports,
+        })
     }
 
     pub fn read_log(run_directory: &Path, filename: &str) -> Result<RunLog, String> {
@@ -373,6 +397,33 @@ mod tests {
         assert!(result.entry.stages.is_empty());
         assert!(result.entry.error.is_none());
         assert!(result.logs.is_empty());
+        assert!(result.audit_reports.is_empty());
+    }
+
+    #[test]
+    fn lists_existing_audit_reports_beside_stage_logs() {
+        let temporary = tempfile::tempdir().unwrap();
+        let logs = StageLog::new(temporary.path(), temporary.path()).unwrap();
+        let branch = "feature/logs";
+        let run_id = "run-audited";
+        let directory = logs.branch_directory(branch).unwrap().join(run_id);
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(directory.join("01-implementation.log"), "done\n").unwrap();
+        fs::write(directory.join("01-implementation-audit.html"), "<html>").unwrap();
+        fs::write(directory.join("02-codeReview.log"), "done\n").unwrap();
+        // A report without its stage log is not listed.
+        fs::write(directory.join("03-securityReview-audit.html"), "<html>").unwrap();
+
+        let result = logs.load_run_detail(branch, run_id).unwrap();
+
+        assert_eq!(result.audit_reports.len(), 1);
+        assert_eq!(result.audit_reports[0].filename, "01-implementation.log");
+        assert_eq!(
+            result.audit_reports[0].path,
+            directory
+                .join("01-implementation-audit.html")
+                .to_string_lossy()
+        );
     }
 
     #[test]

@@ -359,6 +359,7 @@
   "auditStage": "Audit {{stage}}",
   "auditingStage": "Auditing {{stage}}",
   "auditReportSaved": "Audit report: {{path}}",
+  "copyAuditReportPath": "Copy audit report path",
   "auditFailed": "Audit failed: {{error}}",
   "auditInterrupted": "Audit interrupted. You can try again.",
   "auditDuration": "Audit duration",

@@ -8,13 +8,21 @@ export interface RunLog {
   content: string;
 }
 
+export interface AuditReport {
+  // The audited stage log, such as `01-implementation.log`.
+  filename: string;
+  path: string;
+}
+
 interface RunDetail {
   entry: RunEntry;
   logs: RunLog[];
+  audit_reports: AuditReport[];
 }
 
 export function useRunLogs(repoPath: string, branch: string, runId: string, session?: DesktopRun) {
   const [logs, setLogs] = useState<RunLog[]>([]);
+  const [auditReports, setAuditReports] = useState<AuditReport[]>([]);
   const [run, setRun] = useState<RunEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +33,7 @@ export function useRunLogs(repoPath: string, branch: string, runId: string, sess
 
   useEffect(() => {
     setLogs([]);
+    setAuditReports([]);
     setRun(null);
     setError(null);
     setLoading(true);
@@ -47,6 +56,7 @@ export function useRunLogs(repoPath: string, branch: string, runId: string, sess
           });
           if (active) {
             setLogs(detail.logs);
+            setAuditReports(detail.audit_reports);
             // Preserve last valid status snapshot if a writer was caught mid-line.
             setRun((previous) => detail.entry.error && previous
               ? { ...detail.entry, stages: previous.stages }
@@ -70,5 +80,5 @@ export function useRunLogs(repoPath: string, branch: string, runId: string, sess
     };
   }, [repoPath, branch, runId, resolvedRunId, live, revision]);
 
-  return { logs, run, loading, error, refresh: () => setRevision((value) => value + 1) };
+  return { logs, auditReports, run, loading, error, refresh: () => setRevision((value) => value + 1) };
 }

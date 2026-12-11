@@ -49,7 +49,7 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
   const showStop = desktopRuns.supportsStop
     && session !== undefined
     && live;
-  const { logs, run, loading, error } = useRunLogs(repoPath, branch, runId, session);
+  const { logs, auditReports, run, loading, error } = useRunLogs(repoPath, branch, runId, session);
   const loggedPullRequestUrl = useMemo(
     () => implementationPullRequestUrl(run?.stages ?? [], logs),
     [run?.stages, logs],
@@ -363,6 +363,9 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
               const stopping = audit?.state === RUN_STATE.STOPPING;
               const canStop = audit?.state === RUN_STATE.RUNNING && desktopRuns.supportsStop;
               const hasLog = logs.some((log) => log.filename === stage.filename);
+              // Prefer this session's audit; otherwise show a report already saved on disk.
+              const reportPath = audit?.reportPath
+                ?? auditReports.find((report) => report.filename === stage.filename)?.path;
               return (
                 <div className="flex min-w-0 flex-col items-start gap-2 px-2.5" data-testid={`audit-${stage.id}`}>
                   <OutlineButton
@@ -379,8 +382,8 @@ export function RunDetail({ repo, repoPath, branch, runId, navigate, desktopRuns
                     {t(stopping ? "stopping" : canStop ? "stopAudit" : auditing ? "auditing" : "audit")}
                   </OutlineButton>
                   {audit && <AuditDuration startedAt={audit.startedAt} finishedAt={audit.finishedAt} />}
-                  {audit?.reportPath && (
-                    <AuditReportLink key={audit.reportPath} path={audit.reportPath} />
+                  {reportPath && (
+                    <AuditReportLink key={reportPath} path={reportPath} />
                   )}
                   {audit?.state === RUN_STATE.FAILED && (
                     <p role="alert" className="w-full break-words text-sm text-bad">

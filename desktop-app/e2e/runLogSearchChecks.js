@@ -155,6 +155,15 @@ export async function runLogSearchChecks(browser, fixture, artifacts, { click, o
     await checkReviewTarget();
 
     input = await openSearch();
+    assert.equal(await input.getValue(), " search[42] ");
+    await text(`${reviewMatch} span:last-child`, "SEARCH[42] and SEARCH[42]");
+    await browser.execute((selector) => document.querySelector(selector).focus(), reviewMatch);
+    assert.equal(await (await browser.$(reviewMatch)).isFocused(), true);
+    await browser.keys("Enter");
+    assert.equal(await (await browser.$(dialog)).isExisting(), false);
+    await checkReviewTarget();
+
+    input = await openSearch();
     await browser.keys(["Control", "a"]);
     await browser.keys("Backspace");
     assert.equal(await (await browser.$(results)).isExisting(), false);

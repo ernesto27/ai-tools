@@ -1,7 +1,9 @@
 import { toggleThemeInSettings } from "./themeChecks.js";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
   const configPath = join(fixture.repo, "software-factory.json");
@@ -162,10 +164,64 @@ export async function runModelAutocompleteChecks(browser, fixture, artifacts) {
     assert.equal(await (await model()).getValue(), "custom-model-desktop-check");
     assert.equal(await (await stage()).getValue(), lastCodexModel);
 
+    // Establish the expected result independently using the desktop driver's working directory and environment.
+    const cli = spawnSync("opencode", ["models"], {
+      cwd: fileURLToPath(new URL("../", import.meta.url)),
+      env: { ...fixture.environment, GTK_USE_PORTAL: "0" },
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    if (cli.error && cli.error.code !== "ENOENT") throw cli.error;
+    const expectedModels = cli.status === 0
+      ? cli.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+      : [];
+
     await chooseAgent("opencode");
     await (await model()).click();
-    assert.equal(await (await model()).getAttribute("aria-expanded"), "false");
+    assert.equal(await (await model()).getAttribute("aria-expanded"), "true");
     assert.equal(await (await model()).getValue(), "custom-model-desktop-check");
+    await browser.keys(["Control", "a"]);
+    await browser.keys("Backspace");
+    const openCodeStatus = (listId) => browser.$(`//*[@id="${listId}"]/following-sibling::p[@role="status"]`);
+    const openCodeIds = (listId) => browser.execute((id) =>
+      Array.from(document.getElementById(id).querySelectorAll('[role="option"]'), (option) => option.textContent), listId);
+    const defaultList = "default-model-suggestions";
+    const stageList = "implementation-model-suggestions";
+    await browser.waitUntil(async () => {
+      if ((await openCodeIds(defaultList)).length > 0) return true;
+      const status = await openCodeStatus(defaultList);
+      return await status.isExisting() && await status.getText() !== "Loading OpenCode models…";
+    }, { timeout: 30_000 });
+    const openCodeModels = await openCodeIds(defaultList);
+    assert.deepEqual(openCodeModels, expectedModels, "OpenCode suggestions should match the CLI output");
+    if (openCodeModels.length > 0) {
+      await browser.keys(["ArrowDown", "Enter"]);
+      assert.equal(await (await model()).getValue(), openCodeModels[0]);
+    } else {
+      assert.equal(
+        await (await openCodeStatus(defaultList)).getText(),
+        cli.status === 0
+          ? "No OpenCode models available."
+          : "Could not load OpenCode models. Enter a model manually.",
+      );
+    }
+    await browser.keys(["Control", "a"]);
+    await browser.keys("Backspace");
+    await (await model()).addValue("custom-model-desktop-check");
+    await browser.keys("Enter");
+    assert.equal(await (await model()).getValue(), "custom-model-desktop-check");
+    await browser.keys("Escape");
+
+    await (await stageAgent()).selectByAttribute("value", "");
+    await (await stage()).click();
+    await browser.keys(["Control", "a"]);
+    await browser.keys("Backspace");
+    assert.deepEqual(await openCodeIds(stageList), openCodeModels);
+    await browser.keys("Escape");
+    await (await stageAgent()).selectByAttribute("value", "opencode");
+    await (await stage()).click();
+    assert.deepEqual(await openCodeIds(stageList), openCodeModels);
+    await browser.keys("Escape");
 
     await (await browser.$('input[aria-label="Disable Implement"]')).click();
     assert.equal(await (await stage()).isEnabled(), false);

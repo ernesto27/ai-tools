@@ -1,43 +1,42 @@
 import { useTranslation } from "react-i18next";
-import { usePiModels, type PiModelsState } from "../hooks/usePiModels";
+import { agentModelSources } from "../agentModelSources";
+import { useAgentModels, type AgentModelsState } from "../hooks/useAgentModels";
 import { MODEL_CATALOG } from "../modelCatalog";
 import { TextAutocomplete } from "./TextAutocomplete";
-
-const PI_EMPTY_MESSAGES: Record<PiModelsState["status"], string> = {
-  loading: "loadingPiModels",
-  loaded: "noMatchingModels",
-  empty: "noPiModels",
-  error: "couldNotLoadPiModels",
-};
 
 interface Props {
   id: string;
   agent: string;
+  openCodeModels: AgentModelsState;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
 }
 
-export function ModelAutocomplete({ id, agent, value, onChange, placeholder, disabled = false }: Props) {
+export function ModelAutocomplete({ id, agent, openCodeModels, value, onChange, placeholder, disabled = false }: Props) {
   const { t } = useTranslation();
-  const isPi = agent === "pi";
-  const pi = usePiModels(isPi);
-  const catalogModels = Object.prototype.hasOwnProperty.call(MODEL_CATALOG, agent)
-    ? MODEL_CATALOG[agent]
-    : [];
-  const models = isPi ? (pi.status === "loaded" ? pi.models : []) : catalogModels;
+  const source = agentModelSources.get(agent);
+  const fieldModels = useAgentModels(source?.command, source?.scope === "field");
+  const state = source?.scope === "config" ? openCodeModels : fieldModels;
+  let models: readonly string[] = [];
+  if (source && state.status === "loaded") {
+    models = state.models;
+  } else if (!source && Object.prototype.hasOwnProperty.call(MODEL_CATALOG, agent)) {
+    models = MODEL_CATALOG[agent];
+  }
+  const emptyMessage = source?.emptyMessages[state.status] ?? "noMatchingModels";
   return (
     <TextAutocomplete
       id={id}
       label={t("model")}
       suggestionsLabel={t("modelSuggestions")}
-      emptyMessage={t(isPi ? PI_EMPTY_MESSAGES[pi.status] : "noMatchingModels")}
+      emptyMessage={t(emptyMessage)}
       options={models}
       value={value}
       placeholder={placeholder}
       disabled={disabled}
-      suggestionsEnabled={isPi || models.length > 0}
+      suggestionsEnabled={source !== undefined || models.length > 0}
       onChange={onChange}
     />
   );

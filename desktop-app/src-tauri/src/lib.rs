@@ -8,6 +8,7 @@ mod factory_processes;
 mod factory_profiles;
 mod factory_run;
 mod git;
+mod opencode_models;
 mod pi_models;
 mod stage_log;
 mod trello_credentials;
@@ -22,11 +23,13 @@ use factory_launch_config::{LaunchConfiguration, LaunchMode};
 use factory_processes::{ActiveProcesses, AuditOutcome, RunOutcome, TrackedMode};
 use factory_profiles::{ProfileStore, ProfileSummary};
 use factory_run::{FactoryRun, FactoryRunMode, FactoryTaskSource, ScheduledConfig, ScheduledTask};
+use opencode_models::OpencodeModels;
 use pi_models::PiModels;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use trello_credentials::{INVALID_PAIR_ERROR, TrelloCredentials};
+
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -456,6 +459,13 @@ async fn software_factory_install_bin() -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn list_opencode_models(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<OpencodeModels>().list())
+        .await
+        .map_err(|err| format!("Could not complete OpenCode model lookup: {err}"))?
+}
+
+#[tauri::command]
 async fn start_factory_run(
     app: tauri::AppHandle,
     path: String,
@@ -832,6 +842,7 @@ pub fn run() {
         .manage(DesktopUpdates::default())
         .plugin(tauri_plugin_notification::init())
         .manage(PiModels::default())
+        .manage(OpencodeModels::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -885,6 +896,7 @@ pub fn run() {
             agent_sandbox_install_bin,
             list_docker_images,
             list_pi_models,
+            list_opencode_models,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

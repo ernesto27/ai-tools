@@ -12,6 +12,8 @@ import { StatusMessage } from "../components/StatusMessage";
 import { ModelAutocomplete } from "../components/ModelAutocomplete";
 import { SkillAutocomplete } from "../components/SkillAutocomplete";
 import { TextAutocomplete } from "../components/TextAutocomplete";
+import { agentModelSources } from "../agentModelSources";
+import { useAgentModels } from "../hooks/useAgentModels";
 import { useSkills } from "../hooks/useSkills";
 import { configToForm, formToConfig, invalidReviewerNames, mergeConfigEdits, withReviewers } from "../config";
 import type { FactoryConfig, StageSettings } from "../config";
@@ -77,6 +79,13 @@ export function Config(props: Props) {
   const focusNewProfile = useRef(false);
   const profileList = useFactoryProfiles(null, isGlobal);
   const hasSelection = !isGlobal || profileId !== "";
+  const usesOpenCode = agent === "opencode" || CONFIG_STAGES.some(
+    ({ key }) => !off[key] && stageSettings[key].agent === "opencode",
+  );
+  const openCodeModels = useAgentModels(
+    agentModelSources.get("opencode")?.command,
+    hasSelection && !loading && !loadError && usesOpenCode,
+  );
   const [reviewerDraft, setReviewerDraft] = useState<string | null>(null);
   const profileLabel = profileList.profiles.find(({ id }) => id === profileId)?.name ?? profileId;
 
@@ -365,6 +374,7 @@ export function Config(props: Props) {
                 key={agent}
                 id="default-model"
                 agent={agent}
+                openCodeModels={openCodeModels}
                 value={model}
                 placeholder={t("agentDefaultPlaceholder")}
                 disabled={saving || loading || !!loadError}
@@ -458,6 +468,7 @@ export function Config(props: Props) {
                       key={stageSettings[s.key].agent || agent}
                       id={`${s.key}-model`}
                       agent={stageSettings[s.key].agent || agent}
+                      openCodeModels={openCodeModels}
                       value={stageSettings[s.key].model}
                       disabled={saving || loading || !!loadError || !!off[s.key]}
                       onChange={(value) => editStage(s.key, "model", value)}

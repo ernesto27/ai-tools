@@ -136,11 +136,45 @@ export async function runLogSearchChecks(browser, fixture, artifacts, { click, o
     await checkActiveMatch("02-codeReview.log:2");
     await browser.saveScreenshot(join(artifacts, "run-log-search-keyboard.png"));
 
+    for (const keys of [["Shift", "ArrowDown"], ["Control", "ArrowUp"], ["Control", "Enter"], ["Shift", "Enter"]]) {
+      await browser.keys(keys);
+      assert.equal(await (await browser.$(dialog)).isExisting(), true);
+      await checkActiveMatch("02-codeReview.log:2");
+    }
+    for (const [key, isComposing, expected] of [
+      ["ArrowUp", true, "02-codeReview.log:2"],
+      ["Enter", true, "02-codeReview.log:2"],
+      ["ArrowUp", false, "01-implementation.log:2"],
+    ]) {
+      await browser.execute((selector, key, isComposing) => {
+        document.querySelector(selector).dispatchEvent(
+          new KeyboardEvent("keydown", { key, isComposing, bubbles: true, cancelable: true }),
+        );
+      }, query, key, isComposing);
+      assert.equal(await (await browser.$(dialog)).isExisting(), true);
+      await checkActiveMatch(expected);
+    }
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("02-codeReview.log:2");
+
     writeFileSync(join(directory, "summary.log"), "Summary includes search[42].\nA new search[42] line.\n");
     await text(`${results} [data-log-match="summary.log:2"] span:last-child`, "A new search[42] line.");
     await checkActiveMatch("02-codeReview.log:2");
 
     await browser.keys("ArrowDown");
+    await checkActiveMatch("summary.log:1");
+    await browser.keys("ArrowDown");
+    await checkActiveMatch("summary.log:2");
+    writeFileSync(join(directory, "summary.log"), "Summary includes search[42].\n");
+    await (await browser.$(`${results} [data-log-match="summary.log:2"]`))
+      .waitForExist({ reverse: true, timeout: 15_000 });
+    await checkActiveMatch(null);
+    writeFileSync(join(directory, "summary.log"), "Summary includes search[42].\nA new search[42] line.\n");
+    await text(`${results} [data-log-match="summary.log:2"] span:last-child`, "A new search[42] line.");
+    await checkActiveMatch(null);
+    await browser.keys("ArrowUp");
+    await checkActiveMatch("summary.log:2");
+    await browser.keys("ArrowUp");
     await checkActiveMatch("summary.log:1");
     await browser.keys("ArrowUp");
     await checkActiveMatch("02-codeReview.log:2");

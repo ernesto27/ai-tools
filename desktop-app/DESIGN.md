@@ -1,5 +1,5 @@
 ---
-name: Soft Factory Desktop
+name: Software Factory Desktop
 description: Runs are departures; the desktop shell reads like a split-flap departure board on a steel concourse.
 colors:
   flap-white: "#ecece8"
@@ -186,7 +186,7 @@ components:
     backgroundColor: "{colors.departure-amber}"
 ---
 
-# Design System: Soft Factory Desktop
+# Design System: Software Factory Desktop
 
 ## Overview
 

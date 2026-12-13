@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-Soft Factory is a Tauri 2 desktop app with a React 19, TypeScript, and Tailwind CSS frontend.
+Software Factory is a Tauri 2 desktop app with a React 19, TypeScript, and Tailwind CSS frontend.
 
 - `src/screens/` contains application screens; `src/components/` contains shared components and UI primitives.
 - `src/App.tsx` coordinates navigation; `src/router.ts` defines route types; `src/data.ts` supplies mock data still used by several screens.

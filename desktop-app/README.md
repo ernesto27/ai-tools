@@ -1,4 +1,4 @@
-# Soft Factory Desktop
+# Software Factory Desktop
 
 A Tauri 2 desktop app for Software Factory and Agent Sandbox.
 
@@ -59,7 +59,7 @@ APPIMAGE_EXTRACT_AND_RUN=1 ./soft-factory_0.1.0_linux_amd64.AppImage
 ### macOS
 
 Requires an Apple Silicon (ARM64) Mac with macOS 11 or later. Open the DMG and drag
-**Soft Factory** into **Applications**. Builds use an ad hoc signature without
+**Soft Factory.app** into **Applications**. Builds use an ad hoc signature without
 Apple Developer credentials or notarization. After a blocked first launch, use
 **System Settings > Privacy & Security > Open Anyway** and confirm opening the app.
 See [Apple's instructions](https://support.apple.com/en-us/102445) if your macOS

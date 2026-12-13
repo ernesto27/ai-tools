@@ -1,6 +1,6 @@
 # Configuration
 
-Create `software-factory.json` in the project folder and run Soft Factory there.
+Create `software-factory.json` in the project folder and run Software Factory there.
 To keep several configurations, pass one with `--config PATH`; see the
 [command reference](reference.md).
 Start with this configuration:
@@ -119,7 +119,7 @@ Directories match files at any depth. Use paths relative to the project folder.
 }
 ```
 
-Soft Factory checks committed changes on the workflow branch. Matches appear
+Software Factory checks committed changes on the workflow branch. Matches appear
 in the [existing pull request's description](reports.md#github-pull-request-summaries).
 
 ## Stage agents and models
@@ -326,8 +326,8 @@ Factory's generated prompts and stage controls take priority over configured
 values.
 
 Set `SOFT_FACTORY_CODEX_API_KEY` for Codex or `SOFT_FACTORY_CLAUDE_API_KEY` for
-Claude in the environment that starts Soft Factory. Set both if stages use both
-agents. Soft Factory reads credentials from the environment and ignores the
+Claude in the environment that starts Software Factory. Set both if stages use both
+agents. Software Factory reads credentials from the environment and ignores the
 section `apiKey` field. If the matching variable is unset or empty, Agent Sandbox
 uses its existing authentication behavior. A supplied key may be visible in
 Agent Sandbox's process arguments while the stage is running.

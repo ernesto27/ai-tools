@@ -19,7 +19,7 @@ export async function notifyRunCompletion(run: RunCompletion): Promise<void> {
   try {
     await invoke<void>("plugin:notification|notify", {
       options: {
-        title: "Soft Factory",
+        title: "Software Factory",
         body: i18n.t(
           RUN_NOTIFICATION_KEY[run.state],
           { repo: run.repo, branch: run.branch },

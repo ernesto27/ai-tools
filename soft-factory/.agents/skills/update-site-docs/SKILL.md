@@ -1,12 +1,12 @@
 ---
 name: update-site-docs
-description: Update the Soft Factory English documentation website under site-docs when CLI behavior changes, a guide needs correction, or the user requests site content or design edits. Verify examples against the implementation and validate the VitePress build. Use for the user-facing site, not standalone architecture documentation.
+description: Update the Software Factory English documentation website under site-docs when CLI behavior changes, a guide needs correction, or the user requests site content or design edits. Verify examples against the implementation and validate the VitePress build. Use for the user-facing site, not standalone architecture documentation.
 ---
 
 # Update the documentation site
 
 Keep the English guide accurate and easy to use for people who want to use
-Soft Factory. It coordinates implementation, reviews, risk classification,
+Software Factory. It coordinates implementation, reviews, risk classification,
 and a final walkthrough through Agent Sandbox. Use the existing Node.js/npm
 VitePress setup and custom theme.
 
@@ -75,7 +75,7 @@ Do not change CLI behavior to make a documentation example work.
   site links or public asset URLs constructed in Vue components. Respect the
   configured GitHub Pages subpath `/ai-tools/soft-factory/`.
 - The shared `.github/workflows/ai-tools-docs.yml` builds both sites in one
-  Pages artifact: Agent Sandbox stays at `/ai-tools/`, and Soft Factory goes
+  Pages artifact: Agent Sandbox stays at `/ai-tools/`, and Software Factory goes
   under `/ai-tools/soft-factory/`. Preserve both sites when changing deployment;
   build both if shared workflow or Agent Sandbox files change.
 - Use placeholders for secrets and host paths. Update dependencies, workflow

@@ -47,12 +47,12 @@ func detachedArgs(opts workflowOptions) []string {
 	return args
 }
 
-// startDetached re-executes Soft Factory in a new session. When output is not
+// startDetached re-executes Software Factory in a new session. When output is not
 // nil, it receives the child's stdout and stderr.
 func startDetached(args []string, output *os.File) (int, error) {
 	executable, err := os.Executable()
 	if err != nil {
-		return 0, fmt.Errorf("resolve Soft Factory executable: %w", err)
+		return 0, fmt.Errorf("resolve Software Factory executable: %w", err)
 	}
 
 	reader, writer, err := os.Pipe()

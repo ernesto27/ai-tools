@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Soft Factory",
+        "title": "Software Factory",
         "maximized": true,
         "width": 1280,
         "height": 860,

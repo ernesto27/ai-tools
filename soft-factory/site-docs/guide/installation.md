@@ -2,13 +2,13 @@
 
 ## What you need
 
-Soft Factory supports **Linux x86_64** and **macOS on Intel and Apple Silicon**.
+Software Factory supports **Linux x86_64** and **macOS on Intel and Apple Silicon**.
 
 - Git installed and a project to work on.
 - [Agent Sandbox installed and configured](https://ernesto27.github.io/ai-tools/installation.html).
 - Docker running and [authentication configured for each agent you use](configuration.md#sandbox-settings-transport).
 
-## Install Soft Factory
+## Install Software Factory
 
 Open a terminal and run:
 
@@ -33,7 +33,7 @@ tool before starting your first task.
 ## Set up an Ubuntu server {#ubuntu-server}
 
 Use the server installer on an x86_64 Ubuntu server or VM with systemd. Run it
-as the account that will run Soft Factory. That account needs `sudo` access.
+as the account that will run Software Factory. That account needs `sudo` access.
 
 ```bash
 curl -fsSL -o install.sh \
@@ -41,7 +41,7 @@ curl -fsSL -o install.sh \
 bash install.sh
 ```
 
-The installer sets up Git, Docker, Agent Sandbox, and Soft Factory. It starts
+The installer sets up Git, Docker, Agent Sandbox, and Software Factory. It starts
 Docker, adds your account to the `docker` group, and adds `~/.local/bin` to
 the PATH for future Bash login sessions. Reconnect over SSH, then check access:
 
@@ -51,7 +51,7 @@ software-factory doctor
 ```
 
 Set up [agent authentication](configuration.md#sandbox-settings-transport)
-for the server account that runs Soft Factory. Then [configure your first task](first-run.md). Use
+for the server account that runs Software Factory. Then [configure your first task](first-run.md). Use
 [background workflows](reference.md#background-workflows) to keep a run going
 after you disconnect.
 

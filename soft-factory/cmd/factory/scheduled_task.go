@@ -17,7 +17,7 @@ import (
 func newScheduledTaskCmd() *cobra.Command {
 	parent := &cobra.Command{
 		Use:   "scheduled-task",
-		Short: "Manage scheduled Soft Factory runs",
+		Short: "Manage scheduled Software Factory runs",
 	}
 	var name, cron, file string
 	create := &cobra.Command{
@@ -31,7 +31,7 @@ func newScheduledTaskCmd() *cobra.Command {
 	create.Flags().StringVar(&name, "name", "", "Schedule name within the project")
 	create.Flags().StringVar(&cron, "cron", "", "Five-field cron expression")
 	create.Flags().StringVar(&file, "file", "", "Task prompt file path, relative to the project or absolute")
-	create.Flags().String("config", "", "Absolute path to a Soft Factory configuration file")
+	create.Flags().String("config", "", "Absolute path to a Software Factory configuration file")
 	for _, flag := range []string{"name", "cron", "file"} {
 		if err := create.MarkFlagRequired(flag); err != nil {
 			panic(err)
@@ -103,7 +103,7 @@ func newScheduledTaskEditCmd() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "Existing schedule name")
 	cmd.Flags().StringVar(&file, "file", "", "Task prompt file path")
 	cmd.Flags().StringVar(&cron, "cron", "", "New cron expression (omit to keep the current time)")
-	cmd.Flags().String("config", "", "Absolute path to a Soft Factory configuration file")
+	cmd.Flags().String("config", "", "Absolute path to a Software Factory configuration file")
 	cmd.Flags().BoolVar(&useDefaultConfig, "default-config", false, "Use the repository's default software-factory.json")
 	cmd.MarkFlagsMutuallyExclusive("config", "default-config")
 	for _, flag := range []string{"name", "file"} {

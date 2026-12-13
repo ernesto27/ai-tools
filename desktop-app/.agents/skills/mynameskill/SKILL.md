@@ -5,7 +5,7 @@ description: Review Go CLI changes in this project for configuration and workflo
 
 # Project Code Review
 
-Use this skill when reviewing changes to Soft Factory. Apply it after the
+Use this skill when reviewing changes to Software Factory. Apply it after the
 default code review skill.
 
 - Trace each new configuration value from JSON loading and validation to the

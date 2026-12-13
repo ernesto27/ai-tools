@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Soft Factory host on Ubuntu Server 26.04 LTS
+Description: Software Factory host on Ubuntu Server 26.04 LTS
 
 Parameters:
   VpcId:

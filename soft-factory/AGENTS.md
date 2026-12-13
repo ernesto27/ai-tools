@@ -43,7 +43,7 @@ Use concise, imperative commit subjects such as `Add configuration validation te
 
 ## Release Tags
 
-Always use `software-factory-vMAJOR.MINOR.PATCH` for Soft Factory release tags. Select the latest stable tag with this exact prefix and increment its patch version. Do not use unprefixed `vMAJOR.MINOR.PATCH` tags for this CLI. GitHub release workflows run for tags matching `software-factory-v*`.
+Always use `software-factory-vMAJOR.MINOR.PATCH` for Software Factory release tags. Select the latest stable tag with this exact prefix and increment its patch version. Do not use unprefixed `vMAJOR.MINOR.PATCH` tags for this CLI. GitHub release workflows run for tags matching `software-factory-v*`.
 
 ## Configuration & Reports
 

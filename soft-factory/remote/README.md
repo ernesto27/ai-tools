@@ -1,6 +1,6 @@
-# Install Soft Factory on Ubuntu
+# Install Software Factory on Ubuntu
 
-Run [install.sh](install.sh) on an x86_64 Ubuntu server or VM with systemd. Use the regular account that will run Soft Factory and make sure it has `sudo` access.
+Run [install.sh](install.sh) on an x86_64 Ubuntu server or VM with systemd. Use the regular account that will run Software Factory and make sure it has `sudo` access.
 
 With `curl` installed, download and run the installer on the target machine:
 
@@ -10,7 +10,7 @@ curl -fsSL -o install.sh \
 bash install.sh
 ```
 
-The script installs Git, Docker, Agent Sandbox, and Soft Factory. It starts Docker, adds your user to the `docker` group, and adds `~/.local/bin` to the `PATH` for future Bash login sessions.
+The script installs Git, Docker, Agent Sandbox, and Software Factory. It starts Docker, adds your user to the `docker` group, and adds `~/.local/bin` to the `PATH` for future Bash login sessions.
 
 ## Verify the installation
 
@@ -29,7 +29,7 @@ Use [ubuntu-vm.sh](ubuntu-vm.sh) to start a terminal-only Ubuntu 26.04 Server VM
 
 ### 1. Start the VM on your host
 
-From the Soft Factory repository root, run:
+From the Software Factory repository root, run:
 
 ```bash
 ./remote/ubuntu-vm.sh
@@ -46,7 +46,7 @@ scp -i "$HOME/vms/ubuntu-26-cloud/vm-key" -P 2222 remote/install.sh ubuntu@127.0
 ssh -i "$HOME/vms/ubuntu-26-cloud/vm-key" -p 2222 ubuntu@127.0.0.1
 ```
 
-### 3. Install Soft Factory inside the VM
+### 3. Install Software Factory inside the VM
 
 In your SSH session, wait for cloud-init to finish and run [install.sh](install.sh):
 

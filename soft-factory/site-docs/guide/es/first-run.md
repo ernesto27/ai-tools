@@ -1,7 +1,7 @@
 # Tu primera ejecución
 
-Ejecuta Soft Factory desde el proyecto Git que quieres que modifique el agente.
-Primero instala [Soft Factory y Agent Sandbox](installation.md) y autentica el agente elegido.
+Ejecuta Software Factory desde el proyecto Git que quieres que modifique el agente.
+Primero instala [Software Factory y Agent Sandbox](installation.md) y autentica el agente elegido.
 
 ## Escribe una tarea
 
@@ -42,7 +42,7 @@ software-factory doctor
 software-factory
 ```
 
-Soft Factory implementa la tarea, revisa el código y la seguridad, clasifica el
+Software Factory implementa la tarea, revisa el código y la seguridad, clasifica el
 riesgo y escribe una explicación de los cambios. Las revisiones pueden corregir
 archivos en el worktree del sandbox. Lee los [informes](reports.md) e inspecciona
 los cambios antes de aceptarlos.

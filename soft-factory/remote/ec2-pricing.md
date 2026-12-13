@@ -1,4 +1,4 @@
-# EC2 pricing for Soft Factory
+# EC2 pricing for Software Factory
 
 For one workflow at a time, start with an `m7i.large` running Ubuntu Server x86_64, with 2 vCPUs, 8 GiB of RAM, and a 50 GiB `gp3` EBS volume. This costs **$77.58 per month in Northern Virginia** or **$124.87 per month in São Paulo** when running 24/7. See the [Ubuntu server setup](README.md) for installation.
 

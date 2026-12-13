@@ -75,7 +75,7 @@ the key and token. Choose one task source per run when using `--trello`, `--jira
 software-factory --trello 'https://trello.com/c/Ab12Cd34/fix-login'
 ```
 
-By default, Soft Factory reads `software-factory.json` from the project root,
+By default, Software Factory reads `software-factory.json` from the project root,
 including embedded `agentSandbox` settings. Pass `--config` to use another file:
 
 ```bash
@@ -84,7 +84,7 @@ software-factory --config configs/staging.json
 
 Relative paths inside that file stay relative to the project root, not to the
 file's folder. Scheduled tasks can select a custom file with an absolute
-`--config` path. Soft Factory passes supported sandbox settings through flags
+`--config` path. Software Factory passes supported sandbox settings through flags
 without generating a sandbox configuration file.
 See [authentication and transport details](configuration.md#sandbox-settings-transport).
 
@@ -161,7 +161,7 @@ The first command schedules 8:30 a.m. on weekdays. The second changes it to
 prompt file, omit `--cron` to keep the existing time.
 
 Pass an absolute `--config` path to create or edit a schedule with a custom
-configuration. Soft Factory checks the selected file before saving. On edit,
+configuration. Software Factory checks the selected file before saving. On edit,
 omit both configuration flags to keep the current selection.
 
 ```sh

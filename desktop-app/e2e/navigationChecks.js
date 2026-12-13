@@ -292,7 +292,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click(navButton("Add repository"));
     await text("main h1", "Add repository");
     await mainHasText(
-      "Point Soft Factory at a git repository on this machine.",
+      "Point Software Factory at a git repository on this machine.",
     );
   });
 

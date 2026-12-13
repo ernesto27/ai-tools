@@ -7,7 +7,7 @@ en la terminal.
 
 ## Dónde se guardan {#execution-logs}
 
-Soft Factory muestra la carpeta de registros al iniciar. Se guarda dentro de:
+Software Factory muestra la carpeta de registros al iniciar. Se guarda dentro de:
 
 ```text
 ~/.config/software-factory/logs/<proyecto>-<id>/<rama>/
@@ -79,7 +79,7 @@ el fallo devuelve un error para que puedas reintentar.
 
 ## Resumen en GitHub {#github-pull-request-summaries}
 
-Tras una ejecución exitosa con registros, Soft Factory intenta añadir el resumen
+Tras una ejecución exitosa con registros, Software Factory intenta añadir el resumen
 al pull request existente de la rama. Usa `gh`, la autenticación del host y el
 remoto `origin`. No crea un PR y funciona independientemente de `push` y `pr`.
 

@@ -62,7 +62,7 @@ export async function buildManifest(version, repository, directory) {
       url: `https://github.com/${repository}/releases/download/desktop-v${version}/${name}`,
     };
   }
-  return { version, notes: `Soft Factory Desktop ${version}`, platforms };
+  return { version, notes: `Software Factory Desktop ${version}`, platforms };
 }
 
 async function main() {

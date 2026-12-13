@@ -61,7 +61,7 @@ func newProcessesCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "ps",
-		Short: "List active Soft Factory workflows",
+		Short: "List active Software Factory workflows",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			entries, err := executionlog.ListActive()

@@ -79,7 +79,7 @@ ejecución entre `--trello`, `--jira` y `--file`.
 software-factory --trello 'https://trello.com/c/Ab12Cd34/fix-login'
 ```
 
-De forma predeterminada, Soft Factory lee `software-factory.json` desde la raíz
+De forma predeterminada, Software Factory lee `software-factory.json` desde la raíz
 del proyecto, incluidos los ajustes `agentSandbox`. Pasa `--config` para usar
 otro archivo:
 
@@ -90,7 +90,7 @@ software-factory --config configs/staging.json
 Las rutas relativas de ese archivo siguen siendo relativas a la raíz del
 proyecto, no a la carpeta del archivo. Las tareas programadas pueden usar un
 archivo personalizado mediante una ruta absoluta en `--config`.
-Soft Factory pasa los ajustes admitidos del sandbox mediante opciones, sin
+Software Factory pasa los ajustes admitidos del sandbox mediante opciones, sin
 generar un archivo de configuración del sandbox.
 Consulta los [detalles de autenticación y transporte](configuration.md#sandbox-settings-transport).
 
@@ -171,7 +171,7 @@ expresión de cinco campos de `--cron`. Para cambiar solo el archivo de tarea,
 omite `--cron` para conservar el horario.
 
 Usa una ruta absoluta en `--config` al crear o editar una tarea con una
-configuración personalizada. Soft Factory comprueba el archivo seleccionado
+configuración personalizada. Software Factory comprueba el archivo seleccionado
 antes de guardar. Al editar, omite ambas opciones de configuración para
 conservar la selección actual.
 

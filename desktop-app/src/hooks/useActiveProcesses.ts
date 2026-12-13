@@ -40,7 +40,7 @@ export function useActiveProcesses(): ActiveProcessesSnapshot | null {
         );
         if (active) setSnapshot({ ...result, requestedAt });
       } catch (error) {
-        if (active) console.error("Could not list active Soft Factory processes:", error);
+        if (active) console.error("Could not list active Software Factory processes:", error);
       }
       if (active) timer = setTimeout(() => void poll(), POLL_INTERVAL_MS);
     }

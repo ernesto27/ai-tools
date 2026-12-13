@@ -6,7 +6,7 @@ more detail. Output also appears in the terminal.
 
 ## Where files are saved {#execution-logs}
 
-Soft Factory prints the log folder when a run starts. It lives under:
+Software Factory prints the log folder when a run starts. It lives under:
 
 ```text
 ~/.config/software-factory/logs/<project>-<id>/<branch>/
@@ -77,7 +77,7 @@ earlier results. During `resume`, the failure returns an error so you can retry.
 
 ## GitHub summary {#github-pull-request-summaries}
 
-After a successful run with logs, Soft Factory tries to append the summary to
+After a successful run with logs, Software Factory tries to append the summary to
 the branch's existing pull request. It uses `gh`, host authentication, and the
 `origin` remote. It does not create a PR and works independently of `push` and `pr`.
 

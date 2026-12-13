@@ -1,7 +1,7 @@
 # Your first run
 
-Run Soft Factory from the Git project you want the agent to change.
-Install [Soft Factory and Agent Sandbox](installation.md) first and authenticate your selected agent.
+Run Software Factory from the Git project you want the agent to change.
+Install [Software Factory and Agent Sandbox](installation.md) first and authenticate your selected agent.
 
 ## Write a task
 
@@ -45,7 +45,7 @@ software-factory doctor
 software-factory
 ```
 
-Soft Factory implements the task, reviews code and security, classifies risk,
+Software Factory implements the task, reviews code and security, classifies risk,
 and writes a walkthrough. Reviews can correct files in the sandbox worktree.
 Read the [reports](reports.md) and inspect the resulting changes before accepting them.
 

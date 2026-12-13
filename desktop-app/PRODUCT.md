@@ -19,7 +19,7 @@ Both are technical users comfortable with Git, branches, worktrees, and AI agent
 
 ## Product Purpose
 
-Soft Factory Desktop is the desktop interface for Software Factory and Agent Sandbox. Users register repositories, configure workflows and profiles, launch runs (Run / Continue / Resume), and follow progress and logs until a reviewed result and pull request are ready.
+Software Factory Desktop is the desktop interface for Software Factory and Agent Sandbox. Users register repositories, configure workflows and profiles, launch runs (Run / Continue / Resume), and follow progress and logs until a reviewed result and pull request are ready.
 
 Success: a user can go from a task to a reviewed, risk-assessed, explained change without touching the terminal, and trust what the run did.
 
@@ -46,11 +46,11 @@ Three things together, which neighboring agent tools (Cursor, Claude Code, Codex
 - Light and dark themes (theme toggle).
 - Interface languages: English (default) and Español (Argentina), switchable in Settings, offline. CLI output, logs, and agent-generated content keep their original language, so UI must tolerate mixed-language content.
 - Browser previews (`npm run dev`) cannot exercise native Tauri commands; real workflows need the desktop build.
-- Terminology to keep: Soft Factory, Software Factory, Agent Sandbox, run, stage, worktree, profile, Run / Continue / Resume.
+- Terminology to keep: Software Factory, Agent Sandbox, run, stage, worktree, profile, Run / Continue / Resume.
 
 ## Brand Commitments
 
-- Product name: **Soft Factory** (window title and product name); CLI is `software-factory`.
+- Product name: **Software Factory** (window title; the packaged app bundle is still named "Soft Factory"); CLI is `software-factory`.
 - Existing mark: `site-docs/guide/public/mark.svg`.
 - Voice in docs and UI: plain, technical, precise; no marketing language.
 

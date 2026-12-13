@@ -48,7 +48,7 @@ existing execution summary.
 ## Structured Result Contract
 
 The risk-classification agent writes a dedicated JSON file at a path supplied
-by Soft Factory in its prompt. The summary reads this structured result; it
+by Software Factory in its prompt. The summary reads this structured result; it
 must not extract a classification from the narrative report or terminal logs.
 
 The complete result format is:
@@ -63,14 +63,14 @@ For a custom skill returning `Small`, the same contract is:
 {"classification":"Small"}
 ```
 
-- Soft Factory supplies a unique result filename for each executed attempt,
+- Software Factory supplies a unique result filename for each executed attempt,
   such as `.soft-factory-risk-result-<unique-id>.json`, and the exact sandbox
   output path. The prompt requires a plain JSON object without Markdown fences.
 - The agent performs its assessment, writes the final label into this file,
   and keeps its explanation in the existing detailed stage output. Writing
   this reporting artifact is explicitly allowed by the prompt's read-only
   restriction; implementation files must remain unchanged.
-- After the agent exits, Soft Factory collects the file through the sandbox
+- After the agent exits, Software Factory collects the file through the sandbox
   worktree reporting mechanism and decodes it using Go's `encoding/json`.
   This is structured JSON decoding, not parsing a prose report.
 - Accept exactly one JSON object whose `classification` is a nonempty string

@@ -46,7 +46,7 @@ const spanishTheme = {
 }
 
 export default defineConfig({
-  title: 'Soft Factory',
+  title: 'Software Factory',
   description: 'Implement tasks, review changes, assess risk, and understand the result with agent-sandbox.',
   locales: {
     root: { label: 'English', lang: 'en-US' },

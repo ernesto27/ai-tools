@@ -1,8 +1,8 @@
-# Soft Factory
+# Software Factory
 
 [Read the documentation](https://ernesto27.github.io/ai-tools/soft-factory/).
 
-Soft Factory is a command-line tool that uses `agent-sandbox` to implement a task, review the changes, apply corrections, assess the final risk, and explain the final changes.
+Software Factory is a command-line tool that uses `agent-sandbox` to implement a task, review the changes, apply corrections, assess the final risk, and explain the final changes.
 
 You can provide a task from a local file, a Jira issue, or a Trello card. Supporting documents can come from local files or Google Drive.
 
@@ -22,7 +22,7 @@ the default workflow and cannot be combined with `--detach`.
 
 ## Configuration
 
-Create `software-factory.json` in the project root before running Soft Factory.
+Create `software-factory.json` in the project root before running Software Factory.
 It is the single user-maintained workflow configuration source.
 
 ### `software-factory.json`: workflow and sandbox settings
@@ -86,7 +86,7 @@ Custom skills are supported by the four review stages shown below.
 }
 ```
 
-Each name must be one directory name, not a path. Soft Factory searches for
+Each name must be one directory name, not a path. Software Factory searches for
 `.agents/skills/<name>/SKILL.md` first, then `.claude/skills/<name>/SKILL.md`,
 relative to `software-factory.json`, and gives the first match to that stage
 after its default skill.
@@ -95,7 +95,7 @@ To replace the default code review instructions entirely, create
 `custom-prompts/code-review.md` next to `software-factory.json`. When the file
 exists, code review uses it instead of the bundled review prompt and
 `code-review` skill, and prints `codeReview: using custom prompt <path>`.
-Soft Factory still appends the configured `customSkill`, the task and supporting
+Software Factory still appends the configured `customSkill`, the task and supporting
 documents, its report instructions, which later stages need, and the stage
 change summary when execution logging is on. The name must match exactly; other
 files in `custom-prompts/` are ignored. An empty file or a
@@ -220,8 +220,8 @@ from the project root. `--filePrompt` selects a task prompt, not a
 configuration file; no `--config` flag is added.
 
 Set `SOFT_FACTORY_CODEX_API_KEY` for Codex or `SOFT_FACTORY_CLAUDE_API_KEY` for
-Claude in the environment that starts Soft Factory. Set both if stages use both
-agents. Soft Factory reads credentials from the environment and ignores the
+Claude in the environment that starts Software Factory. Set both if stages use both
+agents. Software Factory reads credentials from the environment and ignores the
 section `apiKey` field. If the matching variable is unset or empty, Agent Sandbox
 uses its existing authentication behavior. A supplied key may be visible in
 Agent Sandbox's process arguments while the stage is running.
@@ -237,7 +237,7 @@ and `resume`. For a remote task, pass the original URL with `--jira` or
 
 The `run` section controls implementation. The `resume` section controls code review, security review, risk classification, and the final change walkthrough. Set the same branch in both sections so all stages use the same sandbox worktree.
 
-Soft Factory decodes `agentSandbox` using Agent Sandbox's exported Go configuration
+Software Factory decodes `agentSandbox` using Agent Sandbox's exported Go configuration
 type and loads the unified configuration once per workflow. Factory reports
 filesystem and JSON decoding/type errors and validates its own properties.
 Agent Sandbox owns sandbox defaults, allowed agents/models, and command requirements.
@@ -306,7 +306,7 @@ Common settings in either section:
 | --- | --- |
 | `agent` | Agent to use: `codex`, `claude`, `opencode`, or `pi`. Reviews require subagent support. |
 | `branch` | Sandbox branch to create (`run`) or continue (`resume`). |
-| `filePrompt` | Ordered array of local task paths, relative to the working directory. Set it in `run`, including for resume workflows; Soft Factory supplies review prompts. |
+| `filePrompt` | Ordered array of local task paths, relative to the working directory. Set it in `run`, including for resume workflows; Software Factory supplies review prompts. |
 | `model` | Optional model selection; otherwise use the agent's default. |
 | `baseImage` | Optional container image with the tools your task needs, such as `golang:1.26-alpine` for Go tasks. |
 | `push` | Commit and push changes after a sandbox stage. The examples leave this disabled. |
@@ -316,7 +316,7 @@ Common settings in either section:
 | `file` | Read-only file mounts; a section list replaces the shared list, including an empty list. |
 | `effort` | Optional effort setting, validated by Agent Sandbox. |
 | `image` | Optional list of image paths to attach for agents that support them. |
-| `query` | Inline prompt supported by `agent-sandbox`. For Soft Factory, use `run.filePrompt`, `--jira`, or `--trello` to supply the task to every stage. |
+| `query` | Inline prompt supported by `agent-sandbox`. For Software Factory, use `run.filePrompt`, `--jira`, or `--trello` to supply the task to every stage. |
 
 `run.filePrompt` accepts an array, even for one file: `["task.txt"]`.
 For multiple files, use `["task.txt", "constraints.md"]`. Contents are joined
@@ -329,7 +329,7 @@ an unreadable file stops the stage with its path and array index.
 Set `run.reviewers` to a list of GitHub usernames to request when implementation
 creates a new PR with `pr: true`.
 
-Soft Factory generates prompts for reviews and for tasks with supporting context or input from Jira or Trello. Use the same task source for `resume`.
+Software Factory generates prompts for reviews and for tasks with supporting context or input from Jira or Trello. Use the same task source for `resume`.
 
 ## Requirements
 
@@ -387,7 +387,7 @@ The repository-root GitHub workflows run tests, vet, formatting checks, and a CL
    go run ./cmd/factory
    ```
 
-Soft Factory runs these stages in order:
+Software Factory runs these stages in order:
 
 1. Implement the task.
 2. Review the code and apply corrections.
@@ -519,10 +519,10 @@ only the final walkthrough as `<invocation-path>/05-reviewChanges.md`.
 The default workflow's `05-reviewChanges.md` shows the changed code lines,
 file-by-file explanations, findings, and flow diagrams. Terminal setup and
 command output from that final stage are shown live but are not saved in the
-Markdown file. The agent writes the report in its sandbox worktree; Soft Factory
+Markdown file. The agent writes the report in its sandbox worktree; Software Factory
 copies it to the run logs and removes the worktree copy.
 Findings in this report are informational. If the report cannot be generated
-or saved, Soft Factory prints a warning and keeps the result of the earlier
+or saved, Software Factory prints a warning and keeps the result of the earlier
 stages.
 
 Run `./test-factory` from the repository root to execute the full implementation

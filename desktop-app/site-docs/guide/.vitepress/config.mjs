@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
-  title: 'Soft Factory Desktop',
+  title: 'Software Factory Desktop',
   description: 'Configure repositories, launch coding workflows, and follow their output from your desktop.',
   lang: 'en-US',
   base: '/ai-tools/desktop/',
@@ -13,7 +13,7 @@ export default defineConfig({
       { text: 'User guide', link: '/first-run' },
       { text: 'Screenshots', link: '/screenshots' },
       { text: 'Agent Sandbox', link: 'https://ernesto27.github.io/ai-tools/' },
-      { text: 'Soft Factory CLI', link: 'https://ernesto27.github.io/ai-tools/soft-factory/' }
+      { text: 'Software Factory CLI', link: 'https://ernesto27.github.io/ai-tools/soft-factory/' }
     ],
     sidebar: [
       { text: 'Overview', link: '/' },

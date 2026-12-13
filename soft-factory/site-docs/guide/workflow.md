@@ -14,7 +14,7 @@ Run commands from your project folder, where `software-factory.json` lives.
 software-factory
 ```
 
-Soft Factory loads your task and supporting documents, then runs five stages:
+Software Factory loads your task and supporting documents, then runs five stages:
 
 1. Implement the task in a sandbox worktree.
 2. Review code and apply corrections.

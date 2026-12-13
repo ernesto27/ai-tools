@@ -172,12 +172,12 @@ func replaceCronBlock(current, block string) (string, error) {
 		switch strings.TrimSuffix(line, "\n") {
 		case cronBegin:
 			if begin != -1 {
-				return "", errors.New("duplicate Soft Factory crontab start marker")
+				return "", errors.New("duplicate Software Factory crontab start marker")
 			}
 			begin = i
 		case cronEnd:
 			if end != -1 {
-				return "", errors.New("duplicate Soft Factory crontab end marker")
+				return "", errors.New("duplicate Software Factory crontab end marker")
 			}
 			end = i
 		}
@@ -192,7 +192,7 @@ func replaceCronBlock(current, block string) (string, error) {
 		return current + block, nil
 	}
 	if begin == -1 || end <= begin {
-		return "", errors.New("invalid Soft Factory crontab markers")
+		return "", errors.New("invalid Software Factory crontab markers")
 	}
 	return strings.Join(lines[:begin], "") + block + strings.Join(lines[end+1:], ""), nil
 }

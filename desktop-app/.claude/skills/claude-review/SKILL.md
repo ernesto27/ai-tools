@@ -1,11 +1,11 @@
 ---
 name: claude-review
-description: Review Soft Factory CLI changes for subprocess and error-handling regressions.
+description: Review Software Factory CLI changes for subprocess and error-handling regressions.
 ---
 
 # Claude Project Review
 
-Use this skill when reviewing changes to Soft Factory. Apply it after the
+Use this skill when reviewing changes to Software Factory. Apply it after the
 default code review skill.
 
 - Trace errors from configuration, prompt assembly, and `agent-sandbox`

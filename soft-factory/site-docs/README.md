@@ -1,4 +1,4 @@
-# Soft Factory documentation
+# Software Factory documentation
 
 This VitePress site uses the same theme and dependency versions as Agent Sandbox.
 The English guide is served at `/` and the Spanish guide at `/es/`, with a
@@ -21,7 +21,7 @@ npm run docs:preview
 
 The production base is `/ai-tools/soft-factory/`. The shared workflow at
 `.github/workflows/ai-tools-docs.yml` builds all three documentation sites,
-keeps Agent Sandbox at the Pages root, and adds Soft Factory at `soft-factory/` and Desktop at `desktop/`.
+keeps Agent Sandbox at the Pages root, and adds Software Factory at `soft-factory/` and Desktop at `desktop/`.
 Pushing a stable `agent-sandbox-vMAJOR.MINOR.PATCH` or
 `software-factory-vMAJOR.MINOR.PATCH`, or `desktop-vMAJOR.MINOR.PATCH` tag deploys all sites from that tagged
 commit. The `github-pages` environment must allow all three tag patterns

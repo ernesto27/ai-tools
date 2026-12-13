@@ -1,6 +1,6 @@
 # Installation
 
-Soft Factory Desktop is a graphical interface for Software Factory and Agent Sandbox. Install both CLIs separately and make them available on the desktop process's `PATH`.
+Software Factory Desktop is a graphical interface for Software Factory and Agent Sandbox. Install both CLIs separately and make them available on the desktop process's `PATH`.
 
 ## Prepare the CLIs
 
@@ -41,7 +41,7 @@ You can then launch the app from any directory:
 
 ### macOS
 
-Requires an Apple Silicon Mac with macOS 11 or later. Open the DMG and drag **Soft Factory** into **Applications**. Builds use an ad hoc signature without notarization. If the first launch is blocked, use **System Settings → Privacy & Security → Open Anyway**.
+Requires an Apple Silicon Mac with macOS 11 or later. Open the DMG and drag **Soft Factory.app** into **Applications**. Builds use an ad hoc signature without notarization. If the first launch is blocked, use **System Settings → Privacy & Security → Open Anyway**.
 
 The Software Factory public installer currently supports Linux only. Preparing that CLI for macOS is a separate step from installing the desktop DMG.
 

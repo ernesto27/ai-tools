@@ -1,6 +1,6 @@
 # Configuración
 
-Crea `software-factory.json` en la carpeta del proyecto y ejecuta Soft Factory
+Crea `software-factory.json` en la carpeta del proyecto y ejecuta Software Factory
 allí. Para mantener varias configuraciones, pasa una con `--config PATH`;
 consulta la [referencia de comandos](reference.md). Empieza con esta configuración:
 
@@ -123,7 +123,7 @@ subcarpeta. Usa rutas relativas a la raíz del proyecto.
 }
 ```
 
-Soft Factory comprueba los cambios incluidos en commits de la rama del flujo.
+Software Factory comprueba los cambios incluidos en commits de la rama del flujo.
 Las coincidencias aparecen en la
 [descripción del pull request existente](reports.md#github-pull-request-summaries).
 
@@ -337,8 +337,8 @@ del proyecto como base. Los prompts generados y los controles de etapa de Factor
 tienen prioridad sobre los valores configurados.
 
 Define `SOFT_FACTORY_CODEX_API_KEY` para Codex o `SOFT_FACTORY_CLAUDE_API_KEY`
-para Claude en el entorno que inicia Soft Factory. Define ambas si el flujo usa
-los dos agentes. Soft Factory lee las credenciales del entorno e ignora el campo
+para Claude en el entorno que inicia Software Factory. Define ambas si el flujo usa
+los dos agentes. Software Factory lee las credenciales del entorno e ignora el campo
 `apiKey` de cada sección. Si la variable correspondiente no está definida o está
 vacía, Agent Sandbox mantiene su comportamiento de autenticación habitual. La
 clave puede aparecer en los argumentos del proceso de Agent Sandbox mientras se

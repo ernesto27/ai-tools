@@ -5,7 +5,7 @@ const spanishTheme = {
     { text: 'Desktop', link: 'https://ernesto27.github.io/ai-tools/desktop/' },
     { text: 'Guía de uso', link: '/es/first-run' },
     { text: 'Referencia', link: '/es/reference' },
-    { text: 'Soft Factory', link: 'https://ernesto27.github.io/ai-tools/soft-factory/' }
+    { text: 'Software Factory', link: 'https://ernesto27.github.io/ai-tools/soft-factory/' }
   ],
   sidebar: [
     { text: 'Introducción', link: '/es/' },
@@ -63,7 +63,7 @@ export default defineConfig({
       { text: 'Desktop', link: 'https://ernesto27.github.io/ai-tools/desktop/' },
       { text: 'User guide', link: '/first-run' },
       { text: 'Reference', link: '/reference' },
-      { text: 'Soft Factory', link: 'https://ernesto27.github.io/ai-tools/soft-factory/' }
+      { text: 'Software Factory', link: 'https://ernesto27.github.io/ai-tools/soft-factory/' }
     ],
     sidebar: [
       { text: 'Overview', link: '/' },

@@ -48,7 +48,7 @@ Installation complete. Finish setup as the same Linux user.
    Test access with:
    ssh -T git@github.com
 
-3. Clone the repository you want Soft Factory to work on and set your Git identity.
+3. Clone the repository you want Software Factory to work on and set your Git identity.
    git clone git@github.com:OWNER/REPO.git
    cd REPO
    git config user.name "Your Name"

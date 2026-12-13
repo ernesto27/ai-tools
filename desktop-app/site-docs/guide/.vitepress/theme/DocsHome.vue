@@ -7,7 +7,7 @@ import { withBase } from 'vitepress'
     <section class="sandbox-hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <h1 id="hero-title">Your workflow.<br>On your desktop.</h1>
-        <p class="hero-description">Bring your repositories, coding workflows, and stage output into one desktop app. Configure Soft Factory, start a task, and follow the work as it happens.</p>
+        <p class="hero-description">Bring your repositories, coding workflows, and stage output into one desktop app. Configure Software Factory, start a task, and follow the work as it happens.</p>
         <div class="hero-actions">
           <a class="primary-link" :href="withBase('/installation')">Install the desktop app</a>
           <a class="secondary-link" :href="withBase('/first-run')">Start your first run</a>
@@ -20,7 +20,7 @@ import { withBase } from 'vitepress'
       </div>
     </section>
     <figure class="desktop-preview">
-      <a :href="withBase('/screenshots')"><img :src="withBase('/screenshots/new-run-dark.png')" width="1280" height="860" alt="Soft Factory Desktop New run screen with task input and repository navigation" fetchpriority="high" /></a>
+      <a :href="withBase('/screenshots')"><img :src="withBase('/screenshots/new-run-dark.png')" width="1280" height="860" alt="Software Factory Desktop New run screen with task input and repository navigation" fetchpriority="high" /></a>
       <figcaption>The actual desktop app, captured with a temporary example repository. <a :href="withBase('/screenshots')">Explore the desktop screens.</a></figcaption>
     </figure>
     <section class="desktop-chapters" aria-label="Explore the guide">

@@ -94,7 +94,7 @@ The shared workflow checks for dead Markdown links and builds all three guides o
 release tag pushes and manual runs. Stable release tags for any of the three tools deploy
 all three sites from the tagged commit; manual deployment is allowed only from
 `master`. Branch pushes and pull requests do not trigger the workflow.
-Agent Sandbox stays at `/ai-tools/`, and Soft Factory is included at
+Agent Sandbox stays at `/ai-tools/`, and Software Factory is included at
 `/ai-tools/soft-factory/`. The uploaded artifact contains only the generated
 websites, not repository files or local configuration.
 

@@ -16,11 +16,11 @@ Consulta la [configuración de Jira](#jira-setup) para preparar las credenciales
 ## Configuración de Jira {#jira-setup}
 
 Crea un token de API con la cuenta de Atlassian que puede leer la incidencia.
-Soft Factory se conecta directamente a tu sitio `atlassian.net` y usa un token
+Software Factory se conecta directamente a tu sitio `atlassian.net` y usa un token
 de API sin ámbitos. Consulta la [guía de tokens de API de Atlassian](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/#Create-an-API-token).
 
 1. Abre la [página de tokens de API de Atlassian](https://id.atlassian.com/manage-profile/security/api-tokens).
-2. Selecciona **Create API token** y escribe un nombre, por ejemplo **Soft Factory**.
+2. Selecciona **Create API token** y escribe un nombre, por ejemplo **Software Factory**.
 3. Elige una fecha de vencimiento, selecciona **Create** y copia el token.
 
 Define el correo y el token en el entorno o en un archivo `.env` en la raíz

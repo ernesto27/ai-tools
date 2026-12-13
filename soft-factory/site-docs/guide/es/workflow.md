@@ -14,7 +14,7 @@ Ejecuta los comandos desde la carpeta del proyecto que contiene `software-factor
 software-factory
 ```
 
-Soft Factory carga la tarea y los documentos contexto y ejecuta cinco etapas:
+Software Factory carga la tarea y los documentos contexto y ejecuta cinco etapas:
 
 1. Implementa la tarea en un worktree del sandbox.
 2. Revisa el código y aplica correcciones.

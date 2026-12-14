@@ -233,12 +233,8 @@ func runWorkflow(opts workflowOptions) error {
 		}
 	}
 
-	// Preserve existing startup timing for other sources and recovery. GitHub
-	// issue launches acknowledge readiness only after resolving their remote task.
-	reportStartup := opts.reportStartup
-	if opts.GitHubIssueURL == "" && reportStartup != nil {
-		reportStartup(nil)
-		reportStartup = nil
+	if opts.reportStartup != nil {
+		opts.reportStartup(nil)
 	}
 
 	workflowErr := func() error {
@@ -291,11 +287,6 @@ func runWorkflow(opts workflowOptions) error {
 				}
 				input.ResolvedTask = &task
 			}
-		}
-
-		// The GitHub issue task is resolved and saved before acknowledging startup.
-		if reportStartup != nil {
-			reportStartup(nil)
 		}
 
 		documents, err := taskcontext.Build(ctx, cfg, filepath.Dir(factoryConfigFile))

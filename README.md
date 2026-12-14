@@ -1,5 +1,7 @@
 # AI Tools
 
+![AI Tools logo](geminis-color-1024.png)
+
 Command-line tools and a desktop app for running AI coding agents and development workflows.
 
 ## Tools

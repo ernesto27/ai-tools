@@ -61,14 +61,15 @@ func sandboxArgs(options ExecuteOptions) ([]string, string) {
 		}
 		args = append(args, "--"+name, value)
 	}
-	addBool := func(name string, value bool, override *bool) {
+	addBool := func(name string, value bool, override *bool) bool {
 		if overridden[name] || (override == nil && !value) {
-			return
+			return false
 		}
 		if override != nil {
 			value = *override
 		}
 		args = append(args, "--"+name+"="+strconv.FormatBool(value))
+		return value
 	}
 	addList := func(name string, values []string, override *[]string) {
 		if overridden[name] {
@@ -92,7 +93,10 @@ func sandboxArgs(options ExecuteOptions) ([]string, string) {
 	addString("baseImage", shared.BaseImage, section.BaseImage)
 	addString("branch", shared.Branch, branch)
 	addBool("push", shared.Push, section.Push)
-	addBool("pr", shared.PR, section.PR)
+	configuredPR := addBool("pr", shared.PR, section.PR)
+	if options.Args[0] == "resume" && options.Stage == config.StageImplementation && configuredPR {
+		args = append(args, "--pr-ensure")
+	}
 	addBool("hn", shared.HostNetwork, section.HostNetwork)
 	addList("file", shared.File, section.File)
 	addString("query", "", section.Query)

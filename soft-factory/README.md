@@ -329,6 +329,13 @@ an unreadable file stops the stage with its path and array index.
 Set `run.reviewers` to a list of GitHub usernames to request when implementation
 creates a new PR with `pr: true`.
 
+When `continue`, `resume <path>`, or `stage implementation` resumes the
+implementation stage with PR publishing enabled in Factory, implementation
+can start before a PR exists. After the agent succeeds, Agent Sandbox updates
+the matching open PR or creates one if the branch has reviewable changes.
+This path requires Agent Sandbox v0.0.44 or newer. Other stages use their
+existing PR validation rules.
+
 Software Factory generates prompts for reviews and for tasks with supporting context or input from Jira or Trello. Use the same task source for `resume`.
 
 ## Requirements

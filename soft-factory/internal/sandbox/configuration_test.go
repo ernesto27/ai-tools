@@ -48,6 +48,39 @@ func TestSandboxReviewerArgs(t *testing.T) {
 	}
 }
 
+func TestSandboxPREnsureArgs(t *testing.T) {
+	for _, tt := range []struct {
+		name, settings string
+		stage          config.Stage
+		args, want     []string
+	}{
+		{"shared PR", `{"pr":true}`, config.StageImplementation,
+			[]string{"resume"}, []string{"resume", "--pr=true", "--pr-ensure"}},
+		{"resume enables PR", `{"pr":false,"resume":{"pr":true}}`, config.StageImplementation,
+			[]string{"resume"}, []string{"resume", "--pr=true", "--pr-ensure"}},
+		{"resume disables PR", `{"pr":true,"resume":{"pr":false}}`, config.StageImplementation,
+			[]string{"resume"}, []string{"resume", "--pr=false"}},
+		{"PR unspecified", `{}`, config.StageImplementation,
+			[]string{"resume"}, []string{"resume"}},
+		{"push only", `{"resume":{"push":true}}`, config.StageImplementation,
+			[]string{"resume"}, []string{"resume", "--push=true"}},
+		{"fresh implementation", `{"pr":true}`, config.StageImplementation,
+			[]string{"run"}, []string{"run", "--pr=true"}},
+		{"ordinary code review", `{"resume":{"pr":true}}`, config.StageCodeReview,
+			[]string{"resume"}, []string{"resume", "--pr=true"}},
+		{"ordinary security review", `{"resume":{"pr":true}}`, config.StageSecurityReview,
+			[]string{"resume"}, []string{"resume", "--pr=true"}},
+		{"non-publishing stage", `{"pr":true}`, config.StageRiskClassification,
+			[]string{"resume", "--push=false", "--pr=false"}, []string{"resume", "--push=false", "--pr=false"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := decodeConfig(t, tt.settings)
+			got, _ := sandboxArgs(ExecuteOptions{Config: cfg, Stage: tt.stage, Args: tt.args})
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestRunTransportsConfiguredReviewers(t *testing.T) {
 	capture := preparePromptSandbox(t)
 	require.NoError(t, os.WriteFile("second task.md", []byte("second task"), 0600))

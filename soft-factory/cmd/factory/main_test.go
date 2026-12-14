@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"soft-factory/internal/config"
+	"soft-factory/internal/executionlog"
 	"soft-factory/internal/sandbox"
 )
 
@@ -263,6 +264,72 @@ exit "$status"
 			for _, line := range lines {
 				require.True(t, strings.HasSuffix(line, fmt.Sprintf(" %t", tt.wantFlagged)), "invocation %q", line)
 			}
+		})
+	}
+}
+
+func TestWorkflowImplementationPREnsure(t *testing.T) {
+	for _, tt := range []struct {
+		name, command, savedStatus, want string
+	}{
+		{"fresh implementation", "run", "", "run\n--pr=true\n"},
+		{"continue", "continue", "", "resume\n--pr=true\n--pr-ensure\n"},
+		{"retry implementation", "resume", "FAILED", "resume\n--pr=true\n--pr-ensure\n"},
+		{"resume at code review", "resume", "SUCCEEDED", "resume\n--pr=true\n"},
+		{"implementation stage", "stage", "", "resume\n--pr=true\n--pr-ensure\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			project := t.TempDir()
+			t.Chdir(project)
+			t.Setenv("HOME", t.TempDir())
+			output, err := exec.Command("git", "init", "-q", "-b", "factory-test").CombinedOutput()
+			require.NoError(t, err, "%s", output)
+			output, err = exec.Command("git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+				"-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "initial").CombinedOutput()
+			require.NoError(t, err, "%s", output)
+
+			bin := t.TempDir()
+			capture := filepath.Join(t.TempDir(), "invocation")
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("SOFT_FACTORY_TEST_CAPTURE", capture)
+			const fakeSandbox = `#!/bin/sh
+set -e
+{
+  printf '%s\n' "$1"
+  for arg in "$@"; do
+    case "$arg" in
+      --pr|--pr=*|--pr-ensure) printf '%s\n' "$arg" ;;
+    esac
+  done
+} >> "$SOFT_FACTORY_TEST_CAPTURE"
+exit 23
+`
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "agent-sandbox"), []byte(fakeSandbox), 0700))
+			const settings = `{"agentSandbox":{"branch":"factory-test","pr":true,"run":{"filePrompt":["task.txt"]}}}`
+			require.NoError(t, os.WriteFile(factoryConfigFile, []byte(settings), 0600))
+			require.NoError(t, os.WriteFile("task.txt", []byte("Implement the task"), 0600))
+
+			args := []string{}
+			switch tt.command {
+			case "continue":
+				args = []string{"continue"}
+			case "resume":
+				path := t.TempDir()
+				require.NoError(t, os.WriteFile(filepath.Join(path, "summary.log"), []byte("Original run\n"), 0600))
+				status := []byte("implementation," + tt.savedStatus + "\n")
+				require.NoError(t, os.WriteFile(filepath.Join(path, executionlog.StageStatusFilename), status, 0600))
+				args = []string{"resume", path}
+			case "stage":
+				args = []string{"stage", "implementation", "--project", project, "--branch", "factory-test"}
+			}
+			cmd := newRootCmd(runWorkflow)
+			cmd.SetArgs(args)
+			var exitErr *exec.ExitError
+			require.ErrorAs(t, cmd.Execute(), &exitErr)
+			require.Equal(t, 23, exitErr.ExitCode())
+			got, err := os.ReadFile(capture)
+			require.NoError(t, err)
+			require.Equal(t, tt.want, string(got))
 		})
 	}
 }

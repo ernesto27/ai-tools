@@ -103,7 +103,7 @@ Browse the public OpenRouter model catalog with `agent-sandbox models`.
 
 ```text
 agent-sandbox run [--dry-run] [--no-verification] [-b <branch>] -a <codex|claude|opencode|pi> [--apiKey <key>] [--reviewers <username>]... [-m <model>] [--effort <value>] [-i <image>] [--image <file>]... [--file <path>]... [--hn] [-p] [--pr] [-c <commitMessage>] (-q <query> | -f <prompt-file>...)
-agent-sandbox resume [--dry-run] [--no-verification] -b <branch> -a <codex|claude|opencode|pi> [options] (-q <query> | -f <prompt-file>...)
+agent-sandbox resume [--dry-run] [--no-verification] [--pr] [--pr-ensure] -b <branch> -a <codex|claude|opencode|pi> [options] (-q <query> | -f <prompt-file>...)
 ```
 
 | Parameter | Description |
@@ -122,7 +122,8 @@ agent-sandbox resume [--dry-run] [--no-verification] -b <branch> -a <codex|claud
 | `--dry-run` | Preview effective settings, planned publication, and the user prompt for `run` or `resume`. CLI only. |
 | `--no-verification` | Omit the automatic verification instructions for this invocation of `run`, `resume`, `run-tui`, or `resume-tui`. The instructions are included by default. Existing evidence remains eligible for PR attachment. |
 | `-p`, `--push` | The agent creates the commit inside the container. If it finishes successfully and leaves the worktree clean, the host runs `git push --set-upstream origin <branch>` without creating a PR. |
-| `--pr` | Commit and publish a PR. `run` creates or reuses one; `resume` appends to an existing open PR. Includes `--push`; see "GitHub pull requests". |
+| `--pr` | Commit and publish a PR. `run` creates or reuses one. By default, `resume` appends to an existing open PR. Includes `--push`. |
+| `--pr-ensure` | Plain `resume` only. After the agent succeeds, update a matching open PR or create one against the recorded base if the branch has reviewable changes. Requires PR publishing. |
 | `-q`, `--query` | Instructions for the agent. |
 | `-c`, `--commitMessage` | Optional. With `--push` or `--pr`, instructs the agent to use this exact message for the commit inside the container. |
 | `-f`, `--filePrompt` | Repeatable. Files whose contents form the agent instructions in order, instead of `-q` or `--query`. |
@@ -251,11 +252,24 @@ published.
 Otherwise, the host pushes and creates a PR ready for review or reuses an open
 PR for the same head and base without changing its metadata.
 
-`resume --pr` requires a matching open PR. It pushes and appends a summary of up
+By default, `resume --pr` requires a matching open PR before the agent starts.
+It pushes and appends a summary of up
 to three lines followed by a checklist of this session's committed changes,
 preserving earlier text, the title, draft status, and reviewers. If the agent
 reports no net changes, the host pushes
 without editing the description. The TUI commands behave the same way.
+
+Use `--pr-ensure` when a previous attempt may have stopped before publishing:
+
+```bash
+agent-sandbox resume -b fix-login -a codex --pr --pr-ensure -q "finish the fix"
+```
+
+The open PR lookup runs after a successful agent exit. The command updates a
+matching open PR using the current session summary or opens one with a full
+branch description when there are reviewable changes against the recorded base.
+`--pr-ensure` is CLI-only. The PR setting can come from the command line or the
+existing JSON configuration.
 
 If PR creation or editing fails after pushing, the error is reported and the
 branch remains published. Failed description updates are not saved or replayed.
@@ -317,7 +331,7 @@ push-only runs, runs without `--pr`, no reviewable changes, failed agents, and
 cancellation do not request reviewers. Create recovery checks existing requests
 without re-requesting them. `resume` and `resume-tui` validate reviewer flag syntax,
 then ignore valid values, including clearing: they preserve existing reviewers.
-With `--pr`, resume still requires an existing open PR.
+Resume makes no reviewer requests when it creates a PR with `--pr-ensure`.
 
 ### API keys
 

@@ -20,6 +20,7 @@ type prContent struct {
 	Title      string `json:"title"`
 	Body       string `json:"body"`
 	HasChanges *bool  `json:"has_changes,omitempty"`
+	BranchBody string `json:"branch_body,omitempty"`
 }
 
 // checkPRContentPath refuses collisions before the agent starts. A tracked

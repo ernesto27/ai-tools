@@ -92,6 +92,34 @@ func TestDryRunCLI(t *testing.T) {
 			wantDetails: []string{"task", "Leave changes uncommitted"},
 		},
 		{
+			name:      "ensure requires PR",
+			args:      []string{"resume", "--dry-run", "-a", "codex", "-b", "retry", "-q", "continue", "--pr-ensure"},
+			wantError: "--pr-ensure requires --pr",
+		},
+		{
+			name:        "ensure accepts configured PR",
+			config:      `{"resume":{"pr":true}}`,
+			args:        []string{"resume", "--dry-run", "-a", "codex", "-b", "retry", "-q", "continue", "--pr-ensure"},
+			wantPrompt:  "continue\n",
+			wantDetails: []string{"After agent success", "recorded base", "reviewable changes"},
+		},
+		{
+			name:      "explicit PR false wins",
+			config:    `{"resume":{"pr":true}}`,
+			args:      []string{"resume", "--dry-run", "-a", "codex", "-b", "retry", "-q", "continue", "--pr-ensure", "--pr=false"},
+			wantError: "--pr-ensure requires --pr",
+		},
+		{
+			name:      "ensure is unavailable on run",
+			args:      []string{"run", "--dry-run", "--pr-ensure"},
+			wantError: "unknown flag: --pr-ensure",
+		},
+		{
+			name:      "ensure is unavailable on resume TUI",
+			args:      []string{"resume-tui", "--pr-ensure"},
+			wantError: "unknown flag: --pr-ensure",
+		},
+		{
 			name:      "resume requires branch",
 			args:      []string{"resume", "--dry-run", "-a", "codex", "-q", "continue"},
 			wantError: "-b <branch-name> is required",

@@ -167,7 +167,7 @@ func Resume(ctx context.Context, opts Options, runtime Runtime) (int, error) {
 	}
 	defer lock.Close()
 
-	if opts.prResume {
+	if opts.prResume && !opts.PREnsure {
 		pr, err := githubClient.FindOpen(
 			ctx, opts.Branch, worktree.BaseBranch,
 		)

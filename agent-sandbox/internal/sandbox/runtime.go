@@ -86,7 +86,7 @@ func (r Runtime) execute(ctx context.Context, opts Options, record worktreeRecor
 		if err := checkPRContentPath(ctx, worktree); err != nil {
 			return 0, err
 		}
-		if !opts.prResume {
+		if !opts.prResume || opts.PREnsure {
 			base, err := worktree.FetchBase(ctx, record.BaseBranch)
 			if err != nil {
 				return 0, fmt.Errorf("fetching PR base before agent execution: %w", err)

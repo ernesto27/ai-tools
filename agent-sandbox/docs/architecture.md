@@ -173,6 +173,11 @@ differences against the snapshot, pushes, and reuses an open PR for the same
 head and base or creates a PR ready for review. Combining `--push` and `--pr`
 uses this single PR publication flow.
 
+Plain `resume --pr --pr-ensure` prepares both session and branch descriptions
+in the same artifact. Publication looks up the open PR after a successful agent
+exit. It applies the normal session update to a matching PR or publishes the
+full branch description when creating one against the recorded base.
+
 [`create-pr`](../internal/sandbox/createpr.go) resolves a registered worktree
 from the explicit repository directory and branch. It locks the worktree,
 compares a pinned branch tip against the recorded remote base, and pushes that
@@ -193,8 +198,8 @@ Reviewer options pass through `Options` to host publication only for new PR
 creation with `--pr`; existing PRs are not modified. Push-only runs, absent
 `--pr`, no reviewable changes, agent failures, and cancellation do not request
 reviews. `Resume` also clears reviewer options at its entry point, and reviewers
-are not stored in worktree records or prompts. Resume with `--pr` continues to
-require an existing open PR and preserves its reviewers.
+are not stored in worktree records or prompts. Resume preserves existing reviewer
+requests and adds none when `--pr-ensure` creates a PR.
 After a failed create call with reviewers, recovery also checks outstanding
 review requests before reporting success; missing requests remain an error.
 

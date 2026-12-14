@@ -409,3 +409,13 @@ func TestNewOptionsRejectsNonRegularSupportedAgentImages(t *testing.T) {
 		}
 	}
 }
+
+func TestEnsurePRPrompt(t *testing.T) {
+	opts := Options{PR: true, PREnsure: true, prResume: true, prBase: "base123"}
+	prompt := opts.FullPrompt()
+	assert.Contains(t, prompt, `"branch_body"`)
+	assert.Contains(t, prompt, `"has_changes"`)
+	assert.Contains(t, prompt, "base123...HEAD")
+	opts.PREnsure = false
+	assert.NotContains(t, opts.FullPrompt(), "branch_body")
+}

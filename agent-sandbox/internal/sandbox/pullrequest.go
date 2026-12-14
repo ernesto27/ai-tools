@@ -72,6 +72,17 @@ func publishResult(ctx context.Context, opts Options, record worktreeRecord, rep
 	if !opts.PR {
 		return publish(ctx, opts, record.Path, repo, out)
 	}
+	if opts.PREnsure {
+		pr, err := githubClient.FindOpen(ctx, opts.Branch, record.BaseBranch)
+		if err != nil {
+			return clierror.At(clierror.GitHub, "Could not look up the pull request after the resumed session.",
+				fmt.Errorf("finding open PR for %s into %s: %w", opts.Branch, record.BaseBranch, err))
+		}
+		if pr == nil {
+			return publishPullRequest(ctx, opts, record, repo, githubClient, out)
+		}
+		opts.prURL = pr.URL
+	}
 	if opts.prResume {
 		return publishResumedPR(ctx, opts, record, repo, githubClient, out)
 	}
@@ -109,18 +120,29 @@ func publishPullRequest(ctx context.Context, opts Options, record worktreeRecord
 		fmt.Fprintf(out, "No changes to review against %s. Skipping pull request creation.\n", record.BaseBranch)
 		return nil
 	}
+	if opts.PREnsure {
+		if content.HasChanges == nil {
+			return fmt.Errorf("resume PR artifact must include a boolean has_changes decision")
+		}
+		content.Body = strings.TrimSpace(content.BranchBody)
+		if content.Body == "" {
+			return fmt.Errorf("resume PR artifact must include a full branch description in branch_body; branch has not been pushed")
+		}
+	}
 	if err := worktree.PushHead(ctx); err != nil {
 		return clierror.At(clierror.Git, "Could not complete the PR branch push.",
 			fmt.Errorf("pushing PR branch; push did not complete successfully: %w", err))
 	}
-	pr, err := githubClient.FindOpen(ctx, opts.Branch, record.BaseBranch)
-	if err != nil {
-		return clierror.At(clierror.GitHub, "The branch was pushed, but GitHub PR lookup failed.",
-			fmt.Errorf("looking up PR after successful push: %w", err), checkOpenPRHint)
-	}
-	if pr != nil {
-		printExistingPR(out, pr)
-		return nil
+	if !opts.PREnsure {
+		pr, err := githubClient.FindOpen(ctx, opts.Branch, record.BaseBranch)
+		if err != nil {
+			return clierror.At(clierror.GitHub, "The branch was pushed, but GitHub PR lookup failed.",
+				fmt.Errorf("looking up PR after successful push: %w", err), checkOpenPRHint)
+		}
+		if pr != nil {
+			printExistingPR(out, pr)
+			return nil
+		}
 	}
 
 	attachments, err := verificationFiles(

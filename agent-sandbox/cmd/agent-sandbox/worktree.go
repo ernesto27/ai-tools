@@ -47,6 +47,8 @@ func newResumeCmd(state *commandState) *cobra.Command {
 	cmd.Flags().StringVarP(&flags.Branch, flagBranch, "b", "", "recorded worktree branch name to resume")
 	flags.bind(cmd)
 	flags.bindDryRun(cmd)
+	cmd.Flags().BoolVar(&flags.PREnsure, "pr-ensure", false,
+		"after success, update an open pull request or create one if the branch has reviewable changes (requires --pr)")
 
 	completeFlag(cmd, flagBranch, func(string) ([]string, error) {
 		return sandbox.WorktreeBranches(".")

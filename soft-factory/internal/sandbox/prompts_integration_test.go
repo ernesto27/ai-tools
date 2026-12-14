@@ -53,8 +53,9 @@ func TestPromptSandboxHelper(t *testing.T) {
 	_, jiraTokenInherited := os.LookupEnv(config.JiraAPITokenEnv)
 	_, trelloKeyInherited := os.LookupEnv(config.TrelloAPIKeyEnv)
 	_, trelloTokenInherited := os.LookupEnv(config.TrelloAPITokenEnv)
+	_, githubIssueTokenInherited := os.LookupEnv(config.GitHubIssueTokenEnv)
 	capture.SecretInEnvironment = capture.SecretInEnvironment || codexKeyInherited || claudeKeyInherited ||
-		jiraTokenInherited || trelloKeyInherited || trelloTokenInherited
+		jiraTokenInherited || trelloKeyInherited || trelloTokenInherited || githubIssueTokenInherited
 	var interrupted chan os.Signal
 	if os.Getenv("SOFT_FACTORY_PROMPT_WAIT") == "1" {
 		interrupted = make(chan os.Signal, 1)

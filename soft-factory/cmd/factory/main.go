@@ -24,6 +24,7 @@ import (
 	"soft-factory/internal/sandbox"
 	"soft-factory/internal/taskcontext"
 	"soft-factory/internal/tasksource"
+	"soft-factory/internal/tasksource/githubissue"
 	"soft-factory/internal/tasksource/jira"
 	"soft-factory/internal/tasksource/trello"
 )
@@ -67,14 +68,15 @@ func main() {
 
 // workflowOptions holds the parsed command-line inputs for one workflow run.
 type workflowOptions struct {
-	JiraURL    string
-	TrelloURL  string
-	TaskFile   string
-	Images     []string
-	ConfigPath string
-	Continue   bool
-	ResumePath string
-	StartStage config.Stage
+	JiraURL        string
+	TrelloURL      string
+	GitHubIssueURL string
+	TaskFile       string
+	Images         []string
+	ConfigPath     string
+	Continue       bool
+	ResumePath     string
+	StartStage     config.Stage
 	// Stage, when set, runs only this stage; Project is the directory to work from.
 	Stage          config.Stage
 	Project        string
@@ -231,8 +233,12 @@ func runWorkflow(opts workflowOptions) error {
 		}
 	}
 
-	if opts.reportStartup != nil {
-		opts.reportStartup(nil)
+	// Preserve existing startup timing for other sources and recovery. GitHub
+	// issue launches acknowledge readiness only after resolving their remote task.
+	reportStartup := opts.reportStartup
+	if opts.GitHubIssueURL == "" && reportStartup != nil {
+		reportStartup(nil)
+		reportStartup = nil
 	}
 
 	workflowErr := func() error {
@@ -285,6 +291,11 @@ func runWorkflow(opts workflowOptions) error {
 				}
 				input.ResolvedTask = &task
 			}
+		}
+
+		// The GitHub issue task is resolved and saved before acknowledging startup.
+		if reportStartup != nil {
+			reportStartup(nil)
 		}
 
 		documents, err := taskcontext.Build(ctx, cfg, filepath.Dir(factoryConfigFile))
@@ -544,6 +555,9 @@ func loadEnvironment() error {
 }
 
 func selectTaskSource(opts workflowOptions) (tasksource.Source, string) {
+	if opts.GitHubIssueURL != "" {
+		return githubissue.NewSource(os.Getenv(config.GitHubIssueTokenEnv)), opts.GitHubIssueURL
+	}
 	if opts.JiraURL != "" {
 		return jira.NewSource(os.Getenv(config.JiraEmailEnv), os.Getenv(config.JiraAPITokenEnv)), opts.JiraURL
 	}

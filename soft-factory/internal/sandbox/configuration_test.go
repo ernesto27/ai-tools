@@ -452,6 +452,7 @@ func TestSandboxRoutesAPIKeysAcrossStages(t *testing.T) {
 	t.Setenv(config.JiraAPITokenEnv, "fixture-jira-token")
 	t.Setenv(config.TrelloAPIKeyEnv, "fixture-trello-key")
 	t.Setenv(config.TrelloAPITokenEnv, "fixture-trello-token")
+	t.Setenv(config.GitHubIssueTokenEnv, "fixture-github-issue-token")
 
 	cfg := decodeConfig(t, `{"agent":"codex","run":{"filePrompt":["task.txt"]},"resume":{"agent":"codex"}}`)
 	cfg.Stages.CodeReview.Agent = "claude"
@@ -501,6 +502,7 @@ func TestSandboxRoutesAPIKeysAcrossStages(t *testing.T) {
 	require.NotContains(t, logs.String(), "--apiKey")
 	require.NotContains(t, logs.String(), codexKey)
 	require.NotContains(t, logs.String(), claudeKey)
+	require.NotContains(t, logs.String(), "fixture-github-issue-token")
 	assertNoConfigArtifacts(t)
 }
 

@@ -41,6 +41,9 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 				if opts.TrelloURL != "" {
 					return fmt.Errorf("--file and --trello are mutually exclusive")
 				}
+				if opts.GitHubIssueURL != "" {
+					return fmt.Errorf("--file and --github-issue are mutually exclusive")
+				}
 				opts.TaskFile = taskFile
 			}
 			opts.Images = images
@@ -62,6 +65,7 @@ func newRootCmd(run func(workflowOptions) error) *cobra.Command {
 	root.Flags().StringVar(&taskFile, "file", "", "Task prompt file to use instead of agentSandbox.run.filePrompt")
 	root.PersistentFlags().String("jira", "", "Jira Cloud issue URL to use instead of agentSandbox.run.filePrompt")
 	root.PersistentFlags().String("trello", "", "Trello card URL to use instead of agentSandbox.run.filePrompt")
+	addGitHubIssueFlag(root)
 	addConfigFlag(root)
 	addDetachFlag(root)
 	root.Flags().BoolVar(&dryRun, "dry-run", false, "Preview configured stages, publication, and the task without running the workflow")
@@ -125,6 +129,11 @@ func validateImagePaths(paths []string) error {
 	return nil
 }
 
+// addGitHubIssueFlag registers the issue source only on supported workflow commands.
+func addGitHubIssueFlag(cmd *cobra.Command) {
+	cmd.Flags().String("github-issue", "", "GitHub issue URL to use instead of agentSandbox.run.filePrompt")
+}
+
 func optionsFrom(cmd *cobra.Command) (workflowOptions, error) {
 	flags := cmd.Flags()
 	issueURL, err := flags.GetString("jira")
@@ -144,6 +153,20 @@ func optionsFrom(cmd *cobra.Command) (workflowOptions, error) {
 	if issueURL != "" && trelloURL != "" {
 		return workflowOptions{}, fmt.Errorf("--jira and --trello are mutually exclusive")
 	}
+	var githubIssueURL string
+	if flags.Changed("github-issue") {
+		githubIssueURL, err = flags.GetString("github-issue")
+		if err != nil {
+			return workflowOptions{}, err
+		}
+		githubIssueURL = strings.TrimSpace(githubIssueURL)
+		if githubIssueURL == "" {
+			return workflowOptions{}, fmt.Errorf("--github-issue requires a non-empty issue URL")
+		}
+		if issueURL != "" || trelloURL != "" {
+			return workflowOptions{}, fmt.Errorf("--github-issue is mutually exclusive with --jira and --trello")
+		}
+	}
 	configPath, err := configPathFrom(cmd)
 	if err != nil {
 		return workflowOptions{}, err
@@ -152,5 +175,8 @@ func optionsFrom(cmd *cobra.Command) (workflowOptions, error) {
 	if err != nil {
 		return workflowOptions{}, err
 	}
-	return workflowOptions{JiraURL: issueURL, TrelloURL: trelloURL, ConfigPath: configPath, NoVerification: noVerification}, nil
+	return workflowOptions{
+		JiraURL: issueURL, TrelloURL: trelloURL, GitHubIssueURL: githubIssueURL,
+		ConfigPath: configPath, NoVerification: noVerification,
+	}, nil
 }

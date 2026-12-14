@@ -477,7 +477,7 @@ func execute(options ExecuteOptions) (string, error) {
 		name, _, _ := strings.Cut(entry, "=")
 		switch name {
 		case codexAPIKeyEnv, claudeAPIKeyEnv, config.JiraAPITokenEnv,
-			config.TrelloAPIKeyEnv, config.TrelloAPITokenEnv:
+			config.TrelloAPIKeyEnv, config.TrelloAPITokenEnv, config.GitHubIssueTokenEnv:
 			return true
 		default:
 			return false

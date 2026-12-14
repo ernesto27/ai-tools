@@ -62,3 +62,22 @@ func TestDryRunRejectsDetach(t *testing.T) {
 	require.Empty(t, out.String())
 	require.Empty(t, stderr.String())
 }
+
+func TestDryRunWithGitHubIssue(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("PATH", "")
+	require.NoError(t, os.WriteFile(factoryConfigFile, []byte(`{"agentSandbox":{"branch":"feature","run":{"filePrompt":["missing.txt"]}}}`), 0600))
+	var out bytes.Buffer
+	root := newRootCmd(func(workflowOptions) error {
+		t.Fatal("dry run dispatched the live workflow")
+		return nil
+	})
+	root.SetOut(&out)
+	// An invalid URL also remains unresolved in the offline preview.
+	for _, link := range []string{"https://github.com/acme/tool/issues/42", "invalid-url"} {
+		out.Reset()
+		root.SetArgs([]string{"--dry-run", "--github-issue", link})
+		require.NoError(t, root.Execute())
+		require.Contains(t, out.String(), "<fetched from the selected task provider at runtime>")
+	}
+}

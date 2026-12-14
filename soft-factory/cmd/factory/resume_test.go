@@ -415,3 +415,141 @@ func TestResumeNoVerification(t *testing.T) {
 		})
 	}
 }
+
+func TestGitHubIssueWorkflowAndRecovery(t *testing.T) {
+	home, capture := prepareResumeSandbox(t)
+	const link = "https://github.com/acme/tool/issues/42"
+	const token = "fixture-github-issue-token"
+	t.Setenv(config.GitHubIssueTokenEnv, token)
+	originalTransport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = originalTransport })
+
+	requests := 0
+	status := http.StatusOK
+	issue := `{"title":"Fix login","body":"Original description"}`
+	http.DefaultTransport = resumeRoundTripper(func(req *http.Request) (*http.Response, error) {
+		requests++
+		require.Equal(t, "https://api.github.com/repos/acme/tool/issues/42", req.URL.String())
+		require.Equal(t, "Bearer "+token, req.Header.Get("Authorization"))
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(issue))}, nil
+	})
+
+	writeResumeImplementationConfig(t, "")
+	requireResumeSandboxFailure(t, "--github-issue", link)
+	runPath := findResumeRun(t, home)
+	saved, err := executionlog.NewRunInputs(runPath)
+	require.NoError(t, err)
+	require.NotNil(t, saved)
+	require.True(t, saved.Override)
+	require.Equal(t, "Fix login\n\nOriginal description", saved.Task)
+	require.Len(t, readResumeCapture(t, capture), 1)
+	require.Equal(t, 1, requests)
+
+	issue = `{"title":"Fix login","body":"Updated description"}`
+	require.NoError(t, os.Remove(capture))
+	requireResumeSandboxFailure(t, "continue", "--github-issue", link)
+	calls := readResumeCapture(t, capture)
+	require.Len(t, calls, 1)
+	require.Equal(t, "resume", calls[0].Args[0])
+	require.Contains(t, calls[0].Prompt, "Updated description")
+	require.Equal(t, 2, requests)
+
+	status = http.StatusNotFound
+	require.NoError(t, os.Remove(capture))
+	require.ErrorContains(t, executeResumeWorkflow("continue", "--github-issue", link), "HTTP 404")
+	require.NoFileExists(t, capture)
+	require.Equal(t, 3, requests)
+
+	t.Setenv(config.GitHubIssueTokenEnv, "")
+	t.Setenv("SOFT_FACTORY_RESUME_FAIL", "")
+	require.NoError(t, executeResumeWorkflow("resume", runPath))
+	calls = readResumeCapture(t, capture)
+	require.Len(t, calls, 1)
+	require.Contains(t, calls[0].Prompt, "Original description")
+	require.NotContains(t, calls[0].Prompt, "Updated description")
+	require.Equal(t, 3, requests)
+}
+
+func TestGitHubIssueTaskSharedAcrossStages(t *testing.T) {
+	_, capture := prepareResumeSandbox(t)
+	t.Setenv("SOFT_FACTORY_RESUME_FAIL", "")
+	const token = "fixture-dotenv-issue-token"
+	t.Setenv(config.GitHubIssueTokenEnv, "")
+	require.NoError(t, os.Unsetenv(config.GitHubIssueTokenEnv))
+	require.NoError(t, os.WriteFile(".env", []byte(config.GitHubIssueTokenEnv+"="+token+"\n"), 0600))
+	require.NoError(t, os.WriteFile(factoryConfigFile, []byte(`{"agentSandbox":{"branch":"main","run":{"query":"local task"}}}`), 0600))
+	originalTransport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = originalTransport })
+	requests := 0
+	http.DefaultTransport = resumeRoundTripper(func(req *http.Request) (*http.Response, error) {
+		requests++
+		require.Equal(t, "Bearer "+token, req.Header.Get("Authorization"))
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"title":"Issue task","body":"Shared Markdown"}`))}, nil
+	})
+	require.NoError(t, executeResumeWorkflow("--github-issue", "https://github.com/another/repo/issues/7"))
+	require.Equal(t, 1, requests)
+	calls := readResumeCapture(t, capture)
+	require.Len(t, calls, 5)
+	for _, call := range calls {
+		require.Contains(t, call.Prompt, "Issue task\n\nShared Markdown")
+		require.NotContains(t, call.Prompt, token)
+		require.NotContains(t, call.Prompt, "local task")
+		for _, arg := range call.Args {
+			require.NotContains(t, arg, token)
+		}
+	}
+}
+
+func TestGitHubIssueStartupWaitsForTask(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusNotFound} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			_, capture := prepareResumeSandbox(t)
+			writeResumeImplementationConfig(t, "")
+			originalTransport := http.DefaultTransport
+			t.Cleanup(func() { http.DefaultTransport = originalTransport })
+			started := false
+			requests := 0
+			http.DefaultTransport = resumeRoundTripper(func(*http.Request) (*http.Response, error) {
+				requests++
+				require.False(t, started, "detached startup must wait for the provider")
+				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"title":"Issue task"}`))}, nil
+			})
+			err := runWorkflow(workflowOptions{
+				GitHubIssueURL: "https://github.com/acme/tool/issues/42",
+				reportStartup: func(err error) {
+					require.NoError(t, err)
+					require.Equal(t, 1, requests)
+					require.NoFileExists(t, capture, "startup reply must precede stage execution")
+					started = true
+				},
+			})
+			require.Error(t, err) // The controlled sandbox fails after a successful lookup.
+			require.Equal(t, status == http.StatusOK, started)
+			if status == http.StatusNotFound {
+				require.ErrorContains(t, err, "HTTP 404")
+				require.NoFileExists(t, capture)
+			}
+		})
+	}
+}
+
+func TestExistingRemoteTaskStartupTiming(t *testing.T) {
+	_, capture := prepareResumeSandbox(t)
+	writeResumeImplementationConfig(t, "")
+	t.Setenv(config.TrelloAPIKeyEnv, "test")
+	t.Setenv(config.TrelloAPITokenEnv, "test")
+	originalTransport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = originalTransport })
+	started := false
+	http.DefaultTransport = resumeRoundTripper(func(*http.Request) (*http.Response, error) {
+		require.True(t, started, "existing providers acknowledge startup before fetching")
+		return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
+	err := runWorkflow(workflowOptions{
+		TrelloURL:     "https://trello.com/c/Ab12Cd34",
+		reportStartup: func(err error) { require.NoError(t, err); started = true },
+	})
+	require.ErrorContains(t, err, "HTTP 404")
+	require.True(t, started)
+	require.NoFileExists(t, capture)
+}

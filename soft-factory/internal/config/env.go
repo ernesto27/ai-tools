@@ -1,6 +1,9 @@
 package config
 
 const (
+	// GitHubIssueTokenEnv names the optional token for reading GitHub issues.
+	GitHubIssueTokenEnv = "GITHUB_ISSUE_TOKEN"
+
 	// JiraEmailEnv names the environment variable for the Jira account email.
 	JiraEmailEnv = "JIRA_EMAIL"
 	// JiraAPITokenEnv names the environment variable for the Jira API token.

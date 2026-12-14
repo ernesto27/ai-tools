@@ -86,13 +86,14 @@ func TestWorkflowConfiguredTaskSources(t *testing.T) {
 		name, run, want string
 	}{
 		{"text only", `{"query":"  desktop task\nsecond line  "}`, "  desktop task\nsecond line  "},
-		{"file only", `{"filePrompt":["task.txt"]}`, "configured file task"},
+		{"file only", `{"filePrompt":["task.txt","second.txt"]}`, "configured file task\n\nsecond file task"},
 		{"both", `{"filePrompt":["task.txt"],"query":"discarded query"}`, "configured file task"},
 		{"neither", `{}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
-			t.Setenv("HOME", t.TempDir())
+			home := t.TempDir()
+			t.Setenv("HOME", home)
 			out, err := exec.Command("git", "init", "-q", "-b", "main").CombinedOutput()
 			require.NoError(t, err, "%s", out)
 			out, err = exec.Command("git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
@@ -120,6 +121,7 @@ test -f "$SOFT_FACTORY_TEST_CAPTURE"
 			require.NoError(t, os.WriteFile(filepath.Join(bin, "agent-sandbox"), []byte(fakeSandbox), 0700))
 			if strings.Contains(tc.run, `"filePrompt"`) {
 				require.NoError(t, os.WriteFile("task.txt", []byte("configured file task"), 0600))
+				require.NoError(t, os.WriteFile("second.txt", []byte("second file task"), 0600))
 			}
 			settings := `{"agentSandbox":{"branch":"main","run":` + tc.run + `},"stages":{` +
 				`"codeReview":{"disabled":true},"securityReview":{"disabled":true},` +
@@ -141,7 +143,42 @@ test -f "$SOFT_FACTORY_TEST_CAPTURE"
 			require.NoError(t, err)
 			require.Contains(t, string(prompt), tc.want)
 			require.NotContains(t, string(prompt), "discarded query")
+			saved, err := executionlog.NewRunInputs(findResumeRun(t, home))
+			require.NoError(t, err)
+			require.NotNil(t, saved)
+			require.Equal(t, tc.want, saved.Task)
+			require.False(t, saved.Override)
 		})
+	}
+}
+
+func TestWorkflowKeepsResolvedTaskAcrossStages(t *testing.T) {
+	home, capture := prepareResumeSandbox(t)
+	const original = "original task from the file"
+	const edited = "replacement text written during implementation"
+	t.Setenv("SOFT_FACTORY_RESUME_FAIL", "")
+	t.Setenv("SOFT_FACTORY_TEST_TASK_REWRITE", edited)
+	require.NoError(t, os.WriteFile("task.txt", []byte(original), 0600))
+	require.NoError(t, os.WriteFile(factoryConfigFile, []byte(
+		`{"agentSandbox":{"branch":"main","run":{"filePrompt":["task.txt"]}}}`,
+	), 0600))
+
+	require.NoError(t, executeResumeWorkflow())
+
+	current, err := os.ReadFile("task.txt")
+	require.NoError(t, err)
+	require.Equal(t, edited, string(current))
+
+	saved, err := executionlog.NewRunInputs(findResumeRun(t, home))
+	require.NoError(t, err)
+	require.NotNil(t, saved)
+	require.Equal(t, original, saved.Task)
+
+	calls := readResumeCapture(t, capture)
+	require.Len(t, calls, len(config.Stages))
+	for index, call := range calls {
+		require.Contains(t, call.Prompt, saved.Task, "%s prompt", config.Stages[index])
+		require.NotContains(t, call.Prompt, edited, "%s prompt", config.Stages[index])
 	}
 }
 

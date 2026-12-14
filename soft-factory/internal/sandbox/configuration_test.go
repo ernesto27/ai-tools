@@ -226,6 +226,26 @@ func TestExecutionFailureAndCancellation(t *testing.T) {
 	}
 }
 
+func TestResolvedTaskWins(t *testing.T) {
+	for _, resolved := range []ResolvedTask{
+		{Text: ""},
+		{Text: "saved local task"},
+		{Text: "saved remote task", Override: true},
+	} {
+		input := TaskContext{
+			Config:       decodeConfig(t, `{"run":{"filePrompt":["missing.txt"],"query":"changed"}}`),
+			TaskOverride: "replacement override",
+			ResolvedTask: &resolved,
+		}
+		got, err := ResolveTask(input)
+		require.NoError(t, err)
+		require.Equal(t, resolved, got)
+		text, err := taskText(input)
+		require.NoError(t, err)
+		require.Equal(t, resolved.Text, text)
+	}
+}
+
 func TestMissingUnifiedTaskPath(t *testing.T) {
 	for _, settings := range []string{
 		`null`, `{}`, `{"run":{"filePrompt":[]}}`,
@@ -545,11 +565,14 @@ func TestNoVerificationAcrossStages(t *testing.T) {
 				if stage == "securityReview-findings" {
 					stages = `{"securityReview":{"saveFindings":true}}`
 				}
-				data := `{"agentSandbox":{"run":{"filePrompt":["task.txt"]}},"stages":` + stages + `}`
+				data := `{"agentSandbox":{},"stages":` + stages + `}`
 				require.NoError(t, os.WriteFile("software-factory.json", []byte(data), 0600))
 				cfg, err := config.Load("software-factory.json")
 				require.NoError(t, err)
-				input := TaskContext{Config: cfg, Branch: "main", Continue: stage == "implementation-resume", NoVerification: enabled}
+				input := TaskContext{
+					Config: cfg, Branch: "main", Continue: stage == "implementation-resume", NoVerification: enabled,
+					ResolvedTask: &ResolvedTask{Text: "saved task across stages"},
+				}
 				switch stage {
 				case "implementation", "implementation-resume":
 					err = Run(input)
@@ -567,6 +590,7 @@ func TestNoVerificationAcrossStages(t *testing.T) {
 				}
 				require.NoError(t, err)
 				got := readPromptCapture(t, capture)
+				require.Contains(t, got.Prompt, "saved task across stages")
 				want := 0
 				if enabled {
 					want = 1

@@ -55,9 +55,15 @@ type ProjectSkills struct {
 	ReviewChanges      *ProjectSkill
 }
 
-// TaskContext carries a task override and supporting documents through all stages.
-// An empty override uses the configured task source.
+// ResolvedTask holds the task text and whether it came from an override.
+type ResolvedTask struct {
+	Text     string
+	Override bool
+}
+
+// TaskContext carries the task and supporting documents through all stages.
 type TaskContext struct {
+	ResolvedTask *ResolvedTask
 	TaskOverride string
 	Documents    string
 	CustomSkills ProjectSkills
@@ -78,7 +84,7 @@ func Run(input TaskContext) error {
 	if input.Continue {
 		mode = "resume"
 	}
-	task, err := taskText(input)
+	task, err := ResolveTask(input)
 	if err != nil {
 		return err
 	}
@@ -97,10 +103,10 @@ func Run(input TaskContext) error {
 		Context: input.Context, Log: input.Log, ChangeSummaryFile: changesFilename,
 		NoVerification: input.NoVerification,
 	}, input.Documents, changeSnapshot{}, func(documents, _ string) (string, error) {
-		prompt := task
-		if input.TaskOverride != "" || documents != "" {
+		prompt := task.Text
+		if task.Override || documents != "" {
 			var err error
-			prompt, err = renderTaskPrompt(task, documents)
+			prompt, err = renderTaskPrompt(task.Text, documents)
 			if err != nil {
 				return "", err
 			}
@@ -351,11 +357,21 @@ func review(input TaskContext, stage config.Stage, skillPath, additionalSkill st
 	return reviewFilename, runErr
 }
 
-func taskText(input TaskContext) (string, error) {
-	if input.TaskOverride != "" {
-		return input.TaskOverride, nil
+// ResolveTask uses a resolved task, a remote override, or the local task settings.
+func ResolveTask(input TaskContext) (ResolvedTask, error) {
+	if input.ResolvedTask != nil {
+		return *input.ResolvedTask, nil
 	}
-	return readConfiguredTask(input.Config.AgentSandbox)
+	if input.TaskOverride != "" {
+		return ResolvedTask{Text: input.TaskOverride, Override: true}, nil
+	}
+	task, err := readConfiguredTask(input.Config.AgentSandbox)
+	return ResolvedTask{Text: task}, err
+}
+
+func taskText(input TaskContext) (string, error) {
+	task, err := ResolveTask(input)
+	return task.Text, err
 }
 
 func renderTaskPrompt(task, documents string) (string, error) {

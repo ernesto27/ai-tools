@@ -236,23 +236,12 @@ func runWorkflow(opts workflowOptions) error {
 	}
 
 	workflowErr := func() error {
-		var taskOverride string
-		source, sourceURL := selectTaskSource(opts)
-		if source != nil {
-			task, err := source.LoadTask(ctx, sourceURL)
-			if err != nil {
-				return err
-			}
-			taskOverride = task
-		}
-
-		documents, err := taskcontext.Build(ctx, cfg, filepath.Dir(factoryConfigFile))
+		saved, err := executionlog.NewRunInputs(opts.ResumePath)
 		if err != nil {
 			return err
 		}
+
 		input := sandbox.TaskContext{
-			TaskOverride:   taskOverride,
-			Documents:      documents,
 			CustomSkills:   loadedSkills,
 			CustomPrompts:  loadedPrompts,
 			Context:        ctx,
@@ -264,15 +253,53 @@ func runWorkflow(opts workflowOptions) error {
 			NoVerification: opts.NoVerification,
 		}
 
+		images := opts.Images
+		if saved != nil {
+			fmt.Printf("Using saved run inputs: %s\n", filepath.Join(opts.ResumePath, executionlog.RunInputsFilename))
+			input.ResolvedTask = &sandbox.ResolvedTask{Text: saved.Task, Override: saved.Override}
+			input.NoVerification = input.NoVerification || saved.NoVerification
+			images = saved.Images
+			if shouldRun(config.StageImplementation) && !cfg.StageDisabled(config.StageImplementation) {
+				for _, path := range images {
+					if _, err := os.Stat(path); err != nil {
+						return fmt.Errorf("check saved implementation image %q: %w", path, err)
+					}
+				}
+			}
+		} else {
+			source, sourceURL := selectTaskSource(opts)
+			if source != nil {
+				task, err := source.LoadTask(ctx, sourceURL)
+				if err != nil {
+					return err
+				}
+				input.TaskOverride = task
+			}
+			if opts.ResumePath == "" && runLog != nil && len(planned) != 0 {
+				task, err := sandbox.ResolveTask(input)
+				if err != nil {
+					return err
+				}
+				if err := saveWorkflowInputs(runLog, cfg, task, opts); err != nil {
+					return err
+				}
+				input.ResolvedTask = &task
+			}
+		}
+
+		documents, err := taskcontext.Build(ctx, cfg, filepath.Dir(factoryConfigFile))
+		if err != nil {
+			return err
+		}
+		input.Documents = documents
+
 		if shouldRun(config.StageImplementation) {
 			if err := runStage(input, cfg, config.StageImplementation, "Starting implementation...", func() error {
-				if len(opts.Images) != 0 {
-					// Keep invocation images out of the config reused by later stages.
-					implementation := input
-					implementation.Config = withImplementationImages(cfg, opts.Continue, opts.Images)
-					return sandbox.Run(implementation)
+				implementation := input
+				if saved != nil || len(images) != 0 {
+					implementation.Config = withImplementationImages(cfg, opts.Continue, images, saved != nil)
 				}
-				return sandbox.Run(input)
+				return sandbox.Run(implementation)
 			}); err != nil {
 				return err
 			}
@@ -383,7 +410,27 @@ func runWorkflow(opts workflowOptions) error {
 	return nil
 }
 
-func withImplementationImages(cfg config.Config, continuing bool, paths []string) config.Config {
+func saveWorkflowInputs(runLog *executionlog.Run, cfg config.Config, task sandbox.ResolvedTask, opts workflowOptions) error {
+	images := make([]string, 0, len(opts.Images))
+	for _, path := range opts.Images {
+		absolute, err := filepath.Abs(path)
+		if err != nil {
+			return fmt.Errorf("resolve implementation image %q: %w", path, err)
+		}
+		images = append(images, absolute)
+	}
+	var reviewers []string
+	if run := cfg.AgentSandbox.Run; run != nil {
+		reviewers = run.Reviewers
+	}
+	inputs := executionlog.RunInputs{
+		Task: task.Text, Override: task.Override, Images: images,
+		Reviewers: reviewers, NoVerification: opts.NoVerification,
+	}
+	return inputs.Save(runLog.Path())
+}
+
+func withImplementationImages(cfg config.Config, continuing bool, paths []string, replace bool) config.Config {
 	section := &cfg.AgentSandbox.Run
 	if continuing {
 		section = &cfg.AgentSandbox.Resume
@@ -392,7 +439,7 @@ func withImplementationImages(cfg config.Config, continuing bool, paths []string
 	var configured []string
 	if *section != nil {
 		copySection = **section
-		if copySection.Image != nil {
+		if !replace && copySection.Image != nil {
 			configured = *copySection.Image
 		}
 	}

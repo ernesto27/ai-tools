@@ -18,7 +18,7 @@ func previewWorkflow(out io.Writer, opts workflowOptions) error {
 	}
 	branch, branchSet := workflowBranch(cfg, opts)
 	if len(opts.Images) > 0 {
-		cfg = withImplementationImages(cfg, false, opts.Images)
+		cfg = withImplementationImages(cfg, false, opts.Images, false)
 	}
 	return sandbox.WriteWorkflowPreview(out, cfg, sandbox.PreviewOptions{
 		ConfigPath: path, Branch: branch, BranchSet: branchSet, TaskFile: opts.TaskFile,

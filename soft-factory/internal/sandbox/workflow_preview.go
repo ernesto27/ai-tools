@@ -34,7 +34,7 @@ func WriteWorkflowPreview(out io.Writer, cfg config.Config, opts PreviewOptions)
 		enabled = true
 		switch {
 		case opts.RemoteTask:
-			task = "<fetched from Jira or Trello at runtime>"
+			task = "<fetched from the selected task provider at runtime>"
 		case opts.TaskFile != "":
 			content, readErr := os.ReadFile(opts.TaskFile)
 			task, err = string(content), readErr

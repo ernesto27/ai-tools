@@ -18,6 +18,7 @@ import (
 func TestRootCmdRouting(t *testing.T) {
 	const issue = "https://a.atlassian.net/browse/X-1"
 	const card = "https://trello.com/c/Ab12Cd34/fix-login"
+	const ghIssue = "https://github.com/acme/tool/issues/42"
 	tests := []struct {
 		name    string
 		args    []string
@@ -25,6 +26,16 @@ func TestRootCmdRouting(t *testing.T) {
 		wantRun bool
 		wantErr bool
 	}{
+		{name: "run with GitHub issue", args: []string{"--github-issue", ghIssue}, want: workflowOptions{GitHubIssueURL: ghIssue}, wantRun: true},
+		{name: "trim GitHub issue", args: []string{"--github-issue", " " + ghIssue + " "}, want: workflowOptions{GitHubIssueURL: ghIssue}, wantRun: true},
+		{name: "continue with GitHub issue", args: []string{"continue", "--github-issue", ghIssue}, want: workflowOptions{Continue: true, GitHubIssueURL: ghIssue}, wantRun: true},
+		{name: "blank GitHub issue", args: []string{"--github-issue", " "}, wantErr: true},
+		{name: "GitHub issue with file", args: []string{"--github-issue", ghIssue, "--file", "task.txt"}, wantErr: true},
+		{name: "GitHub issue with Jira", args: []string{"--github-issue", ghIssue, "--jira", issue}, wantErr: true},
+		{name: "GitHub issue with Trello", args: []string{"continue", "--github-issue", ghIssue, "--trello", card}, wantErr: true},
+		{name: "GitHub issue flag on resume", args: []string{"resume", ".", "--github-issue", ghIssue}, wantErr: true},
+		{name: "GitHub issue flag on stage", args: []string{"stage", "implementation", "--project", ".", "--branch", "main", "--github-issue", ghIssue}, wantErr: true},
+		{name: "GitHub issue flag on scheduled tasks", args: []string{"scheduled-task", "--github-issue", ghIssue}, wantErr: true},
 		{name: "full workflow", args: nil, want: workflowOptions{}, wantRun: true},
 		{name: "full workflow with task file", args: []string{"--file", "cron task.txt"}, want: workflowOptions{TaskFile: "cron task.txt"}, wantRun: true},
 		{name: "full workflow with two task sources", args: []string{"--file", "task.txt", "--jira", issue}, wantErr: true},

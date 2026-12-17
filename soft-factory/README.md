@@ -15,7 +15,7 @@ software-factory --dry-run --config configs/staging.json
 
 The preview starts with a table of all five stages, including skipped stages,
 selected agents, and planned publication. Additional settings and the shared
-local task appear below the table. It does not fetch Jira, Trello, or Google
+local task appear below the table. It does not fetch Jira, Trello, GitHub Issues, or Google
 Drive content or generate stage reports. It does not launch an agent, create a
 worktree or execution log, or publish changes. `--dry-run` is only available on
 the default workflow and cannot be combined with `--detach`.
@@ -230,8 +230,9 @@ Agent Sandbox's process arguments while the stage is running.
 settings and Agent Sandbox applies defaults and command requirements. A missing
 local task path may still cause a contextual Factory file-read error. The
 local task comes from `agentSandbox.run.filePrompt`, including on `continue`
-and `resume`. For a remote task, pass the original URL with `--jira` or
-`--trello` again.
+and `resume`. Pass the provider URL for a new remote task or to refresh it with
+`continue`. See [Use a GitHub issue task](#use-a-github-issue-task) for GitHub
+recovery instructions.
 
 ### `agentSandbox`: agent and task
 
@@ -271,7 +272,7 @@ Example for a local task:
 
 Choose a new branch name for each new task. For `continue`, use an existing sandbox branch in `resume.branch`; list available branches with `agent-sandbox worktree-list`.
 
-Example configuration for a remote task supplied by `--jira` or `--trello`.
+Example configuration for a remote task supplied by `--jira`, `--trello`, or `--github-issue`.
 
 ```json
 {
@@ -316,7 +317,7 @@ Common settings in either section:
 | `file` | Read-only file mounts; a section list replaces the shared list, including an empty list. |
 | `effort` | Optional effort setting, validated by Agent Sandbox. |
 | `image` | Optional list of image paths to attach for agents that support them. |
-| `query` | Inline prompt supported by `agent-sandbox`. For Software Factory, use `run.filePrompt`, `--jira`, or `--trello` to supply the task to every stage. |
+| `query` | Inline prompt supported by `agent-sandbox`. For Software Factory, use `run.filePrompt`, `--jira`, `--trello`, or `--github-issue` to supply the task to every stage. |
 
 `run.filePrompt` accepts an array, even for one file: `["task.txt"]`.
 For multiple files, use `["task.txt", "constraints.md"]`. Contents are joined
@@ -324,7 +325,7 @@ in order with two newline characters between files, preserving whitespace
 and repeated paths. Change older string values to arrays; strings are no
 longer supported. A missing or empty list cannot supply a local task, and
 an unreadable file stops the stage with its path and array index.
-`--jira` and `--trello` supply the task in place of these files.
+`--jira`, `--trello`, and `--github-issue` supply the task in place of these files.
 
 Set `run.reviewers` to a list of GitHub usernames to request when implementation
 creates a new PR with `pr: true`.
@@ -336,7 +337,7 @@ the matching open PR or creates one if the branch has reviewable changes.
 This path requires Agent Sandbox v0.0.44 or newer. Other stages use their
 existing PR validation rules.
 
-Software Factory generates prompts for reviews and for tasks with supporting context or input from Jira or Trello. Use the same task source for `resume`.
+Software Factory generates prompts for reviews and for tasks with supporting context or input from Jira, Trello, or GitHub Issues. GitHub issue recovery reuses the task saved by the original run.
 
 ## Requirements
 
@@ -444,7 +445,7 @@ Each review stage allows up to three rounds. Reviews require reviewer and fixer 
 
 ```mermaid
 flowchart TD
-    Task[Local file, Jira issue, or Trello card] --> Context[Add local documents and Google Docs]
+    Task[Local file, Jira issue, Trello card, or GitHub issue] --> Context[Add local documents and Google Docs]
     Context --> Mode{Command}
     Mode -->|Default| Implement[Implement task in sandbox worktree]
     Implement --> Code
@@ -475,6 +476,30 @@ Set `TRELLO_API_KEY` and `TRELLO_API_TOKEN` in the environment or project-root `
 ```bash
 go run ./cmd/factory --trello 'https://trello.com/c/Ab12Cd34/fix-login'
 ```
+
+## Use a GitHub issue task
+
+Pass a GitHub.com issue URL to use its title and Markdown body as the task for
+every enabled stage. For a private issue, set `GITHUB_ISSUE_TOKEN` in the
+environment or project-root `.env`. Use a fine-grained token scoped to the
+issue's repository with **Issues: Read-only** permission. Public issues can
+be read without credentials.
+
+```bash
+software-factory --github-issue 'https://github.com/OWNER/REPO/issues/123'
+software-factory continue --github-issue 'https://github.com/OWNER/REPO/issues/123'
+software-factory resume /path/to/run-logs
+```
+
+The issue flag replaces the configured local task and is mutually exclusive with
+`--file`, `--jira`, and `--trello`. New runs and `continue` also support `--detach`;
+`--dry-run` previews a new run without fetching the issue. Only HTTPS issue links
+on `github.com` are supported; redirects require using the issue's new URL.
+
+`continue` fetches the latest title and body. `resume` takes the log directory
+and reuses the saved task without an issue URL or token. See GitHub's
+[issue endpoint](https://docs.github.com/en/rest/issues/issues#get-an-issue)
+for token permissions.
 
 ## Add supporting documents
 

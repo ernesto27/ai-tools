@@ -35,6 +35,9 @@ func detachedArgs(opts workflowOptions) []string {
 	if opts.TrelloURL != "" {
 		args = append(args, "--trello="+opts.TrelloURL)
 	}
+	if opts.GitHubIssueURL != "" {
+		args = append(args, "--github-issue="+opts.GitHubIssueURL)
+	}
 	if opts.TaskFile != "" {
 		args = append(args, "--file="+opts.TaskFile)
 	}

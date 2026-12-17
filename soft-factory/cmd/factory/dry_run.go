@@ -22,6 +22,7 @@ func previewWorkflow(out io.Writer, opts workflowOptions) error {
 	}
 	return sandbox.WriteWorkflowPreview(out, cfg, sandbox.PreviewOptions{
 		ConfigPath: path, Branch: branch, BranchSet: branchSet, TaskFile: opts.TaskFile,
-		RemoteTask: opts.JiraURL != "" || opts.TrelloURL != "", NoVerification: opts.NoVerification,
+		RemoteTask:     opts.JiraURL != "" || opts.TrelloURL != "" || opts.GitHubIssueURL != "",
+		NoVerification: opts.NoVerification,
 	})
 }

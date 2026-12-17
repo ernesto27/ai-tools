@@ -18,6 +18,7 @@ import { useDesktopAudits, type DesktopAudits } from "./hooks/useDesktopAudits";
 import { useActiveProcesses } from "./hooks/useActiveProcesses";
 import { useCreatePullRequest, type CreatePullRequest } from "./hooks/useCreatePullRequest";
 import { useTheme } from "./hooks/useTheme";
+import { useFontScale } from "./hooks/useFontScale";
 import { PrimaryButton, Title } from "./components/ui";
 
 import { Icon } from "./components/Icon";
@@ -31,6 +32,7 @@ const HOME: Route = { screen: "home" };
 
 function App() {
   const { theme, toggleTheme } = useTheme();
+  useFontScale();
   const updater = useDesktopUpdater();
   const {
     dependencies, ready, needsConfirmation, acceptInstallation, declineInstallation,

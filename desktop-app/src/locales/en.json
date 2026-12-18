@@ -1,6 +1,8 @@
 {
   "hideSidebar": "Hide sidebar",
   "showSidebar": "Show sidebar",
+  "resizeSidebar": "Resize sidebar",
+  "resizeSidebarHint": "Drag to resize the sidebar; double-click to reset",
   "runSucceededNotification": "{{repo}} — {{branch}}: run succeeded.",
   "runFailedNotification": "{{repo}} — {{branch}}: run failed.",
   "back": "Back",

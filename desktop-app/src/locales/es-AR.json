@@ -1,6 +1,8 @@
 {
   "hideSidebar": "Ocultar barra lateral",
   "showSidebar": "Mostrar barra lateral",
+  "resizeSidebar": "Redimensionar barra lateral",
+  "resizeSidebarHint": "Arrastrá para redimensionar la barra lateral; doble clic para restablecer",
   "runSucceededNotification": "{{repo}} — {{branch}}: ejecución completada correctamente.",
   "runFailedNotification": "{{repo}} — {{branch}}: la ejecución falló.",
   "back": "Volver",

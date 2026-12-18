@@ -280,6 +280,54 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   });
 
+  await t.test("Sidebar resize", async () => {
+    const handleSelector = '[data-testid="sidebar-resize-handle"]';
+    const toggleSelector = 'button[aria-controls="main-sidebar"]';
+    const width = async () => Math.round(await browser.execute(
+      () => document.getElementById("main-sidebar").getBoundingClientRect().width,
+    ));
+    // Clicking the handle does not focus it (pointerdown prevents default), so focus it like Tab would.
+    const focusHandle = () => browser.execute((selector) => document.querySelector(selector).focus(), handleSelector);
+    const waitForWidth = (expected) => browser.waitUntil(async () => (await width()) === expected, {
+      timeout: 5_000,
+      timeoutMsg: `Expected sidebar width ${expected}px`,
+    });
+
+    const handle = await visible(handleSelector);
+    const defaultWidth = await width();
+
+    await focusHandle();
+    await browser.keys("ArrowRight");
+    await waitForWidth(defaultWidth + 16);
+    assert.equal(await handle.getAttribute("aria-valuenow"), String(defaultWidth + 16));
+
+    await browser.keys("Enter");
+    await waitForWidth(defaultWidth);
+
+    await focusHandle();
+    await browser.keys("End");
+    await waitForWidth(480);
+    await handle.doubleClick();
+    await waitForWidth(defaultWidth);
+
+    await click(toggleSelector);
+    await browser.waitUntil(async () => !(await (await browser.$(handleSelector)).isExisting()), {
+      timeout: 5_000,
+      timeoutMsg: "Expected the resize handle to be removed while the sidebar is hidden",
+    });
+    await click(toggleSelector);
+    await visible(handleSelector);
+
+    // The width is session-only: a reload restores the default and nothing is persisted.
+    await focusHandle();
+    await browser.keys("End");
+    await waitForWidth(480);
+    await browser.refresh();
+    await visible(handleSelector);
+    assert.equal(await width(), defaultWidth);
+    assert.equal(await browser.execute(() => window.localStorage.getItem("soft-factory.sidebarWidth")), null);
+  });
+
   await screen("Home", async () => {
     await text("main h1", "Select a repository");
     await mainHasText(

@@ -19,6 +19,8 @@ import { useActiveProcesses } from "./hooks/useActiveProcesses";
 import { useCreatePullRequest, type CreatePullRequest } from "./hooks/useCreatePullRequest";
 import { useTheme } from "./hooks/useTheme";
 import { useFontScale } from "./hooks/useFontScale";
+import { useSidebarWidth } from "./hooks/useSidebarWidth";
+import { SidebarResizeHandle } from "./components/SidebarResizeHandle";
 import { PrimaryButton, Title } from "./components/ui";
 
 import { Icon } from "./components/Icon";
@@ -58,6 +60,7 @@ function MainApp({ theme, toggleTheme, updater }: {
 }) {
   const { t } = useTranslation();
   const [sidebarVisible, setSidebarVisible] = useState(true);
+  const sidebarWidth = useSidebarWidth();
   const [route, setRoute] = useState<Route>(HOME);
   const nextRunDraftId = useRef(0);
   const lastBranchRoute = useRef<Route>(HOME);
@@ -161,7 +164,10 @@ function MainApp({ theme, toggleTheme, updater }: {
 
   return (
     <div className="app-shell flex h-dvh overflow-hidden">
-      <Sidebar hidden={!sidebarVisible} repos={savedRepos} branchesByPath={branchesByPath} onRefreshBranches={refreshBranches} route={route} navigate={navigate} onDeleteRepo={deleteRepo} onDeleteWorktree={deleteWorktree} />
+      <Sidebar hidden={!sidebarVisible} width={sidebarWidth.width} repos={savedRepos} branchesByPath={branchesByPath} onRefreshBranches={refreshBranches} route={route} navigate={navigate} onDeleteRepo={deleteRepo} onDeleteWorktree={deleteWorktree} />
+      {sidebarVisible && (
+        <SidebarResizeHandle sidebarId="main-sidebar" width={sidebarWidth.width} onResize={sidebarWidth.setWidth} onReset={sidebarWidth.resetWidth} />
+      )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <DesktopUpdateBanner updater={updater} />
         <div className="flex shrink-0 px-4 pt-3">

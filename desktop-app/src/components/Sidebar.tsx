@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { readDirtyWorktreeError, type BranchWorktree } from "../worktrees";
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { STATUS_COLOR } from "../data";
 import { RUN_MODE, type Navigate, type Route } from "../router";
 import { Dot } from "./Dot";
@@ -13,6 +13,7 @@ import appIcon from "../../src-tauri/icons/128x128.png";
 
 interface Props {
   hidden?: boolean;
+  width?: number | null;
   repos: SavedRepo[];
   branchesByPath: Record<string, BranchWorktree[]>;
   onRefreshBranches: (path: string) => Promise<void>;
@@ -48,7 +49,7 @@ function NavItem({ tall, className, ...props }: ComponentProps<"button"> & { tal
   );
 }
 
-export function Sidebar({ hidden = false, repos, branchesByPath, onRefreshBranches, route, navigate, onDeleteRepo, onDeleteWorktree }: Props) {
+export function Sidebar({ hidden = false, width = null, repos, branchesByPath, onRefreshBranches, route, navigate, onDeleteRepo, onDeleteWorktree }: Props) {
   const { t } = useTranslation();
   const activeRepo = "repo" in route ? route.repo : null;
   const activeBranch = "branch" in route ? route.branch : null;
@@ -152,7 +153,7 @@ export function Sidebar({ hidden = false, repos, branchesByPath, onRefreshBranch
   const sub = route.screen === "newRun" ? route.mode : "runs";
 
   return (
-    <nav id="main-sidebar" hidden={hidden} data-testid="main-nav" aria-label={t("main")} className="app-sidebar flex w-nav flex-none flex-col overflow-hidden border-r border-line px-4 py-6 text-base">
+    <nav id="main-sidebar" hidden={hidden} data-testid="main-nav" aria-label={t("main")} style={width === null ? undefined : { "--sidebar-width": `${width}px` } as CSSProperties} className="app-sidebar flex flex-none flex-col overflow-hidden border-r border-line px-4 py-6 text-base">
       <div className="flex shrink-0 items-center gap-3 px-2 pb-7">
         <img src={appIcon} alt="" width={36} height={36} className="size-9 shrink-0" />
         <span className="font-display text-2xl font-bold tracking-[0.01em] text-ink-strong">soft·factory</span>

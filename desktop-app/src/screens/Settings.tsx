@@ -3,6 +3,7 @@ import { Field, Select, Title, TextButton } from "../components/ui";
 import { setLanguage, type Language } from "../i18n";
 
 import { ThemeToggle } from "../components/ThemeToggle";
+import { GitHubIssueSettings } from "../components/GitHubIssueSettings";
 import { TrelloSettings } from "../components/TrelloSettings";
 import type { Theme } from "../theme";
 
@@ -41,6 +42,7 @@ export function Settings({ theme, onToggleTheme, onBack }: Props) {
         </Field>
       </section>
       <TrelloSettings />
+      <GitHubIssueSettings />
     </div>
   );
 }

@@ -839,7 +839,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     assert.equal(await (await visible(verificationCheckbox)).isSelected(), false);
     const taskTabs = await browser.$$('main [role="tablist"][aria-label="Task source"] [role="tab"]');
     assert.deepEqual(await Promise.all([...taskTabs].map((tab) => tab.getText())),
-      ["Task", "File", "Folder", "Images", "Jira URL", "Trello URL"]);
+      ["Task", "File", "Folder", "Images", "Jira URL", "Trello URL", "GitHub Issue"]);
 
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQCm8CAAGyAQRUxrVQAAAAAElFTkSuQmCC",
@@ -1034,6 +1034,69 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click('[data-testid="settings-back"]');
   });
 
+  await screen("GitHub issue task and optional token", async () => {
+    const url = "https://github.com/owner/repo/issues/123";
+    const field = 'main input[placeholder="https://github.com/owner/repo/issues/123"]';
+    const settings = 'main section[aria-labelledby="github-issue-settings"]';
+    const password = settings + ' input[type="password"]';
+    const action = (label) => `//main//button[not(@role) and normalize-space(.)="${label}"]`;
+
+    await click('[data-testid="nav-settings"]');
+    await text(settings + ' [role="status"]', "No GitHub issue token is saved.");
+    assert.equal(await (await visible(action("Save token"))).isEnabled(), false);
+    assert.equal(await (await visible(action("Clear token"))).isEnabled(), false);
+    await click('[data-testid="settings-back"]');
+
+    await openRuns();
+    await click(navButton("Continue"));
+    await click(taskTab("GitHub Issue"));
+    assert.equal(await (await visible(field)).getValue(), "");
+    assert.equal(await (await visible(action("Continue"))).isEnabled(), false);
+    for (const invalid of [
+      "http://github.com/owner/repo/issues/123",
+      "https://github.com/owner/repo/pull/123",
+      "https://github.com.example.com/owner/repo/issues/123",
+      "https://github.com/owner/repo/issues/0",
+    ]) {
+      await (await visible(field)).setValue(invalid);
+      await visible("#github-issue-url-error");
+      assert.equal(await (await visible(field)).getAttribute("aria-invalid"), "true");
+      assert.equal(await (await visible(action("Continue"))).isEnabled(), false);
+    }
+
+    await (await visible(field)).setValue(url);
+    await (await visible(action("Continue"))).waitForEnabled({ timeout: 15_000 });
+    const preview = await (await visible("main pre code")).getText();
+    assert.equal(preview.includes(url), false);
+    assert.equal(JSON.parse(preview).agentSandbox.run?.query, undefined);
+    assert.equal(JSON.parse(preview).agentSandbox.run?.filePrompt, undefined);
+
+    await click(newRunModeTab("Run"));
+    await (await visible('main input[placeholder="feature/my-task"]')).setValue(branch);
+    await (await visible(action("Start run"))).waitForEnabled({ timeout: 15_000 });
+    assert.equal(await (await visible(field)).getValue(), url);
+
+    await click('[data-testid="nav-settings"]');
+    for (const fake of ["fixture-first-token", "fixture-replacement-token"]) {
+      await (await visible(password)).setValue(fake);
+      await click(action("Save token"));
+      await browser.waitUntil(async () => (await (await visible(password)).getValue()) === "");
+      await text(settings + ' [role="status"]', "GitHub issue token is saved.");
+    }
+    await click('[data-testid="settings-back"]');
+    await openRuns();
+    await click(navButton("Continue"));
+    await click(taskTab("GitHub Issue"));
+    assert.equal(await (await visible(field)).getValue(), "");
+
+    await click('[data-testid="nav-settings"]');
+    await text(settings + ' [role="status"]', "GitHub issue token is saved.");
+    assert.equal(await (await visible(password)).getValue(), "");
+    await click(action("Clear token"));
+    await text(settings + ' [role="status"]', "No GitHub issue token is saved.");
+    await click('[data-testid="settings-back"]');
+  });
+
   await t.test("Restore saved task sources", async () => {
     const configPath = join(fixture.repo, "software-factory.json");
     const original = readFileSync(configPath, "utf8");
@@ -1118,6 +1181,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await mode("Resume", "Pick up an interrupted run from its log folder.");
     assert.equal(await (await browser.$(taskTab("Images"))).isExisting(), false);
     assert.equal(await (await browser.$(taskTab("Trello URL"))).isExisting(), false);
+    assert.equal(await (await browser.$(taskTab("GitHub Issue"))).isExisting(), false);
     await text("#rs-h", "Failed or interrupted runs");
     await text(`//main//label//span[text()="${runId}"]`, runId);
   });

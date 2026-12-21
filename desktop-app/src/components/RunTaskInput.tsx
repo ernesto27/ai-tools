@@ -8,6 +8,7 @@ import { Field, Input, OutlineButton, SectionHeading, Textarea, TextTabs } from 
 interface TaskInputProps {
   value: string;
   onChange: (value: string) => void;
+  invalid?: boolean;
 }
 
 function TaskTextInput({ value, onChange }: TaskInputProps) {
@@ -103,6 +104,7 @@ export interface TaskValues {
   folder: string;
   jira: string;
   trello: string;
+  github: string;
 }
 
 function TaskFileInput({ value, onChange, kind = "task" }: {
@@ -206,6 +208,18 @@ function TrelloUrlInput({ value, onChange }: TaskInputProps) {
   );
 }
 
+function GitHubIssueInput({ value, onChange, invalid }: TaskInputProps) {
+  const { t } = useTranslation();
+  return (
+    <Field label={t("githubIssueUrl")}>
+      <Input type="url" mono large placeholder="https://github.com/owner/repo/issues/123"
+        value={value} aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? "github-issue-url-error" : undefined}
+        onChange={(event) => onChange(event.target.value)} />
+    </Field>
+  );
+}
+
 export type TaskSource = keyof TaskValues;
 type TextSource = Exclude<TaskSource, "file">;
 type TaskView = TaskSource | "images";
@@ -217,6 +231,7 @@ const VIEW_LABELS: Record<TaskView, string> = {
   images: "runImages",
   jira: "jiraUrl",
   trello: "trelloUrl",
+  github: "githubIssue",
 };
 
 const viewKeys = Object.keys(VIEW_LABELS) as TaskView[];
@@ -226,6 +241,7 @@ const TEXT_INPUTS = {
   folder: TaskFolderInput,
   jira: JiraUrlInput,
   trello: TrelloUrlInput,
+  github: GitHubIssueInput,
 } as const;
 
 function TextSourceInput({ source, ...props }: TaskInputProps & { source: TextSource }) {
@@ -234,7 +250,7 @@ function TextSourceInput({ source, ...props }: TaskInputProps & { source: TextSo
 }
 
 export function RunTaskInput({
-  source, onSourceChange, values, onChange, imageFiles, onImageFilesChange,
+  source, onSourceChange, values, onChange, imageFiles, onImageFilesChange, invalid,
 }: {
   source: TaskSource;
   onSourceChange: (source: TaskSource) => void;
@@ -242,6 +258,7 @@ export function RunTaskInput({
   onChange: <Source extends TaskSource>(source: Source, value: TaskValues[Source]) => void;
   imageFiles: TaskFile[];
   onImageFilesChange: (files: TaskFile[]) => void;
+  invalid?: boolean;
 }) {
   const { t } = useTranslation();
   const [showImages, setShowImages] = useState(false);
@@ -267,7 +284,8 @@ export function RunTaskInput({
       ) : source === "file" ? (
         <TaskFileInput value={values.file} onChange={(value) => onChange("file", value)} />
       ) : (
-        <TextSourceInput key={source} source={source} value={values[source]} onChange={(value) => onChange(source, value)} />
+        <TextSourceInput key={source} source={source} value={values[source]} invalid={invalid}
+          onChange={(value) => onChange(source, value)} />
       )}
     </section>
   );

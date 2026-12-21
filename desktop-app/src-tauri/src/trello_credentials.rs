@@ -1,9 +1,7 @@
+use crate::credential_file;
 use serde::{Deserialize, Serialize};
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
 use std::path::Path;
 use std::process::Command;
-use tempfile::NamedTempFile;
 
 const READ_ERROR: &str = "Could not read saved Trello credentials.";
 const WRITE_ERROR: &str = "Could not save Trello credentials.";
@@ -24,35 +22,11 @@ impl TrelloCredentials {
     }
 
     pub fn load(path: &Path) -> Result<Option<Self>, String> {
-        let mut options = OpenOptions::new();
-        options.read(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-        }
-
-        let file = match options.open(path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(_) => return Err(READ_ERROR.into()),
-        };
-        let metadata = file.metadata().map_err(|_| READ_ERROR)?;
-        if !metadata.is_file() {
+        let pair = credential_file::load::<Self>(path).map_err(|_| READ_ERROR)?;
+        if pair.as_ref().is_some_and(|pair| !pair.is_valid()) {
             return Err(READ_ERROR.into());
         }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if metadata.permissions().mode() & 0o7777 != 0o600 {
-                return Err(READ_ERROR.into());
-            }
-        }
-        let pair: Self = serde_json::from_reader(file).map_err(|_| READ_ERROR)?;
-        if !pair.is_valid() {
-            return Err(READ_ERROR.into());
-        }
-        Ok(Some(pair))
+        Ok(pair)
     }
 
     pub fn save(mut self, path: &Path) -> Result<(), String> {
@@ -61,30 +35,11 @@ impl TrelloCredentials {
         if !self.is_valid() {
             return Err(INVALID_PAIR_ERROR.into());
         }
-
-        let directory = path.parent().ok_or(WRITE_ERROR)?;
-        fs::create_dir_all(directory).map_err(|_| WRITE_ERROR)?;
-        let mut file = NamedTempFile::new_in(directory).map_err(|_| WRITE_ERROR)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            file.as_file()
-                .set_permissions(fs::Permissions::from_mode(0o600))
-                .map_err(|_| WRITE_ERROR)?;
-        }
-        serde_json::to_writer(file.as_file_mut(), &self).map_err(|_| WRITE_ERROR)?;
-        file.flush().map_err(|_| WRITE_ERROR)?;
-        file.as_file().sync_all().map_err(|_| WRITE_ERROR)?;
-        file.persist(path).map_err(|_| WRITE_ERROR)?;
-        Ok(())
+        credential_file::save(path, &self).map_err(|_| WRITE_ERROR.into())
     }
 
     pub fn clear(path: &Path) -> Result<(), String> {
-        match fs::remove_file(path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(_) => Err("Could not clear Trello credentials.".into()),
-        }
+        credential_file::clear(path).map_err(|_| "Could not clear Trello credentials.".into())
     }
 
     pub fn apply_to(&self, command: &mut Command) {
@@ -127,6 +82,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn rejects_extra_file_permissions_symlinks_and_malformed_data() {
+        use std::fs;
         use std::os::unix::fs::{PermissionsExt, symlink};
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("trello-credentials.json");

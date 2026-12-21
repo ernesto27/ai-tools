@@ -1,5 +1,6 @@
 use tauri::Manager;
 mod agent_sandbox_run;
+mod credential_file;
 mod desktop_updates;
 mod docker;
 mod factory_config;
@@ -8,6 +9,7 @@ mod factory_processes;
 mod factory_profiles;
 mod factory_run;
 mod git;
+mod github_issue_token;
 mod opencode_models;
 mod pi_models;
 mod stage_log;
@@ -23,6 +25,7 @@ use factory_launch_config::{LaunchConfiguration, LaunchMode};
 use factory_processes::{ActiveProcesses, AuditOutcome, RunOutcome, TrackedMode};
 use factory_profiles::{ProfileStore, ProfileSummary};
 use factory_run::{FactoryRun, FactoryRunMode, FactoryTaskSource, ScheduledConfig, ScheduledTask};
+use github_issue_token::GitHubIssueToken;
 use opencode_models::OpencodeModels;
 use pi_models::PiModels;
 use std::collections::HashMap;
@@ -215,6 +218,38 @@ async fn save_trello_credentials(
     })
     .await
     .map_err(|_| "Could not save Trello credentials.".to_string())?
+}
+
+fn github_issue_token_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|directory| directory.join("github-issue-token.json"))
+        .map_err(|_| "Could not locate desktop app data.".into())
+}
+
+#[tauri::command]
+async fn get_github_issue_token_status(app: tauri::AppHandle) -> Result<bool, String> {
+    let path = github_issue_token_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        GitHubIssueToken::load(&path).map(|token| token.is_some())
+    })
+    .await
+    .map_err(|_| "Could not read the saved GitHub issue token.".to_string())?
+}
+
+#[tauri::command]
+async fn save_github_issue_token(
+    app: tauri::AppHandle,
+    token: serde_json::Value,
+) -> Result<bool, String> {
+    let path = github_issue_token_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || match token {
+        serde_json::Value::String(value) => GitHubIssueToken::save(&path, &value).map(|()| true),
+        serde_json::Value::Null => GitHubIssueToken::clear(&path).map(|()| false),
+        _ => Err("Enter a valid GitHub issue token.".into()),
+    })
+    .await
+    .map_err(|_| "Could not update the GitHub issue token.".to_string())?
 }
 
 fn repo_profiles(app: &tauri::AppHandle, path: &str) -> Result<ProfileStore, String> {
@@ -471,6 +506,7 @@ async fn start_factory_run(
     path: String,
     jira_url: Option<String>,
     trello_url: Option<String>,
+    github_issue_url: Option<String>,
     mode: FactoryRunMode,
     image_paths: Option<Vec<String>>,
     configuration: LaunchConfiguration,
@@ -496,7 +532,11 @@ async fn start_factory_run(
                     .as_deref()
                     .map(str::trim)
                     .filter(|url| !url.is_empty());
-                if jira.is_some() && trello.is_some() {
+                let github = github_issue_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|url| !url.is_empty());
+                if [jira, trello, github].into_iter().flatten().count() > 1 {
                     return Err("Choose one task source.".into());
                 }
                 let credentials = if trello.is_some() {
@@ -508,11 +548,20 @@ async fn start_factory_run(
                 } else {
                     None
                 };
-                let source = match (jira, trello, credentials.as_ref()) {
+                let github_token = if github.is_some() {
+                    GitHubIssueToken::load(&github_issue_token_path(&app)?)?
+                } else {
+                    None
+                };
+                let source = match (jira, trello.zip(credentials.as_ref()), github) {
                     (Some(url), _, _) => Some(FactoryTaskSource::Jira(url)),
-                    (_, Some(url), Some(credentials)) => {
+                    (_, Some((url, credentials)), _) => {
                         Some(FactoryTaskSource::Trello { url, credentials })
                     }
+                    (_, _, Some(url)) => Some(FactoryTaskSource::GitHubIssue {
+                        url,
+                        token: github_token.as_ref(),
+                    }),
                     _ => None,
                 };
                 workflow.start_detached(
@@ -867,6 +916,8 @@ pub fn run() {
             update_factory_config,
             get_trello_credentials_status,
             save_trello_credentials,
+            get_github_issue_token_status,
+            save_github_issue_token,
             list_factory_profiles,
             list_global_factory_profiles,
             load_global_factory_profile,

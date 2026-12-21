@@ -1,4 +1,5 @@
 use tauri::Manager;
+mod agent_question;
 mod agent_sandbox_run;
 mod credential_file;
 mod desktop_updates;
@@ -15,6 +16,7 @@ mod pi_models;
 mod stage_log;
 mod trello_credentials;
 
+use agent_question::AgentQuestions;
 use agent_sandbox_run::{
     AgentSandboxRun, CreatePullRequestOutcome, Requirement, Worktree, WorktreeDeleteError,
 };
@@ -675,6 +677,34 @@ async fn load_run_detail(
 }
 
 #[tauri::command]
+async fn ask_agent(
+    questions: tauri::State<'_, AgentQuestions>,
+    path: String,
+    branch: String,
+    agent: String,
+    request_id: String,
+    question: agent_question::Question,
+) -> Result<String, String> {
+    let agent = agent_question::HostAgent::parse(&agent)?;
+    let prompt = agent_question::build_prompt(&question)?;
+    let cancelled = questions.start(&request_id);
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let worktrees = AgentSandboxRun::new(path).list_branches()?;
+        let worktree = agent_question::find_worktree(&worktrees, &branch)?;
+        agent_question::ask(agent, &worktree, &prompt, &cancelled)
+    })
+    .await
+    .map_err(|error| format!("Could not ask the agent: {error}"));
+    questions.finish(&request_id);
+    result?
+}
+
+#[tauri::command]
+fn cancel_agent_question(questions: tauri::State<'_, AgentQuestions>, request_id: String) {
+    questions.cancel(&request_id);
+}
+
+#[tauri::command]
 async fn load_git_diff(path: String, branch: String) -> Result<Vec<git::ChangedFile>, String> {
     tauri::async_runtime::spawn_blocking(move || git::diff(Path::new(&path), &branch))
         .await
@@ -892,6 +922,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(PiModels::default())
         .manage(OpencodeModels::default())
+        .manage(AgentQuestions::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -911,6 +942,8 @@ pub fn run() {
             list_branch_runs,
             load_run_detail,
             load_git_diff,
+            ask_agent,
+            cancel_agent_question,
             create_factory_config,
             load_factory_config,
             update_factory_config,

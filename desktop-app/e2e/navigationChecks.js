@@ -13,10 +13,15 @@ import { writeLegacyProfile } from "./legacyProfileFixture.js";
 
 async function checkRunChanges(browser, fixture, artifacts, command, { openRuns, click, text }) {
   const tab = '//main//button[@role="tab" and normalize-space(.)="Changes"]';
+  const walkthrough = '//main//button[@role="tab" and normalize-space(.)="Walkthrough"]';
+  const reloadChanges = async () => {
+    await click(walkthrough);
+    await click(tab);
+  };
   await openRuns();
   await click(`main button[aria-label="Open run ${fixture.runId}"]`);
   await click(tab);
-  const load = '//main//button[normalize-space(.)="Load branch changes"]';
+  // Changes load automatically when the tab becomes active and the run is not live.
   const tabs = await browser.execute(() => Array.from(
     document.querySelectorAll('main section[aria-label="Output"] [role="tab"]'),
     (tab) => tab.textContent.trim(),
@@ -34,7 +39,6 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   );
   const paths = ["changes/a.txt", "changes/nested/b.txt", "changes/oversized.txt"];
   const original = Array.from({ length: 16 }, (_, index) => "Original line " + (index + 1));
-  await click(load);
   await text('main section[aria-label="Output"] [role="status"]', "No changes found.");
 
   mkdirSync(dirname(join(fixture.worktree, paths[1])), { recursive: true });
@@ -48,7 +52,7 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   writeFileSync(join(fixture.worktree, paths[2]), "generated\n".repeat(5_001));
   git(fixture.worktree, "add", "--", paths[0], paths[2]);
   commit(fixture.worktree, "Changes fixture");
-  await click(load);
+  await reloadChanges();
   const item = (path) => `main nav[aria-label="Changed files"] button[title="${path}"]`;
   const patch = (path) => `main section[aria-label="Changes in ${path}"] pre code`;
   await text(`${item(paths[0])} span`, "a.txt");
@@ -75,6 +79,69 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   const totals = 'main section[aria-label="Changes in changes/a.txt"] [aria-label="Added lines: 3. Removed lines: 2."]';
   assert.equal(await (await browser.$(totals)).isDisplayed(), true);
   await browser.saveScreenshot(join(artifacts, "run-changes.png"));
+  const section = `main section[aria-label="Changes in ${paths[0]}"]`;
+  await browser.execute((selector) => {
+    const row = Array.from(document.querySelectorAll(selector + ' [data-diff-line]')).find((candidate) =>
+      ["context", "addition", "deletion"].includes(candidate.dataset.diffLine));
+    row.children[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+  }, section);
+  await browser.pause(100);
+  await browser.execute(() => window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })));
+  const thread = `${section} [role="group"]`;
+  await browser.waitUntil(async () => (await browser.$(thread)).isExisting(), { timeout: 5_000 });
+  assert.equal(await (await browser.$(thread)).isDisplayed(), true);
+  assert.equal((await browser.$$(patch(paths[0]))).length > 0, true);
+  const agents = await browser.execute((selector) => Array.from(
+    document.querySelectorAll(selector + " select option"),
+    (option) => option.value,
+  ), thread);
+  assert.deepEqual(agents, ["claude", "codex", "opencode", "pi"]);
+  await browser.execute(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await browser.waitUntil(async () => !(await (await browser.$(thread)).isExisting()), { timeout: 5_000 });
+  assert.equal(await (await browser.$(thread)).isExisting(), false);
+
+  // Right-clicking a changed file asks about the whole file and opens the thread above the diff.
+  await browser.execute((selector) => {
+    document.querySelector(selector).dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 120, clientY: 120 }));
+  }, item(paths[0]));
+  await browser.waitUntil(async () => (await browser.$$('[role="menu"] [role="menuitem"]')).length === 1,
+    { timeout: 5_000 });
+  await (await browser.$('[role="menu"] [role="menuitem"]')).click();
+  await browser.waitUntil(async () => (await browser.$(thread)).isExisting(), { timeout: 5_000 });
+  assert.equal(await browser.execute((selector) =>
+    document.querySelector(selector).nextElementSibling?.matches("pre"), thread), true);
+  assert.equal(await (await browser.$(`${thread} textarea`)).getValue(), "Explain this in a simple way.");
+  await browser.execute(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await browser.waitUntil(async () => !(await (await browser.$(thread)).isExisting()), { timeout: 5_000 });
+
+  // Right-clicking selected diff text offers only the selection question; choosing it opens the thread.
+  await browser.execute((selector) => {
+    const text = Array.from(document.querySelectorAll(selector + " [data-diff-line]")).find((candidate) =>
+      ["context", "addition", "deletion"].includes(candidate.dataset.diffLine)).lastElementChild;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    text.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+  }, section);
+  const menuItems = await browser.execute(() =>
+    Array.from(document.querySelectorAll('[role="menu"] [role="menuitem"]'), (item) => item.textContent));
+  assert.deepEqual(menuItems, ["Ask agent about selection"]);
+  await (await browser.$('[role="menu"] [role="menuitem"]')).click();
+  await browser.waitUntil(async () => (await browser.$(thread)).isExisting(), { timeout: 5_000 });
+  assert.equal(await browser.$('[role="menu"]').isExisting(), false);
+  await browser.execute(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await browser.waitUntil(async () => !(await (await browser.$(thread)).isExisting()), { timeout: 5_000 });
+
+  // Expand changes opens a full-screen dialog and Escape closes it.
+  await click('//main//button[normalize-space(.)="Expand changes"]');
+  const dialog = 'main [role="dialog"][aria-modal="true"]';
+  await browser.waitUntil(async () => (await browser.$(dialog)).isExisting(), { timeout: 5_000 });
+  assert.equal(await (await browser.$(`${dialog} section[aria-label="Changes in ${paths[0]}"]`)).isExisting(), true);
+  await browser.execute(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await browser.waitUntil(async () => !(await (await browser.$(dialog)).isExisting()), { timeout: 5_000 });
+  assert.equal(await (await browser.$(dialog)).isExisting(), false);
   const folder = 'main nav[aria-label="Changed files"] button[title="nested"]';
   await click(folder);
   assert.equal(await (await browser.$(folder)).getAttribute("aria-expanded"), "false");
@@ -96,7 +163,7 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
 
   commit(fixture.worktree, "Empty changes fixture", "--allow-empty");
   git(fixture.repo, "merge", "--ff-only", fixture.branch);
-  await click(load);
+  await reloadChanges();
   await text(addedLine(paths[0]), "First selected file");
   await text(`${item(paths[1])} span`, "b.txt");
 
@@ -109,7 +176,6 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
     await openRuns("2 runs");
     await click(`main button[aria-label="Open run ${otherRunId}"]`);
     await click(tab);
-    await click(load);
     await text(addedLine(paths[0]), "First selected file");
     await text(`${item(paths[1])} span`, "b.txt");
     await openRuns("2 runs");

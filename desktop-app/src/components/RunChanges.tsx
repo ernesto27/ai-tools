@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AskAgentThread, type LineSelection } from "./AskAgentThread";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 import { OutlineButton } from "./ui";
@@ -51,16 +52,18 @@ export function RunChanges({ repoPath, branch, active, live }: Props) {
           </p>
         )
         : status === "ready" && (state.files.length
-          ? <FileDiff files={state.files} selected={selected} setSelected={setSelected} />
+          ? <FileDiff files={state.files} selected={selected} setSelected={setSelected} repoPath={repoPath} branch={branch} />
           : <p role="status" className="text-muted">{t("noChangesFound")}</p>)}
     </>
   );
 }
 
-function FileDiff({ files, selected, setSelected }: {
+function FileDiff({ files, selected, setSelected, repoPath, branch }: {
   files: ChangedFile[];
   selected: number;
   setSelected: (index: number) => void;
+  repoPath: string;
+  branch: string;
 }) {
   const { t } = useTranslation();
   const file = files[selected];
@@ -85,26 +88,92 @@ function FileDiff({ files, selected, setSelected }: {
             </span>
           )}
         </header>
-        {patch ? (
-          <pre className="w-max min-w-full py-1 font-mono text-sm leading-6"><code className="block">
-            {patch.rows.map((row, index) => (
-              <span key={index} data-diff-line={row.kind}
-                className={"grid grid-cols-[3.5rem_3.5rem_1.5rem_1fr] " + diffRowTone[row.kind]}>
-                {"text" in row ? (
-                  <>
-                    <span className="border-r border-line px-2 text-right text-muted tabular-nums select-none">{row.old}</span>
-                    <span className="border-r border-line px-2 text-right text-muted tabular-nums select-none">{row.new}</span>
-                    <span className="text-center select-none">{row.marker}</span>
-                    <span className="pr-3 text-ink">{row.text}</span>
-                  </>
-                ) : <span className="col-span-4 px-3">{row.label}</span>}
-              </span>
-            ))}
-          </code></pre>
-        ) : <p role="status" className="px-3 py-2 text-muted">{t("diffTooLarge")}</p>}
+        {patch ? <PatchRows rows={patch.rows} filePath={file.path} repoPath={repoPath} branch={branch} />
+          : <p role="status" className="px-3 py-2 text-muted">{t("diffTooLarge")}</p>}
       </section>
     </div>
   );
+}
+
+/** Diff rows; dragging over the line numbers selects lines to ask an agent about. */
+function PatchRows({ rows, filePath, repoPath, branch }: {
+  rows: DiffRow[];
+  filePath: string;
+  repoPath: string;
+  branch: string;
+}) {
+  const { t } = useTranslation();
+  const [range, setRange] = useState<{ anchor: number; start: number; end: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    if (!dragging) return;
+    const stop = () => setDragging(false);
+    window.addEventListener("mouseup", stop);
+    return () => window.removeEventListener("mouseup", stop);
+  }, [dragging]);
+
+  function extend(index: number, anchor: number) {
+    setRange({ anchor, start: Math.min(anchor, index), end: Math.max(anchor, index) });
+  }
+
+  const selection = range && !dragging ? describeSelection(rows, range.start, range.end, filePath) : null;
+  const isSelected = (index: number) => !!range && index >= range.start && index <= range.end;
+  const renderRows = (from: number, to: number) => (
+    <pre className="w-max min-w-full py-1 font-mono text-sm leading-6"><code className="block">
+      {rows.slice(from, to).map((row, offset) => {
+        const index = from + offset;
+        const gutter = {
+          title: t("askAgentSelectHint"),
+          onMouseDown: (event: React.MouseEvent) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            if (event.shiftKey && range) extend(index, range.anchor);
+            else { extend(index, index); setDragging(true); }
+          },
+          onMouseEnter: () => { if (dragging && range) extend(index, range.anchor); },
+        };
+        return (
+          <span key={index} data-diff-line={row.kind} aria-selected={"text" in row && isSelected(index) ? "true" : undefined}
+            className={"grid grid-cols-[3.5rem_3.5rem_1.5rem_1fr] " + diffRowTone[row.kind]
+              + ("text" in row && isSelected(index) ? " !bg-info/15 shadow-[inset_3px_0_0_var(--color-info)]" : "")}>
+            {"text" in row ? (
+              <>
+                <span {...gutter} className="cursor-pointer border-r border-line px-2 text-right text-muted tabular-nums select-none hover:text-ink">{row.old}</span>
+                <span {...gutter} className="cursor-pointer border-r border-line px-2 text-right text-muted tabular-nums select-none hover:text-ink">{row.new}</span>
+                <span className="text-center select-none">{row.marker}</span>
+                <span className="pr-3 text-ink">{row.text}</span>
+              </>
+            ) : <span className="col-span-4 px-3">{row.label}</span>}
+          </span>
+        );
+      })}
+    </code></pre>
+  );
+
+  if (!selection || !range) return renderRows(0, rows.length);
+  return (
+    <>
+      {renderRows(0, range.end + 1)}
+      <AskAgentThread key={`${range.start}-${range.end}`} repoPath={repoPath} branch={branch} selection={selection}
+        onDismiss={() => setRange(null)} />
+      {range.end + 1 < rows.length && renderRows(range.end + 1, rows.length)}
+    </>
+  );
+}
+
+function describeSelection(rows: DiffRow[], start: number, end: number, filePath: string): LineSelection | null {
+  const lines = rows.slice(start, end + 1).filter((row) => "text" in row);
+  if (!lines.length) return null;
+  const number = (row: (typeof lines)[number]) => ("text" in row ? row.new ?? row.old : undefined);
+  const first = number(lines[0]);
+  const last = number(lines[lines.length - 1]);
+  return {
+    filePath,
+    lineRange: first === last ? `L${first}` : `L${first}–${last}`,
+    selectedLines: lines.map((row) => "text" in row
+      ? (row.kind === "addition" ? "+" : row.kind === "deletion" ? "-" : " ") + row.text : "").join("\n"),
+  };
 }
 
 type DiffRow =

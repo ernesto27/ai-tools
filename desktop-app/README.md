@@ -35,6 +35,13 @@ run without a token. If Settings has a token, it takes precedence for desktop
 GitHub issue launches. Otherwise Software Factory uses its environment or
 the project’s `.env`.
 
+In a run’s **Changes** tab, drag over diff line numbers (Shift+click extends
+the selection) to ask an agent about those lines. Pick `claude`, `codex`,
+`opencode`, or `pi`; the chosen CLI must be installed, signed in, and on the
+`PATH` of the desktop app. It runs on your computer in the branch worktree,
+read-only: it can read files but cannot change them. Answers are not
+saved and time out after five minutes.
+
 | Computer | Download |
 |---|---|
 | Linux x64 | `soft-factory_X.Y.Z_linux_amd64.AppImage` |

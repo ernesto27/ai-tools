@@ -35,12 +35,17 @@ run without a token. If Settings has a token, it takes precedence for desktop
 GitHub issue launches. Otherwise Software Factory uses its environment or
 the project’s `.env`.
 
-In a run’s **Changes** tab, drag over diff line numbers (Shift+click extends
-the selection) to ask an agent about those lines. Pick `claude`, `codex`,
-`opencode`, or `pi`; the chosen CLI must be installed, signed in, and on the
-`PATH` of the desktop app. It runs on your computer in the branch worktree,
-read-only: it can read files but cannot change them. Answers are not
-saved and time out after five minutes.
+In a run’s **Changes** tab, changes load automatically once the run finishes.
+Drag over diff line numbers (Shift+click extends the selection), or select
+diff text and right-click it, to ask an agent about those lines. Right-click a
+file in the changed-files list and choose **Ask agent about whole file** to ask
+about all of the file’s changes. The question box starts with “Explain this in
+a simple way.”, which you can edit before asking. **Expand changes** opens the
+Changes tab in a full-screen panel. Pick `claude`, `codex`, `opencode`, or
+`pi`; the chosen CLI must be installed, signed in, and on the `PATH` of the
+desktop app. It runs on your computer in the branch worktree, read-only: it
+can read files but cannot change them. Answers are not saved and time out
+after five minutes.
 
 | Computer | Download |
 |---|---|

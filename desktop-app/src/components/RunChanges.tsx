@@ -165,6 +165,7 @@ function PatchRows({ rows, filePath, repoPath, branch }: {
 function describeSelection(rows: DiffRow[], start: number, end: number, filePath: string): LineSelection | null {
   const lines = rows.slice(start, end + 1).filter((row) => "text" in row);
   if (!lines.length) return null;
+  if (lines.every((row) => !("text" in row) || row.text.trim() === "")) return null;
   const number = (row: (typeof lines)[number]) => ("text" in row ? row.new ?? row.old : undefined);
   const first = number(lines[0]);
   const last = number(lines[lines.length - 1]);

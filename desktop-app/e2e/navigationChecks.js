@@ -75,6 +75,26 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   const totals = 'main section[aria-label="Changes in changes/a.txt"] [aria-label="Added lines: 3. Removed lines: 2."]';
   assert.equal(await (await browser.$(totals)).isDisplayed(), true);
   await browser.saveScreenshot(join(artifacts, "run-changes.png"));
+  const section = `main section[aria-label="Changes in ${paths[0]}"]`;
+  await browser.execute((selector) => {
+    const row = Array.from(document.querySelectorAll(selector + ' [data-diff-line]')).find((candidate) =>
+      ["context", "addition", "deletion"].includes(candidate.dataset.diffLine));
+    row.children[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+  }, section);
+  await browser.pause(100);
+  await browser.execute(() => window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })));
+  const thread = `${section} [role="group"]`;
+  await browser.waitUntil(async () => (await browser.$(thread)).isExisting(), { timeout: 5_000 });
+  assert.equal(await (await browser.$(thread)).isDisplayed(), true);
+  assert.equal((await browser.$$(patch(paths[0]))).length > 0, true);
+  const agents = await browser.execute((selector) => Array.from(
+    document.querySelectorAll(selector + " select option"),
+    (option) => option.value,
+  ), thread);
+  assert.deepEqual(agents, ["claude", "codex", "opencode", "pi"]);
+  await browser.execute(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await browser.waitUntil(async () => !(await (await browser.$(thread)).isExisting()), { timeout: 5_000 });
+  assert.equal(await (await browser.$(thread)).isExisting(), false);
   const folder = 'main nav[aria-label="Changed files"] button[title="nested"]';
   await click(folder);
   assert.equal(await (await browser.$(folder)).getAttribute("aria-expanded"), "false");

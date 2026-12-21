@@ -163,12 +163,33 @@ fn answer_text(name: &str, raw: &str) -> Result<String, String> {
     Ok(answer.to_string())
 }
 
+#[cfg(unix)]
+fn kill_process_group(pid: u32) {
+    unsafe {
+        // Negative pid targets the whole group created by process_group(0).
+        libc::kill(-(pid as i32), libc::SIGKILL);
+    }
+}
+
+fn kill_process_tree(child: &mut std::process::Child, pid: u32) {
+    #[cfg(unix)]
+    kill_process_group(pid);
+    #[cfg(not(unix))]
+    let _ = pid;
+    let _ = child.kill();
+}
+
 fn run(
     mut command: Command,
     name: &str,
     cancelled: &AtomicBool,
     timeout: Duration,
 ) -> Result<String, String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -180,17 +201,20 @@ fn run(
             }
             _ => format!("Could not run {name}: {error}"),
         })?;
+    let pid = child.id();
     let stdout = read_in_background(child.stdout.take());
     let stderr = read_in_background(child.stderr.take());
     let deadline = Instant::now() + timeout;
     let stop = |child: &mut std::process::Child, message: String| {
-        let _ = child.kill();
+        kill_process_tree(child, pid);
         let _ = child.wait();
         Err(message)
     };
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
+                // A lingering descendant can keep the pipes open after the agent exits.
+                kill_process_tree(&mut child, pid);
                 let stdout = collect(stdout);
                 if status.success() {
                     return Ok(stdout);
@@ -407,6 +431,36 @@ mod tests {
     }
 
     #[test]
+    fn hostile_question_cannot_inject_agent_flags_and_prompt_is_last_arg() {
+        let hostile = Question {
+            file_path: "-rf/src/lib.rs".into(),
+            line_range: "--tools Bash".into(),
+            selected_lines: "+--dangerously-skip-permissions".into(),
+            question: "--allowedTools Bash".into(),
+        };
+        let prompt = build_prompt(&hostile).unwrap();
+        assert!(prompt.starts_with("You are answering"));
+        let worktree = Path::new("/repo/worktree");
+        let answer = Path::new("/tmp/answer.md");
+        for agent in [
+            HostAgent::Claude,
+            HostAgent::Codex,
+            HostAgent::Opencode,
+            HostAgent::Pi,
+        ] {
+            let a = args(&agent.command(&prompt, worktree, answer));
+            assert_eq!(a.last().map(String::as_str), Some(prompt.as_str()));
+            assert!(a.iter().all(|x| x != "--"));
+        }
+        let claude = args(&HostAgent::Claude.command(&prompt, worktree, answer));
+        let tail: Vec<&str> = claude.iter().rev().take(3).map(String::as_str).collect();
+        assert_eq!(tail, [prompt.as_str(), "dontAsk", "--permission-mode"]);
+        let pi = args(&HostAgent::Pi.command(&prompt, worktree, answer));
+        let tail: Vec<&str> = pi.iter().rev().take(3).map(String::as_str).collect();
+        assert_eq!(tail, [prompt.as_str(), "read,grep,find,ls", "--tools"]);
+    }
+
+    #[test]
     fn finds_branch_worktree_or_reports_missing() {
         let worktrees = vec![
             Worktree {
@@ -503,6 +557,26 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(5));
         questions.finish("req-1");
         assert!(questions.lock().is_empty());
+    }
+
+    #[test]
+    fn run_kills_descendants_holding_the_pipes() {
+        let cancelled = AtomicBool::new(false);
+        let started = Instant::now();
+        assert_eq!(
+            run(
+                sh("sleep 30 & printf done"),
+                "fake",
+                &cancelled,
+                Duration::from_secs(5)
+            ),
+            Ok("done".into())
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "run waited {:?} for the background child",
+            started.elapsed()
+        );
     }
 
     #[test]

@@ -34,14 +34,28 @@ export function AskAgentThread({ repoPath, branch, selection, onDismiss }: Props
   const [phase, setPhase] = useState<Phase>({ kind: "compose" });
   const runningRequest = useRef<string | null>(null);
   const questionInput = useRef<HTMLTextAreaElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
 
   // Stop a running agent when the box closes (new selection, file change, dismiss).
   useEffect(() => () => {
     if (runningRequest.current) void invoke("cancel_agent_question", { requestId: runningRequest.current });
   }, []);
 
+  // Escape dismisses the thread even after the form unmounts on submit.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onDismiss();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onDismiss]);
+
   useEffect(() => {
     if (phase.kind === "compose") questionInput.current?.focus();
+    else thread.current?.focus();
   }, [phase.kind]);
 
   async function ask(asked: string) {
@@ -76,8 +90,8 @@ export function AskAgentThread({ repoPath, branch, selection, onDismiss }: Props
   const readOnly = <span className="text-xs text-muted">{t("askAgentReadOnly")}</span>;
 
   return (
-    <div role="group" aria-label={t("askAgentAboutLines", { range: selection.lineRange })}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onDismiss(); } }}
+    <div role="group" ref={thread} tabIndex={-1}
+      aria-label={t("askAgentAboutLines", { range: selection.lineRange })}
       className="sticky left-0 my-2 ml-[7.5rem] mr-3 flex flex-col gap-3 rounded-md border border-l-[3px] border-field-line border-l-info bg-canvas px-4 py-3.5 font-sans">
       {phase.kind === "compose" ? (
         <form className="flex flex-col gap-3" onSubmit={(event) => {

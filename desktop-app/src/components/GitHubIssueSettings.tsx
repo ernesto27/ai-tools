@@ -35,7 +35,7 @@ export function GitHubIssueSettings() {
 
   return (
     <section aria-labelledby="github-issue-settings" className="flex max-w-sm flex-col gap-3">
-      <h2 id="github-issue-settings" className="text-md font-medium">{t("githubIssue")}</h2>
+      <h2 id="github-issue-settings" className="text-md font-medium">{t("github")}</h2>
       {status === "error" ? (
         <p role="alert" className="text-sm text-bad">{t("githubIssueTokenReadError")}</p>
       ) : (

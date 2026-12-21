@@ -249,6 +249,7 @@
   "jiraUrl": "Jira URL",
   "trello": "Trello",
   "trelloUrl": "Trello URL",
+  "github": "GitHub",
   "githubIssue": "GitHub Issue",
   "githubIssueUrl": "GitHub issue URL",
   "githubIssueUrlInvalid": "Enter a GitHub issue link like https://github.com/owner/repo/issues/123.",

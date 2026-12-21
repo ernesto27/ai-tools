@@ -140,7 +140,7 @@ async function checkRunChanges(browser, fixture, artifacts, command, { openRuns,
   await browser.waitUntil(async () => (await browser.$(dialog)).isExisting(), { timeout: 5_000 });
   assert.equal(await (await browser.$(`${dialog} section[aria-label="Changes in ${paths[0]}"]`)).isExisting(), true);
   await browser.execute(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  await browser.waitUntil(async () => !(await browser.$(dialog)).isExisting(), { timeout: 5_000 });
+  await browser.waitUntil(async () => !(await (await browser.$(dialog)).isExisting()), { timeout: 5_000 });
   assert.equal(await (await browser.$(dialog)).isExisting(), false);
   const folder = 'main nav[aria-label="Changed files"] button[title="nested"]';
   await click(folder);

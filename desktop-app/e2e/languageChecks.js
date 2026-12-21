@@ -116,7 +116,6 @@ export async function runLanguageChecks(browser, fixture, artifacts) {
     assert.ok((await output.getProperty("innerText")).includes(fixture.logText));
     await browser.saveScreenshot(join(artifacts, "run-detail-es-AR.png"));
     await click('//main//button[@role="tab" and normalize-space(.)="Cambios"]');
-    await click('//main//button[normalize-space(.)="Cargar cambios de la rama"]');
     await visible('main nav[aria-label="Archivos modificados"] button[title="changes/a.txt"]');
 
     await click('[data-testid="nav-settings"]');

@@ -27,6 +27,14 @@ that CLI for macOS is separate from installing the desktop DMG.
 
 Desktop Trello tasks require Software Factory 0.0.40 or later. Save the Trello API key and token in Settings, then select Trello URL in Run or Continue.
 
+Desktop GitHub issue tasks require a Software Factory CLI that supports
+`--github-issue` in Run and Continue. Select **GitHub Issue** in New run and
+paste the issue link. For private issues, use **Settings → GitHub Issue** to
+save a token with read access to the repository’s issues. Public issues can
+run without a token. If Settings has a token, it takes precedence for desktop
+GitHub issue launches. Otherwise Software Factory uses its environment or
+the project’s `.env`.
+
 | Computer | Download |
 |---|---|
 | Linux x64 | `soft-factory_X.Y.Z_linux_amd64.AppImage` |

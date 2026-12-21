@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::factory_processes::{CliActiveAudit, CliActiveRun};
+use crate::github_issue_token::GitHubIssueToken;
 use crate::trello_credentials::TrelloCredentials;
 
 #[derive(serde::Deserialize)]
@@ -39,6 +40,10 @@ pub enum FactoryTaskSource<'a> {
     Trello {
         url: &'a str,
         credentials: &'a TrelloCredentials,
+    },
+    GitHubIssue {
+        url: &'a str,
+        token: Option<&'a GitHubIssueToken>,
     },
 }
 
@@ -88,6 +93,12 @@ impl FactoryRun {
             Some(FactoryTaskSource::Trello { url, credentials }) => {
                 command.arg("--trello").arg(url);
                 credentials.apply_to(&mut command);
+            }
+            Some(FactoryTaskSource::GitHubIssue { url, token }) => {
+                command.arg("--github-issue").arg(url);
+                if let Some(token) = token {
+                    token.apply_to(&mut command);
+                }
             }
             None => {}
         }
@@ -502,6 +513,62 @@ mod tests {
         }
         let local = factory.tracked_command(FactoryRunMode::Run, None, &[], None, false);
         assert_eq!(local.get_envs().count(), 0);
+    }
+
+    #[test]
+    fn github_issue_launches_pass_one_url_and_only_apply_a_saved_token() {
+        use std::ffi::OsStr;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("github-issue-token.json");
+        GitHubIssueToken::save(&path, "fake-token").unwrap();
+        let token = GitHubIssueToken::load(&path).unwrap().unwrap();
+        let workflow = FactoryRun::new(directory.path());
+        let url = "https://github.com/owner/repo/issues/123?source=desktop#issue-123";
+
+        for (mode, prefix, token) in [
+            (FactoryRunMode::Run, &[][..], Some(&token)),
+            (FactoryRunMode::Continue, &["continue"][..], Some(&token)),
+            (FactoryRunMode::Run, &[][..], None),
+            (FactoryRunMode::Continue, &["continue"][..], None),
+        ] {
+            let cmd = workflow.tracked_command(
+                mode,
+                Some(FactoryTaskSource::GitHubIssue { url, token }),
+                &[],
+                None,
+                false,
+            );
+            let expected: Vec<_> = prefix
+                .iter()
+                .copied()
+                .chain(["--github-issue", url])
+                .map(OsStr::new)
+                .collect();
+            assert_eq!(cmd.get_args().collect::<Vec<_>>(), expected);
+            assert_eq!(
+                cmd.get_envs()
+                    .find(|(key, _)| *key == OsStr::new("GITHUB_ISSUE_TOKEN")),
+                token.map(|_| (
+                    OsStr::new("GITHUB_ISSUE_TOKEN"),
+                    Some(OsStr::new("fake-token"))
+                )),
+            );
+        }
+
+        for cmd in [
+            workflow.tracked_command(FactoryRunMode::Run, None, &[], None, false),
+            workflow.resume_command(directory.path(), None),
+        ] {
+            assert!(
+                !cmd.get_args()
+                    .any(|arg| arg == OsStr::new("--github-issue"))
+            );
+            assert!(
+                !cmd.get_envs()
+                    .any(|(key, _)| key == OsStr::new("GITHUB_ISSUE_TOKEN"))
+            );
+        }
     }
 
     #[test]

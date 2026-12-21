@@ -61,6 +61,16 @@ function savedTaskSource(values: TaskValues, configured: unknown): TaskSource {
   return values.trello.trim() ? "trello" : "task";
 }
 
+function isGitHubIssueUrl(value: string): boolean {
+  const origin = /^https:\/\/github\.com(?=\/)/i.exec(value);
+  if (!origin || /[\u0000-\u001f\u007f]/.test(value)) return false;
+  const path = value.slice(origin[0].length).split(/[?#]/, 1)[0];
+  const issue = /^\/[A-Za-z0-9_-]+\/([A-Za-z0-9_.-]+)\/issues\/[1-9][0-9]*\/?$/.exec(path);
+  const fragment = value.indexOf("#");
+  return !!issue && issue[1] !== "." && issue[1] !== ".."
+    && (fragment < 0 || !/%(?![0-9a-f]{2})/i.test(value.slice(fragment + 1)));
+}
+
 function extraBranchSuffix(name: string): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return slug || "profile";
@@ -78,7 +88,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
   const [reviewerEdit, setReviewerEdit] = useState<string | null>(null);
   const [verification, setVerification] = useState({ mode, skip: false });
   const [taskValues, setTaskValues] = useState<TaskValues>(() => ({
-    task: "", file: createTaskFiles([]), folder: "", jira: "", trello: "",
+    task: "", file: createTaskFiles([]), folder: "", jira: "", trello: "", github: "",
   }));
   const [selectedRunName, setSelectedRunName] = useState<string | null>(null);
   const [extraOpen, setExtraOpen] = useState(false);
@@ -156,6 +166,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
           folder: defaults?.taskFolder ?? "",
           jira: defaults?.jiraUrl ?? "",
           trello: defaults?.trelloUrl ?? "",
+          github: "",
         };
         setTaskValues(values);
         setSource(savedTaskSource(values, defaults?.desktopTaskSource));
@@ -205,6 +216,9 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
   const pullRequestsDisabled = (loadedConfig?.agentSandbox?.run?.pr ?? loadedConfig?.agentSandbox?.pr) === false;
   const jiraUrl = source === "jira" ? taskValues.jira.trim() : "";
   const trelloUrl = source === "trello" ? taskValues.trello.trim() : "";
+  const choosingGitHub = mode !== RUN_MODE.RESUME && source === "github";
+  const githubIssueUrl = choosingGitHub ? taskValues.github.trim() : "";
+  const invalidGitHubIssueUrl = !!githubIssueUrl && !isGitHubIssueUrl(githubIssueUrl);
   const activeTask = {
     task: source === "task" ? taskValues.task : "",
     file: source === "file" ? taskValues.file.map(({ path }) => path).filter((path) => path.trim()) : [],
@@ -246,13 +260,15 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
       : { source: "global", id: extraChoice, inputs: globalInputs };
   const missingExtraProfile = mode === RUN_MODE.RUN && extraOpen && !extraValid;
   const missingRemoteUrl = mode !== RUN_MODE.RESUME
-    && ((source === "jira" && !jiraUrl) || (choosingTrello && !trelloUrl));
+    && ((source === "jira" && !jiraUrl) || (choosingTrello && !trelloUrl)
+      || (choosingGitHub && !githubIssueUrl));
   const missingTaskInput = mode === RUN_MODE.RUN && configurationReady
     && !activeTask.task.trim() && !activeTask.file.length && !activeTask.folder.trim()
-    && !jiraUrl && !trelloUrl;
+    && !jiraUrl && !trelloUrl && !githubIssueUrl;
   const trelloBlocked = choosingTrello && trelloStatus !== "ready";
   const startDisabled = !configurationReady || missingRunBranch
-    || hasInvalidReviewers || missingRemoteUrl || missingTaskInput || trelloBlocked || missingExtraProfile;
+    || hasInvalidReviewers || missingRemoteUrl || missingTaskInput || trelloBlocked
+    || invalidGitHubIssueUrl || missingExtraProfile;
 
   function startRun() {
     if (mode === RUN_MODE.RESUME || startDisabled) return;
@@ -267,6 +283,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
           : { source: "repository", config: taskConfig },
         jiraUrl: jiraUrl || null,
         trelloUrl: trelloUrl || null,
+        githubIssueUrl: githubIssueUrl || null,
         imagePaths,
         noVerification,
       });
@@ -274,7 +291,8 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
         try {
           desktopRuns.start({
             mode, repo, repoPath, branch: extraBranch, configuration: extraConfiguration,
-            jiraUrl: jiraUrl || null, trelloUrl: trelloUrl || null, imagePaths, noVerification,
+            jiraUrl: jiraUrl || null, trelloUrl: trelloUrl || null,
+            githubIssueUrl: githubIssueUrl || null, imagePaths, noVerification,
           });
         } catch (error) {
           console.error("Could not start the extra profile run:", error);
@@ -430,6 +448,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
                 )}
                 <RunTaskInput
                   source={source}
+                  invalid={invalidGitHubIssueUrl}
                   onSourceChange={selectSource}
                   values={taskValues}
                   imageFiles={imageFiles}
@@ -439,6 +458,11 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
                     setSaveError(null);
                   }}
                 />
+                {invalidGitHubIssueUrl && (
+                  <p id="github-issue-url-error" role="alert" className="text-sm text-bad">
+                    {t("githubIssueUrlInvalid")}
+                  </p>
+                )}
                 {(missingRemoteUrl || missingTaskInput) && (
                   <p id="task-input-required" className="text-sm text-muted">
                     {t(missingRemoteUrl ? "taskSourceUrlRequired" : "taskInputRequired")}

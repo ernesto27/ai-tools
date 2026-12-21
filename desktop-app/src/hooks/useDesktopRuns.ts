@@ -26,6 +26,7 @@ export interface StartDesktopRun {
   configuration: LaunchConfiguration;
   jiraUrl: string | null;
   trelloUrl: string | null;
+  githubIssueUrl: string | null;
   imagePaths: string[];
   noVerification: boolean;
 }
@@ -261,6 +262,7 @@ export function useDesktopRuns(
           path: input.repoPath,
           jiraUrl: input.jiraUrl,
           trelloUrl: input.trelloUrl,
+          githubIssueUrl: input.githubIssueUrl,
           mode: input.mode,
           branch: input.branch,
           imagePaths: input.imagePaths,

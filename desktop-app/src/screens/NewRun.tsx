@@ -11,7 +11,7 @@ import { stageLabel, statusClass, statusLabel } from "../runStatus";
 import { RunTaskInput, createTaskFiles, type TaskFile, type TaskSource, type TaskValues } from "../components/RunTaskInput";
 import type { DesktopRuns } from "../hooks/useDesktopRuns";
 import { RUN_MODE, type Navigate, type NewRunMode } from "../router";
-import { getTrelloCredentialsStatus } from "../trelloCredentials";
+import { getTrelloCredentialsStatus } from "../taskSourceCredentials";
 import {
   Checkbox,
   Crumb,

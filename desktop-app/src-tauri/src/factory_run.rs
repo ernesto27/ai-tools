@@ -3,6 +3,7 @@ use std::process::{Command, Stdio};
 
 use crate::factory_processes::{CliActiveAudit, CliActiveRun};
 use crate::github_issue_token::GitHubIssueToken;
+use crate::jira_credentials::JiraCredentials;
 use crate::trello_credentials::TrelloCredentials;
 
 #[derive(serde::Deserialize)]
@@ -36,7 +37,10 @@ pub enum ScheduledConfig<'a> {
 }
 
 pub enum FactoryTaskSource<'a> {
-    Jira(&'a str),
+    Jira {
+        url: &'a str,
+        credentials: Option<&'a JiraCredentials>,
+    },
     Trello {
         url: &'a str,
         credentials: &'a TrelloCredentials,
@@ -89,7 +93,12 @@ impl FactoryRun {
         }
         Self::add_config_path(&mut command, config_path);
         match source {
-            Some(FactoryTaskSource::Jira(url)) => Self::add_jira(&mut command, Some(url)),
+            Some(FactoryTaskSource::Jira { url, credentials }) => {
+                Self::add_jira(&mut command, Some(url));
+                if let Some(saved) = credentials.filter(|saved| saved.matches_issue_site(url)) {
+                    saved.apply_to(&mut command);
+                }
+            }
             Some(FactoryTaskSource::Trello { url, credentials }) => {
                 command.arg("--trello").arg(url);
                 credentials.apply_to(&mut command);
@@ -400,7 +409,10 @@ mod tests {
 
         let continuing = factory.tracked_command(
             FactoryRunMode::Continue,
-            Some(FactoryTaskSource::Jira(jira_url)),
+            Some(FactoryTaskSource::Jira {
+                url: jira_url,
+                credentials: None,
+            }),
             &images,
             None,
             true,
@@ -433,7 +445,10 @@ mod tests {
 
         let unchecked_continuing = factory.tracked_command(
             FactoryRunMode::Continue,
-            Some(FactoryTaskSource::Jira(jira_url)),
+            Some(FactoryTaskSource::Jira {
+                url: jira_url,
+                credentials: None,
+            }),
             &images,
             None,
             false,
@@ -460,6 +475,74 @@ mod tests {
         assert_eq!(
             continue_without_images.get_args().collect::<Vec<_>>(),
             ["continue"]
+        );
+    }
+
+    #[test]
+    fn passes_saved_jira_credentials_only_for_a_matching_site() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("jira-credentials.json");
+        let input: JiraCredentials = serde_json::from_value(serde_json::json!({
+            "site": "https://example.atlassian.net",
+            "email": "user@example.test",
+            "token": "fake-token"
+        }))
+        .unwrap();
+        input.save(&path).unwrap();
+        let saved = JiraCredentials::load(&path).unwrap().unwrap();
+        let factory = FactoryRun::new(directory.path());
+        let matching = "https://example.atlassian.net/browse/SF-123";
+
+        for (mode, prefix) in [
+            (FactoryRunMode::Run, &[][..]),
+            (FactoryRunMode::Continue, &["continue"][..]),
+        ] {
+            let command = FactoryRun::detached(factory.tracked_command(
+                mode,
+                Some(FactoryTaskSource::Jira {
+                    url: matching,
+                    credentials: Some(&saved),
+                }),
+                &[],
+                None,
+                false,
+            ));
+
+            let expected = prefix
+                .iter()
+                .copied()
+                .chain(["--jira", matching, "--detach"]);
+            assert_eq!(
+                command.get_args().collect::<Vec<_>>(),
+                expected.collect::<Vec<_>>()
+            );
+            let envs = command.get_envs().collect::<Vec<_>>();
+            assert!(envs.contains(&(
+                OsStr::new("JIRA_EMAIL"),
+                Some(OsStr::new("user@example.test"))
+            )));
+            assert!(envs.contains(&(OsStr::new("JIRA_API_TOKEN"), Some(OsStr::new("fake-token")))));
+        }
+
+        let other_site = Some(FactoryTaskSource::Jira {
+            url: "https://other.atlassian.net/browse/SF-123",
+            credentials: Some(&saved),
+        });
+        let no_credentials = Some(FactoryTaskSource::Jira {
+            url: matching,
+            credentials: None,
+        });
+        let sources = [other_site, no_credentials, None];
+        for source in sources {
+            let command = factory.tracked_command(FactoryRunMode::Run, source, &[], None, false);
+            assert_eq!(command.get_envs().count(), 0);
+        }
+        assert_eq!(
+            factory
+                .resume_command(directory.path(), None)
+                .get_envs()
+                .count(),
+            0
         );
     }
 

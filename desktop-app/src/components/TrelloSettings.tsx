@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getTrelloCredentialsStatus, saveTrelloCredentials } from "../trelloCredentials";
+import { getTrelloCredentialsStatus, saveTrelloCredentials } from "../taskSourceCredentials";
 import { Field, Input, OutlineButton, PrimaryButton } from "./ui";
 
 export function TrelloSettings() {
@@ -38,7 +38,7 @@ export function TrelloSettings() {
   }
 
   return (
-    <section aria-labelledby="trello-settings" className="flex max-w-sm flex-col gap-3">
+    <section aria-labelledby="trello-settings" className="flex min-w-0 flex-col gap-3">
       <h2 id="trello-settings" className="text-md font-medium">{t("trello")}</h2>
       {statusError ? (
         <p role="alert" className="text-sm text-bad">{t("trelloCredentialsReadError")}</p>
@@ -57,9 +57,9 @@ export function TrelloSettings() {
       </Field>
       <div className="flex flex-wrap gap-2">
         <PrimaryButton disabled={loading || saving || !apiKey.trim() || !token.trim()}
-          onClick={() => void update(false)}>{t("trelloCredentialsSave")}</PrimaryButton>
+          onClick={() => void update(false)}>{t("saveCredentials")}</PrimaryButton>
         <OutlineButton disabled={loading || saving || (!configured && !statusError)}
-          onClick={() => void update(true)}>{t("trelloCredentialsClear")}</OutlineButton>
+          onClick={() => void update(true)}>{t("clearCredentials")}</OutlineButton>
       </div>
       {saveError && <p role="alert" className="text-sm text-bad">{t("trelloCredentialsWriteError")}</p>}
     </section>

@@ -11,6 +11,7 @@ mod factory_profiles;
 mod factory_run;
 mod git;
 mod github_issue_token;
+mod jira_credentials;
 mod opencode_models;
 mod pi_models;
 mod stage_log;
@@ -28,6 +29,7 @@ use factory_processes::{ActiveProcesses, AuditOutcome, RunOutcome, TrackedMode};
 use factory_profiles::{ProfileStore, ProfileSummary};
 use factory_run::{FactoryRun, FactoryRunMode, FactoryTaskSource, ScheduledConfig, ScheduledTask};
 use github_issue_token::GitHubIssueToken;
+use jira_credentials::{INVALID_FIELDS, JiraCredentials, READ_ERROR, WRITE_ERROR};
 use opencode_models::OpencodeModels;
 use pi_models::PiModels;
 use std::collections::HashMap;
@@ -184,6 +186,42 @@ async fn update_factory_config(path: String, config: serde_json::Value) -> Resul
     tauri::async_runtime::spawn_blocking(move || FactoryConfigFile::new(&path).update(&config))
         .await
         .map_err(|error| format!("Could not save configuration: {error}"))?
+}
+
+fn jira_credentials_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|directory| directory.join("jira-credentials.json"))
+        .map_err(|_| "Could not locate desktop app data.".into())
+}
+
+#[tauri::command]
+async fn get_jira_credentials_status(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let path = jira_credentials_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        JiraCredentials::load(&path).map(|saved| saved.map(|value| value.site().to_owned()))
+    })
+    .await
+    .map_err(|_| READ_ERROR.to_string())?
+}
+
+#[tauri::command]
+async fn save_jira_credentials(
+    app: tauri::AppHandle,
+    credentials: serde_json::Value,
+) -> Result<Option<String>, String> {
+    let path = jira_credentials_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || match credentials {
+        serde_json::Value::Null => JiraCredentials::clear(&path).map(|()| None),
+        value => {
+            // Deserialization errors can include the submitted value.
+            let input: JiraCredentials =
+                serde_json::from_value(value).map_err(|_| INVALID_FIELDS)?;
+            input.save(&path).map(Some)
+        }
+    })
+    .await
+    .map_err(|_| WRITE_ERROR.to_string())?
 }
 
 fn trello_credentials_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
@@ -541,6 +579,11 @@ async fn start_factory_run(
                 if [jira, trello, github].into_iter().flatten().count() > 1 {
                     return Err("Choose one task source.".into());
                 }
+                let jira_credentials = if jira.is_some() {
+                    JiraCredentials::load(&jira_credentials_path(&app)?)?
+                } else {
+                    None
+                };
                 let credentials = if trello.is_some() {
                     Some(
                         TrelloCredentials::load(&trello_credentials_path(&app)?)?.ok_or(
@@ -556,7 +599,10 @@ async fn start_factory_run(
                     None
                 };
                 let source = match (jira, trello.zip(credentials.as_ref()), github) {
-                    (Some(url), _, _) => Some(FactoryTaskSource::Jira(url)),
+                    (Some(url), _, _) => Some(FactoryTaskSource::Jira {
+                        url,
+                        credentials: jira_credentials.as_ref(),
+                    }),
                     (_, Some((url, credentials)), _) => {
                         Some(FactoryTaskSource::Trello { url, credentials })
                     }
@@ -947,6 +993,8 @@ pub fn run() {
             create_factory_config,
             load_factory_config,
             update_factory_config,
+            get_jira_credentials_status,
+            save_jira_credentials,
             get_trello_credentials_status,
             save_trello_credentials,
             get_github_issue_token_status,

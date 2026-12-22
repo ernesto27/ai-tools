@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getGitHubIssueTokenStatus, saveGitHubIssueToken } from "../githubIssueToken";
+import { getGitHubIssueTokenStatus, saveGitHubIssueToken } from "../taskSourceCredentials";
 import { Field, Input, OutlineButton, PrimaryButton } from "./ui";
 
 export function GitHubIssueSettings() {
@@ -34,7 +34,7 @@ export function GitHubIssueSettings() {
   }
 
   return (
-    <section aria-labelledby="github-issue-settings" className="flex max-w-sm flex-col gap-3">
+    <section aria-labelledby="github-issue-settings" className="flex min-w-0 flex-col gap-3">
       <h2 id="github-issue-settings" className="text-md font-medium">{t("github")}</h2>
       {status === "error" ? (
         <p role="alert" className="text-sm text-bad">{t("githubIssueTokenReadError")}</p>

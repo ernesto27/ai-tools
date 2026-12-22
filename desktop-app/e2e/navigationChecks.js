@@ -1029,6 +1029,59 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await click('//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="Continue"]');
   });
 
+  await screen("Jira Cloud credentials in Settings and New Run", async () => {
+    const section = 'main section[aria-labelledby="jira-settings"]';
+    const action = (label) =>
+      '//main//section[@aria-labelledby="jira-settings"]//button[normalize-space(.)="' + label + '"]';
+    const status = section + ' [role="status"]';
+    const site = section + ' input[placeholder="https://your-team.atlassian.net"]';
+    const email = section + ' input[type="email"]';
+    const token = section + ' input[type="password"]';
+    const issue = 'main input[placeholder="https://your-team.atlassian.net/browse/SF-142"]';
+    const submit = '//main//button[not(@role) and normalize-space(.)="Continue"]';
+
+    await openRuns();
+    await click(navButton("Continue"));
+    await click(taskTab("Jira URL"));
+    const matching = "https://example.atlassian.net/browse/SF-123";
+    await (await visible(issue)).setValue(matching);
+    await (await visible(submit)).waitForEnabled({ timeout: 15_000 });
+
+    await click('[data-testid="nav-settings"]');
+    await text(status, "No Jira credentials are saved.");
+    assert.equal(await (await visible(action("Save credentials"))).isEnabled(), false);
+    await (await visible(site)).setValue("example.atlassian.net");
+    await (await visible(email)).setValue("user@example.test");
+    await (await visible(token)).setValue("test-jira-token");
+    await click(action("Save credentials"));
+    await text(section + ' [role="alert"]', "Enter a valid HTTPS Jira URL, an email, and an API token.");
+    assert.equal(await (await visible(token)).getValue(), "test-jira-token");
+    await (await visible(site)).setValue("https://example.atlassian.net/");
+    await click(action("Save credentials"));
+    await text(status, "Jira credentials are saved for https://example.atlassian.net.");
+    assert.equal(await (await visible(token)).getValue(), "");
+
+    await click('[data-testid="settings-back"]');
+    await click(taskTab("Jira URL"));
+    await (await visible(issue)).setValue(matching);
+    await (await visible(submit)).waitForEnabled({ timeout: 15_000 });
+    const preview = await (await visible("main pre code")).getText();
+    assert.equal(JSON.parse(preview).jiraUrl, matching);
+    assert.equal(preview.includes("test-jira-token"), false);
+    assert.equal(preview.includes("user@example.test"), false);
+    await (await visible(issue)).setValue("https://other.atlassian.net/browse/SF-123");
+    await (await visible(submit)).waitForEnabled({ timeout: 15_000 });
+
+    await click('[data-testid="nav-settings"]');
+    await text(status, "Jira credentials are saved for https://example.atlassian.net.");
+    await visible('main section[aria-labelledby="trello-settings"]');
+    await visible('main section[aria-labelledby="github-issue-settings"]');
+    await click(action("Clear credentials"));
+    await text(status, "No Jira credentials are saved.");
+    assert.equal(await (await visible(action("Clear credentials"))).isEnabled(), false);
+    await click('[data-testid="settings-back"]');
+  });
+
   await screen("Trello task and saved credentials", async () => {
     await openRuns();
     await click(navButton("Continue"));
@@ -1038,6 +1091,8 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     const urlField = `main input[placeholder="${url}"]`;
     const settings = 'main section[aria-labelledby="trello-settings"]';
     const action = (label) => `//main//button[normalize-space(.)="${label}"]`;
+    const settingsAction = (label) =>
+      '//main//section[@aria-labelledby="trello-settings"]//button[normalize-space(.)="' + label + '"]';
     const modeTab = (label) => `//main//*[@role="tablist" and @aria-label="Mode"]//button[normalize-space(.)="${label}"]`;
     const taskField = 'main textarea[placeholder="Describe what you want to implement…"]';
     const runSubmit = action("Start run");
@@ -1068,9 +1123,9 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     assert.equal(await fields[0].getValue(), "");
     assert.equal(await fields[1].getValue(), "");
     await fields[0].setValue("fake-key");
-    assert.equal(await (await visible(action("Save credentials"))).isEnabled(), false);
+    assert.equal(await (await visible(settingsAction("Save credentials"))).isEnabled(), false);
     await fields[1].setValue("fake-token");
-    await click(action("Save credentials"));
+    await click(settingsAction("Save credentials"));
     await text(settings + ' [role="status"]', "Trello credentials are saved.");
     assert.equal(await fields[0].getValue(), "");
     assert.equal(await fields[1].getValue(), "");
@@ -1095,7 +1150,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
 
     await click('[data-testid="nav-settings"]');
     await text(settings + ' [role="status"]', "Trello credentials are saved.");
-    await click(action("Clear credentials"));
+    await click(settingsAction("Clear credentials"));
     await text(settings + ' [role="status"]', "Trello credentials are missing.");
     await click('[data-testid="settings-back"]');
   });

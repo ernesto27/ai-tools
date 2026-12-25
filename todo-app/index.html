@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Todo App</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app" aria-labelledby="app-title">
+      <header class="app-header">
+        <div>
+          <h1 id="app-title">Todo</h1>
+          <p class="subtitle" id="summary">0 tasks</p>
+        </div>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle color theme">
+          <span aria-hidden="true" id="theme-icon">☾</span>
+        </button>
+      </header>
+
+      <form class="add-form" id="add-form" autocomplete="off">
+        <label class="sr-only" for="new-todo">New task</label>
+        <input
+          id="new-todo"
+          name="new-todo"
+          class="add-input"
+          type="text"
+          placeholder="Add a task and press Enter…"
+          maxlength="200"
+          required
+        />
+        <button type="submit" class="add-button" aria-label="Add task">+</button>
+      </form>
+
+      <ul class="todo-list" id="todo-list" aria-live="polite"></ul>
+
+      <p class="empty-state" id="empty-state" hidden>Nothing here yet. Add a task to get started.</p>
+
+      <footer class="app-footer">
+        <div class="filters" role="group" aria-label="Filter tasks">
+          <button type="button" class="filter is-active" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter" data-filter="active" aria-pressed="false">Active</button>
+          <button type="button" class="filter" data-filter="completed" aria-pressed="false">Completed</button>
+        </div>
+        <button type="button" class="clear-button" id="clear-completed">Clear completed</button>
+      </footer>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

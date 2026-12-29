@@ -5,8 +5,11 @@ import { applyTaskInputs, invalidReviewerNames, withResumeBranch, type FactoryCo
 import {
   loadGlobalConfiguration, loadRepositoryConfiguration, useFactoryProfiles, type LaunchConfiguration,
 } from "../factoryProfiles";
+import { CONFIG_STAGES } from "../data";
+import { Dot } from "../components/Dot";
 import { FactoryProfileSelect } from "../components/FactoryProfileSelect";
 import { useBranchRuns } from "../hooks/useBranchRuns";
+import { useCustomPrompts } from "../hooks/useCustomPrompts";
 import { stageLabel, statusClass, statusLabel } from "../runStatus";
 import { RunTaskInput, createTaskFiles, type TaskFile, type TaskSource, type TaskValues } from "../components/RunTaskInput";
 import type { DesktopRuns } from "../hooks/useDesktopRuns";
@@ -94,6 +97,7 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
   const [extraOpen, setExtraOpen] = useState(false);
   const [extraChoice, setExtraChoice] = useState("");
   const branchRuns = useBranchRuns(repoPath, branch);
+  const customPrompts = useCustomPrompts(repoPath);
   const resumableRuns = branchRuns.entries.filter((entry) => {
     const lastStatus = entry.stages[entry.stages.length - 1]?.status;
     return !entry.error && lastStatus !== undefined && RESUMABLE_STATUSES.has(lastStatus);
@@ -124,6 +128,13 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
   const waitingForConfiguration = repoLoading || loadingConfig
     || (!!selected && loaded?.selection !== selected && !configurationError);
   const configurationReady = !waitingForConfiguration && !configurationError && loadedConfig !== null;
+  // The CLI never reads the prompt file of a disabled stage.
+  const activePrompts = configurationReady && mode !== RUN_MODE.RESUME
+    ? CONFIG_STAGES.flatMap(({ key, label }) => {
+      const prompt = customPrompts.find(({ stage }) => stage === key);
+      return prompt && !loadedConfig?.stages?.[key]?.disabled ? [{ key, label, path: prompt.path }] : [];
+    })
+    : [];
 
   useEffect(() => {
     let active = true;
@@ -408,6 +419,23 @@ export function NewRun({ repo, repoPath, branch, mode, onModeChange, navigate, d
               </div>
             )}
           </div>
+
+          {activePrompts.length > 0 && (
+            <div id="custom-prompts" className="flex min-w-0 flex-col gap-1.5 text-sm">
+              <p id="custom-prompts-h" className="flex items-center gap-2 text-info">
+                <Dot color="var(--color-info)" />
+                {t("customPromptsReplaceDefault")}
+              </p>
+              <ul aria-labelledby="custom-prompts-h" className="m-0 flex list-none flex-col gap-1 p-0 pl-3.5">
+                {activePrompts.map(({ key, label, path }) => (
+                  <li key={key} data-stage={key} className="flex min-w-0 flex-wrap gap-x-3">
+                    <span>{t(label)}</span>
+                    <code className="min-w-0 break-all text-muted">{path}</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {waitingForConfiguration && (
             <p role="status" className="text-sm text-muted">{t("loadingConfiguration")}</p>

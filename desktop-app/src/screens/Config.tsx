@@ -6,6 +6,7 @@ import { Checkbox, Crumb, Field, Input, OutlineButton, PrimaryButton, SectionHea
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { DeleteConfirmationDialog } from "../components/DeleteConfirmationDialog";
+import { Dot } from "../components/Dot";
 import { FactoryProfileSelect } from "../components/FactoryProfileSelect";
 import { ProfileNameDialog } from "../components/ProfileNameDialog";
 import { StatusMessage } from "../components/StatusMessage";
@@ -14,6 +15,7 @@ import { SkillAutocomplete } from "../components/SkillAutocomplete";
 import { TextAutocomplete } from "../components/TextAutocomplete";
 import { agentModelSources } from "../agentModelSources";
 import { useAgentModels } from "../hooks/useAgentModels";
+import { useCustomPrompts } from "../hooks/useCustomPrompts";
 import { useSkills } from "../hooks/useSkills";
 import { configToForm, formToConfig, invalidReviewerNames, mergeConfigEdits, withReviewers } from "../config";
 import type { FactoryConfig, StageSettings } from "../config";
@@ -47,6 +49,7 @@ export function Config(props: Props) {
   const isGlobal = props.scope === "global";
   const repoPath = props.scope === "repository" ? props.repoPath : null;
   const skills = useSkills(repoPath);
+  const customPrompts = new Map(useCustomPrompts(repoPath).map(({ stage, path }) => [stage, path]));
   const [agent, setAgent] = useState("codex");
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("medium");
@@ -455,6 +458,13 @@ export function Config(props: Props) {
                     </Checkbox>
                   </div>
                 </div>
+                {customPrompts.has(s.key) && (
+                  <p id={`${s.key}-custom-prompt`} className={`-mt-2 flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-info ${off[s.key] ? "opacity-50" : ""}`}>
+                    <Dot color="var(--color-info)" />
+                    <span>{t("customPrompt")} ·</span>
+                    <code className="min-w-0 break-all">{customPrompts.get(s.key)}</code>
+                  </p>
+                )}
                 <fieldset disabled={!!off[s.key]} aria-label={t("stageSettings", { stage: t(s.label) })} className="m-0 grid min-w-0 grid-cols-1 gap-4 border-0 p-0 disabled:opacity-50 @min-[400px]:grid-cols-2 @min-[800px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1.2fr)]">
                   <Field label={t("agent")}>
                     <Select className="min-w-0 w-full" value={stageSettings[s.key].agent} onChange={(e) => editStage(s.key, "agent", e.target.value)}>

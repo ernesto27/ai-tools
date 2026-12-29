@@ -149,6 +149,8 @@
   "stageSettings": "{{stage}} settings",
   "useSharedAgent": "Use shared agent",
   "customSkill": "Custom skill",
+  "customPrompt": "Custom prompt",
+  "customPromptsReplaceDefault": "Custom prompts replace the default for:",
   "noneSkill": "None",
   "skillSuggestions": "Skills",
   "skillUnavailable": "Unavailable in this repository",

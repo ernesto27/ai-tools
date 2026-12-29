@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runModelAutocompleteChecks } from "./modelAutocompleteChecks.js";
 import { runSkillAutocompleteChecks } from "./skillAutocompleteChecks.js";
+import { runCustomPromptChecks } from "./customPromptChecks.js";
 import { runStageTimingChecks } from "./stageTimingChecks.js";
 import { runPullRequestChecks } from "./pullRequestChecks.js";
 import { runWalkthroughChecks } from "./walkthroughChecks.js";
@@ -520,6 +521,7 @@ export async function runNavigationChecks(t, browser, fixture, artifacts, comman
     await text('main header [role="status"]', "Saved");
     await runModelAutocompleteChecks(browser, fixture, artifacts);
     await runSkillAutocompleteChecks(browser, fixture, artifacts);
+    await runCustomPromptChecks(browser, fixture, artifacts);
   }, 180_000);
 
   await screen("Global PR and push settings in Config", async () => {

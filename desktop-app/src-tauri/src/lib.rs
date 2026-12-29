@@ -2,6 +2,7 @@ use tauri::Manager;
 mod agent_question;
 mod agent_sandbox_run;
 mod credential_file;
+mod custom_prompts;
 mod desktop_updates;
 mod docker;
 mod factory_config;
@@ -21,6 +22,7 @@ use agent_question::AgentQuestions;
 use agent_sandbox_run::{
     AgentSandboxRun, CreatePullRequestOutcome, Requirement, Worktree, WorktreeDeleteError,
 };
+use custom_prompts::CustomPrompt;
 use desktop_updates::{DesktopUpdates, check_desktop_update, install_desktop_update};
 use docker::{Docker, Image};
 use factory_config::FactoryConfigFile;
@@ -865,6 +867,13 @@ async fn list_skills(path: String) -> Result<Vec<Skill>, String> {
 }
 
 #[tauri::command]
+async fn list_custom_prompts(path: String) -> Result<Vec<CustomPrompt>, String> {
+    tauri::async_runtime::spawn_blocking(move || custom_prompts::list(Path::new(&path)))
+        .await
+        .map_err(|error| format!("Could not load custom prompts: {error}"))?
+}
+
+#[tauri::command]
 async fn scheduled_create_factory_run(
     app: tauri::AppHandle,
     path: Option<String>,
@@ -1020,6 +1029,7 @@ pub fn run() {
             scheduled_delete_factory_run,
             scheduled_list_factory_runs,
             list_skills,
+            list_custom_prompts,
             agent_sandbox_check_bin,
             software_factory_check_bin,
             agent_sandbox_check_and_update,
